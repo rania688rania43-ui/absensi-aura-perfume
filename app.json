@@ -6,27 +6,8 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.auraperfume.absensi",
-      "permissions": [
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
-        "CAMERA"
-      ]
+      "package": "com.auraperfume.absensi"
     },
-    "plugins": [
-      [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "Aplikasi membutuhkan lokasi GPS untuk validasi absensi cabang Aura Perfume."
-        }
-      ],
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "Aplikasi membutuhkan kamera depan untuk foto closing absensi."
-        }
-      ]
-    ],
     "extra": {
       "eas": {
         "projectId": "e38b7050-f43b-4b8a-9ad9-4b17f0803929"
