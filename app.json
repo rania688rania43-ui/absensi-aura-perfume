@@ -26,6 +26,11 @@
           "cameraPermission": "Aplikasi membutuhkan kamera depan untuk foto closing absensi."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e38b7050-f43b-4b8a-9ad9-4b17f0803929"
+      }
+    }
   }
 }
