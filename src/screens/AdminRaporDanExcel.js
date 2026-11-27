@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { hitungRaporKaryawan } from '../utils/absenHelper';
 import { exportDataKeExcel, importDataDariExcel } from '../utils/excelHelper';
+import KalenderLibur from '../components/KalenderLibur';
 
 export default function AdminRaporDanExcel({
-  modeTab, // 'LIBUR' | 'RAPOR' | 'EXCEL_AMAN'
+  modeTab,
   daftarLokasi,
   daftarKaryawan,
   riwayatAbsen,
@@ -23,11 +24,12 @@ export default function AdminRaporDanExcel({
   const bulanTahunStr = waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
   const tglHariIni = waktuSekarang.toLocaleDateString('id-ID');
 
-  // ==================== TAB 3: PERSETUJUAN LIBUR ====================
+  // ==================== TAB 3: ALMANAK & PERSETUJUAN LIBUR ====================
   if (modeTab === 'LIBUR') {
     const antrean = daftarLibur.filter((l) => l.status === 'MENUNGGU');
     return (
       <View>
+        <KalenderLibur daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} />
         <Text style={styles.sectionTitle}>Permintaan Libur Menunggu ({antrean.length})</Text>
         {antrean.length === 0 ? (
           <Text style={styles.descSmall}>Tidak ada pengajuan libur baru.</Text>
