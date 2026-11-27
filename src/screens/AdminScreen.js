@@ -30,6 +30,33 @@ export default function AdminScreen({
   const [pinKry, setPinKry] = useState('');
   const [lokasiKryId, setLokasiKryId] = useState('TOKO-01');
   const [kuotaLiburKry, setKuotaLiburKry] = useState(3);
+    const [editKry, setEditKry] = useState(null);
+
+  const simpanEditKaryawan = () => {
+    if (!editKry.nama.trim() || String(editKry.pin).trim().length < 4) {
+      return Alert.alert('Data Kurang', 'Nama dan PIN minimal 4 angka.');
+    }
+    const pinKembar = daftarKaryawan.some(
+      (k) => k.id !== editKry.id && String(k.pin) === String(editKry.pin).trim()
+    );
+    if (pinKembar) {
+      return Alert.alert('PIN Sudah Dipakai', 'Gunakan angka PIN unik yang lain.');
+    }
+    const lokBaru = daftarLokasi.find((l) => l.id === editKry.lokasiId);
+    const updated = daftarKaryawan.map((k) =>
+      k.id === editKry.id
+        ? {
+            ...editKry,
+            nama: editKry.nama.trim(),
+            pin: String(editKry.pin).trim(),
+            role: lokBaru?.tipe === 'KANTOR' ? 'PENGGANTI' : 'TETAP'
+          }
+        : k
+    );
+    onUpdateKaryawan(updated);
+    setEditKry(null);
+    Alert.alert('Tersimpan', 'Data nama, PIN & penempatan karyawan diperbarui.');
+  };
 
   const kunciGpsLokasi = async (idLok) => {
     setLoadingGps(true);
@@ -207,9 +234,14 @@ export default function AdminScreen({
                     <Text style={styles.valueBold}>{k.nama} (PIN: {k.pin})</Text>
                     <Text style={styles.descSmall}>{lok?.nama || '-'} | Jatah Libur: {k.kuotaLibur} hari</Text>
                   </View>
-                  <TouchableOpacity onPress={() => hapusKaryawan(k.id, k.nama)}>
-                    <Text style={{ color: '#c0392b', fontWeight: 'bold', fontSize: 12 }}>Hapus</Text>
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TouchableOpacity onPress={() => setEditKry({ ...k })}>
+                      <Text style={{ color: '#2980b9', fontWeight: 'bold', fontSize: 12 }}>✏️ Edit</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => hapusKaryawan(k.id, k.nama)}>
+                      <Text style={{ color: '#c0392b', fontWeight: 'bold', fontSize: 12 }}>Hapus</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               );
             })}
@@ -268,6 +300,43 @@ export default function AdminScreen({
           </View>
         </View>
       </Modal>
+      <Modal visible={!!editKry} transparent animationType="fade">
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.sectionTitle}>✏️ Edit Karyawan & PIN</Text>
+            <Text style={styles.labelSmall}>NAMA KARYAWAN:</Text>
+            <TextInput style={styles.input} value={editKry?.nama} onChangeText={(v) => setEditKry({ ...editKry, nama: v })} placeholder="Nama Karyawan" />
+            <Text style={styles.labelSmall}>PIN PRIBADI (UNIK):</Text>
+            <TextInput style={styles.input} value={String(editKry?.pin || '')} onChangeText={(v) => setEditKry({ ...editKry, pin: v })} keyboardType="numeric" maxLength={6} placeholder="PIN 4-6 Angka" />
+            <Text style={styles.labelSmall}>JATAH LIBUR & STATUS:</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              {.map((jml) => (
+                <TouchableOpacity key={jml} style={[styles.chip, editKry?.kuotaLibur === jml && { backgroundColor: '#8c6239' }]} onPress={() => setEditKry({ ...editKry, kuotaLibur: jml })}>
+                  <Text style={{ color: editKry?.kuotaLibur === jml ? '#fff' : '#333', fontSize: 11, fontWeight: 'bold' }}>Libur {jml} Hari</Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity
+                style={[styles.chip, { backgroundColor: editKry?.status === 'RESIGN' ? '#c0392b' : '#27ae60' }]}
+                onPress={() => setEditKry({ ...editKry, status: editKry?.status === 'RESIGN' ? 'AKTIF' : 'RESIGN' })}
+              >
+                <Text style={styles.chipTextWhite}>{editKry?.status === 'RESIGN' ? 'RESIGN' : 'AKTIF'}</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.labelSmall}>PINDAH CABANG / PENEMPATAN:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+              {daftarLokasi.map((l) => (
+                <TouchableOpacity key={l.id} style={[styles.chip, { marginRight: 6 }, editKry?.lokasiId === l.id && { backgroundColor: '#8c6239' }]} onPress={() => setEditKry({ ...editKry, lokasiId: l.id })}>
+                  <Text style={{ color: editKry?.lokasiId === l.id ? '#fff' : '#333', fontSize: 11 }}>{l.nama}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity style={[styles.btnDark, { flex: 1 }]} onPress={() => setEditKry(null)}><Text style={styles.btnText}>Batal</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.btnPrimary, { flex: 1 }]} onPress={simpanEditKaryawan}><Text style={styles.btnText}>Simpan</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>              
     </SafeAreaView>
   );
 }
