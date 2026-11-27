@@ -6,6 +6,16 @@ import {
 import * as Location from 'expo-location';
 import AdminRaporDanExcel from './AdminRaporDanExcel';
 
+// Helper pintar: memecah teks copy-paste Google Maps ("-6,2643967, 106,7758015" atau "-6.2643, 106.7758")
+const parseKoordinatMaps = (teks) => {
+  if (!teks) return null;
+  const angkaCocok = String(teks).replace(/,/g, '.').match(/-?\d+\.\d+/g);
+  if (angkaCocok && angkaCocok.length >= 2) {
+    return { lat: Number(angkaCocok.at(0)), lng: Number(angkaCocok.at(1)) };
+  }
+  return null;
+};
+
 export default function AdminScreen({
   daftarLokasi,
   daftarKaryawan,
@@ -35,7 +45,7 @@ export default function AdminScreen({
   const opsiKuotaLibur = new Array(3, 4);
   const opsiShiftAdmin = new Array(1, 2);
 
-  const kunciGpsLokasi = async (idLok) => {
+  const eksekusiKunciGps = async (idLok) => {
     setLoadingGps(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -49,11 +59,22 @@ export default function AdminScreen({
       );
       onUpdateLokasi(updated);
       setLoadingGps(false);
-      Alert.alert('GPS Terkunci', `Koordinat baru disimpan:\n${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
+      Alert.alert('GPS Terkunci', `Koordinat baru disimpan:\n${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`);
     } catch (e) {
       setLoadingGps(false);
       Alert.alert('Gagal GPS', 'Pastikan GPS HP aktif di lokasi.');
     }
+  };
+
+  const konfirmasiKunciGps = (lok) => {
+    Alert.alert(
+      'Konfirmasi Kunci GPS',
+      `Yakin ingin mengubah titik GPS "${lok.nama}" ke posisi HP Anda saat ini?\n\n(Jangan tekan jika Anda sedang di rumah/luar toko)`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Ya, Kunci Sekarang', onPress: () => eksekusiKunciGps(lok.id) }
+      ]
+    );
   };
 
   const tambahLokasiBaru = () => {
@@ -78,17 +99,21 @@ export default function AdminScreen({
 
   const simpanEditLokasi = () => {
     if (!editLok.nama.trim()) return Alert.alert('Info', 'Nama lokasi tidak boleh kosong.');
+    const hasilGps = parseKoordinatMaps(editLok.koordinatGabungan);
+    if (!hasilGps) {
+      return Alert.alert('Format GPS Salah', 'Tempel koordinat dari Google Maps, contoh:\n-6,2643967, 106,7758015');
+    }
     const lokFinal = {
       ...editLok,
-      latitude: Number(editLok.latitude) || -6.2789,
-      longitude: Number(editLok.longitude) || 106.7745,
+      latitude: hasilGps.lat,
+      longitude: hasilGps.lng,
       radiusMeter: Number(editLok.radiusMeter) || 50
     };
+    delete lokFinal.koordinatGabungan;
     onUpdateLokasi(daftarLokasi.map((l) => (l.id === lokFinal.id ? lokFinal : l)));
     setEditLok(null);
-    Alert.alert('Tersimpan', 'Pengaturan lokasi, koordinat GPS & shift berhasil diperbarui.');
+    Alert.alert('Tersimpan', `Lokasi & titik GPS (${hasilGps.lat.toFixed(6)}, ${hasilGps.lng.toFixed(6)}) diperbarui.`);
   };
-
   const tambahKaryawanBaru = () => {
     if (!namaKry.trim() || pinKry.trim().length < 4) {
       return Alert.alert('Data Kurang', 'Isi nama karyawan dan PIN minimal 4 angka.');
@@ -111,6 +136,7 @@ export default function AdminScreen({
     setPinKry('');
     Alert.alert('Berhasil', `${baru.nama} (PIN: ${baru.pin}, Libur: ${baru.kuotaLibur} hari) disimpan.`);
   };
+
   const simpanEditKaryawan = () => {
     if (!editKry.nama.trim() || String(editKry.pin).trim().length < 4) {
       return Alert.alert('Data Kurang', 'Nama dan PIN minimal 4 angka.');
@@ -189,12 +215,19 @@ export default function AdminScreen({
                 <Text style={styles.descSmall}>
                   Jam: {l.jamBuka1}-{l.jamTutup1} {l.jumlahShift === 2 ? `| Shift 2: ${l.jamBuka2}-${l.jamTutup2}` : ''} | Radius: {l.radiusMeter}m
                 </Text>
-                <Text style={styles.descSmall}>GPS: {Number(l.latitude).toFixed(5)}, {Number(l.longitude).toFixed(5)}</Text>
+                <Text style={styles.descSmall}>GPS: {Number(l.latitude).toFixed(6)}, {Number(l.longitude).toFixed(6)}</Text>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#8c6239' }]} onPress={() => kunciGpsLokasi(l.id)}>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#8c6239' }]} onPress={() => konfirmasiKunciGps(l)}>
                     <Text style={styles.chipTextWhite}>📍 Kunci GPS HP Ini</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#2980b9' }]} onPress={() => setEditLok({ ...l, latitude: String(l.latitude), longitude: String(l.longitude), radiusMeter: String(l.radiusMeter) })}>
+                  <TouchableOpacity
+                    style={[styles.chip, { backgroundColor: '#2980b9' }]}
+                    onPress={() => setEditLok({
+                      ...l,
+                      koordinatGabungan: `${l.latitude}, ${l.longitude}`,
+                      radiusMeter: String(l.radiusMeter)
+                    })}
+                  >
                     <Text style={styles.chipTextWhite}>⚙️ Atur Jam, Shift & GPS</Text>
                   </TouchableOpacity>
                 </View>
@@ -253,6 +286,7 @@ export default function AdminScreen({
             })}
           </View>
         )}
+
         {['LIBUR', 'RAPOR', 'EXCEL_AMAN'].includes(tab) && (
           <AdminRaporDanExcel
             modeTab={tab}
@@ -270,17 +304,26 @@ export default function AdminScreen({
           />
         )}
       </ScrollView>
-
       <Modal visible={!!editLok} transparent animationType="fade">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
             <Text style={styles.sectionTitle}>Atur Lokasi, GPS & Shift</Text>
             <TextInput style={styles.input} value={editLok?.nama} onChangeText={(v) => setEditLok({ ...editLok, nama: v })} placeholder="Nama Lokasi" />
-            <Text style={styles.labelSmall}>KOORDINAT GOOGLE MAPS (LATITUDE & LONGITUDE):</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.latitude} onChangeText={(v) => setEditLok({ ...editLok, latitude: v })} placeholder="Latitude (-6.27...)" keyboardType="numeric" />
-              <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.longitude} onChangeText={(v) => setEditLok({ ...editLok, longitude: v })} placeholder="Longitude (106.77...)" keyboardType="numeric" />
-            </View>
+            <Text style={styles.labelSmall}>TEMPEL KOORDINAT GOOGLE MAPS (1 KOTAK):</Text>
+            <TextInput
+              style={styles.input}
+              value={editLok?.koordinatGabungan}
+              onChangeText={(v) => setEditLok({ ...editLok, koordinatGabungan: v })}
+              placeholder="Contoh: -6,2643967, 106,7758015"
+            />
+            <Text style={styles.labelSmall}>RADIUS ABSEN (METER):</Text>
+            <TextInput
+              style={styles.input}
+              value={editLok?.radiusMeter}
+              onChangeText={(v) => setEditLok({ ...editLok, radiusMeter: v })}
+              keyboardType="numeric"
+              placeholder="Contoh: 50"
+            />
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
               {opsiShiftAdmin.map((s) => (
                 <TouchableOpacity key={s} style={[styles.chip, editLok?.jumlahShift === s && { backgroundColor: '#8c6239' }]} onPress={() => setEditLok({ ...editLok, jumlahShift: s })}>
