@@ -4,11 +4,9 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { hitungRaporKaryawan } from './absenHelper';
 
-// Export 3 Sheet (.xlsx): Rapor Kinerja, Log Harian, dan Master Data (untuk edit massal)
 export const exportDataKeExcel = async (daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur, bulanTahunStr) => {
   const wb = XLSX.utils.book_new();
 
-  // Sheet 1: Rapor Kinerja Karyawan
   const dataRapor = daftarKaryawan.map((k) => {
     const r = hitungRaporKaryawan(k, riwayatAbsen, daftarLibur, bulanTahunStr);
     const lok = daftarLokasi.find((l) => l.id === k.lokasiId);
@@ -29,7 +27,6 @@ export const exportDataKeExcel = async (daftarLokasi, daftarKaryawan, riwayatAbs
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataRapor), 'Rapor_Kinerja');
 
-  // Sheet 2: Log Absensi Harian
   const dataLog = riwayatAbsen.map((item) => ({
     Tanggal: item.tanggal,
     Jam: item.jam,
@@ -44,7 +41,6 @@ export const exportDataKeExcel = async (daftarLokasi, daftarKaryawan, riwayatAbs
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataLog), 'Log_Absensi');
 
-  // Sheet 3: Master Lokasi & Karyawan (Format Import Edit Massal)
   const dataMasterKaryawan = daftarKaryawan.map((k) => ({
     ID_Karyawan: k.id,
     Nama: k.nama,
@@ -59,6 +55,8 @@ export const exportDataKeExcel = async (daftarLokasi, daftarKaryawan, riwayatAbs
     ID_Lokasi: l.id,
     Nama_Lokasi: l.nama,
     Tipe: l.tipe,
+    Latitude: l.latitude,
+    Longitude: l.longitude,
     Radius_Meter: l.radiusMeter,
     Jumlah_Shift: l.jumlahShift,
     Jam_Buka_1: l.jamBuka1,
@@ -77,7 +75,6 @@ export const exportDataKeExcel = async (daftarLokasi, daftarKaryawan, riwayatAbs
   }
 };
 
-// Import Excel (.xlsx) untuk update massal Master_Karyawan & Master_Lokasi
 export const importDataDariExcel = async (lokasiLama, karyawanLama) => {
   const res = await DocumentPicker.getDocumentAsync({
     type: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel']
@@ -101,8 +98,8 @@ export const importDataDariExcel = async (lokasiLama, karyawanLama) => {
           id: String(r.ID_Lokasi),
           nama: String(r.Nama_Lokasi || 'Toko Baru'),
           tipe: String(r.Tipe || 'TOKO'),
-          latitude: existing ? existing.latitude : -6.2789,
-          longitude: existing ? existing.longitude : 106.7745,
+          latitude: r.Latitude !== undefined ? Number(r.Latitude) : (existing ? existing.latitude : -6.2789),
+          longitude: r.Longitude !== undefined ? Number(r.Longitude) : (existing ? existing.longitude : 106.7745),
           radiusMeter: Number(r.Radius_Meter || 50),
           jumlahShift: Number(r.Jumlah_Shift || 1),
           jamBuka1: String(r.Jam_Buka_1 || '10:00'),
