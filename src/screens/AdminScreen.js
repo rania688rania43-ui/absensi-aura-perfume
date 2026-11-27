@@ -23,12 +23,9 @@ export default function AdminScreen({
 }) {
   const [tab, setTab] = useState('LOKASI');
   const [loadingGps, setLoadingGps] = useState(false);
-
-  // State Tambah & Edit Lokasi / Shift
   const [namaTokoBaru, setNamaTokoBaru] = useState('');
   const [editLok, setEditLok] = useState(null);
 
-  // State Tambah Karyawan
   const [namaKry, setNamaKry] = useState('');
   const [pinKry, setPinKry] = useState('');
   const [lokasiKryId, setLokasiKryId] = useState('TOKO-01');
@@ -77,18 +74,22 @@ export default function AdminScreen({
 
   const simpanEditLokasi = () => {
     if (!editLok.nama.trim()) return Alert.alert('Info', 'Nama lokasi tidak boleh kosong.');
-    const updated = daftarLokasi.map((l) => (l.id === editLok.id ? editLok : l));
-    onUpdateLokasi(updated);
+    const lokFinal = {
+      ...editLok,
+      latitude: Number(editLok.latitude) || -6.2789,
+      longitude: Number(editLok.longitude) || 106.7745,
+      radiusMeter: Number(editLok.radiusMeter) || 50
+    };
+    onUpdateLokasi(daftarLokasi.map((l) => (l.id === lokFinal.id ? lokFinal : l)));
     setEditLok(null);
-    Alert.alert('Tersimpan', 'Pengaturan lokasi & jam shift berhasil diperbarui.');
+    Alert.alert('Tersimpan', 'Pengaturan lokasi, koordinat GPS & shift berhasil diperbarui.');
   };
 
   const tambahKaryawanBaru = () => {
     if (!namaKry.trim() || pinKry.trim().length < 4) {
       return Alert.alert('Data Kurang', 'Isi nama karyawan dan PIN minimal 4 angka.');
     }
-    const pinKembar = daftarKaryawan.some((k) => k.pin === pinKry.trim());
-    if (pinKembar) {
+    if (daftarKaryawan.some((k) => k.pin === pinKry.trim())) {
       return Alert.alert('PIN Sudah Dipakai', 'Gunakan angka PIN lain yang unik agar tidak tertukar.');
     }
     const lokTerpilih = daftarLokasi.find((l) => l.id === lokasiKryId);
@@ -105,13 +106,13 @@ export default function AdminScreen({
     setPinKry('');
     Alert.alert('Berhasil', `${baru.nama} (PIN: ${baru.pin}, Libur: ${baru.kuotaLibur} hari) disimpan.`);
   };
+
   const hapusKaryawan = (idKry, nama) => {
     Alert.alert('Hapus Karyawan', `Yakin menghapus ${nama}?`, [
       { text: 'Batal', style: 'cancel' },
       { text: 'Hapus', style: 'destructive', onPress: () => onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry)) }
     ]);
   };
-
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
@@ -157,12 +158,13 @@ export default function AdminScreen({
                 <Text style={styles.descSmall}>
                   Jam: {l.jamBuka1}-{l.jamTutup1} {l.jumlahShift === 2 ? `| Shift 2: ${l.jamBuka2}-${l.jamTutup2}` : ''} | Radius: {l.radiusMeter}m
                 </Text>
+                <Text style={styles.descSmall}>GPS: {Number(l.latitude).toFixed(5)}, {Number(l.longitude).toFixed(5)}</Text>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                   <TouchableOpacity style={[styles.chip, { backgroundColor: '#8c6239' }]} onPress={() => kunciGpsLokasi(l.id)}>
-                    <Text style={styles.chipTextWhite}>📍 Kunci GPS</Text>
+                    <Text style={styles.chipTextWhite}>📍 Kunci GPS HP Ini</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#2980b9' }]} onPress={() => setEditLok({ ...l })}>
-                    <Text style={styles.chipTextWhite}>⚙️ Atur Jam & Shift</Text>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#2980b9' }]} onPress={() => setEditLok({ ...l, latitude: String(l.latitude), longitude: String(l.longitude), radiusMeter: String(l.radiusMeter) })}>
+                    <Text style={styles.chipTextWhite}>⚙️ Atur Jam, Shift & GPS</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -178,7 +180,7 @@ export default function AdminScreen({
               <TextInput style={styles.input} placeholder="PIN Unik (4-6 angka)" keyboardType="numeric" maxLength={6} value={pinKry} onChangeText={setPinKry} />
               <Text style={styles.labelSmall}>JATAH LIBUR PER BULAN:</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-                {[3, 4].map((jml) => (
+                {.map((jml) => (
                   <TouchableOpacity key={jml} style={[styles.chip, kuotaLiburKry === jml && { backgroundColor: '#8c6239' }]} onPress={() => setKuotaLiburKry(jml)}>
                     <Text style={{ color: kuotaLiburKry === jml ? '#fff' : '#333', fontSize: 12, fontWeight: 'bold' }}>{jml} Hari / Bulan</Text>
                   </TouchableOpacity>
@@ -235,10 +237,15 @@ export default function AdminScreen({
       <Modal visible={!!editLok} transparent animationType="fade">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
-            <Text style={styles.sectionTitle}>Atur Lokasi, Shift & Jam</Text>
+            <Text style={styles.sectionTitle}>Atur Lokasi, GPS & Shift</Text>
             <TextInput style={styles.input} value={editLok?.nama} onChangeText={(v) => setEditLok({ ...editLok, nama: v })} placeholder="Nama Lokasi" />
+            <Text style={styles.labelSmall}>KOORDINAT GOOGLE MAPS (LATITUDE & LONGITUDE):</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.latitude} onChangeText={(v) => setEditLok({ ...editLok, latitude: v })} placeholder="Latitude (-6.27...)" keyboardType="numeric" />
+              <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.longitude} onChangeText={(v) => setEditLok({ ...editLok, longitude: v })} placeholder="Longitude (106.77...)" keyboardType="numeric" />
+            </View>
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-              {[1, 2].map((s) => (
+              {.map((s) => (
                 <TouchableOpacity key={s} style={[styles.chip, editLok?.jumlahShift === s && { backgroundColor: '#8c6239' }]} onPress={() => setEditLok({ ...editLok, jumlahShift: s })}>
                   <Text style={{ color: editLok?.jumlahShift === s ? '#fff' : '#333', fontSize: 12, fontWeight: 'bold' }}>{s} Shift</Text>
                 </TouchableOpacity>
