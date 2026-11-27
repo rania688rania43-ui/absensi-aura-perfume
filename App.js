@@ -15,7 +15,7 @@ export default function App() {
   const [pinAdmin, setPinAdmin] = useState(PIN_ADMIN_DEFAULT);
   const [tokoAktif, setTokoAktif] = useState(null);
   const [karyawanDipilih, setKaryawanDipilih] = useState('');
-  const [tabToko, setTabToko] = useState('ABSEN'); // 'ABSEN' | 'RINCIAN'
+  const [tabToko, setTabToko] = useState('ABSEN');
 
   // Popup Password Toko & Setup Admin (Ikon Gerigi)
   const [modalToko, setModalToko] = useState(null);
@@ -23,20 +23,22 @@ export default function App() {
   const [modalPinAdmin, setModalPinAdmin] = useState(false);
   const [inputPinAdmin, setInputPinAdmin] = useState('');
   const [bukaSetupAdmin, setBukaSetupAdmin] = useState(false);
-  const [tabAdmin, setTabAdmin] = useState('TOKO'); // 'TOKO' | 'KARYAWAN' | 'REKAP'
+  const [tabAdmin, setTabAdmin] = useState('TOKO');
 
-  // Input Tambah Toko / Karyawan di Setup Admin
+  // Input Setup Admin
   const [namaTokoBaru, setNamaTokoBaru] = useState('');
   const [passTokoBaru, setPassTokoBaru] = useState('');
   const [idTokoKelolaKaryawan, setIdTokoKelolaKaryawan] = useState('TOKO-01');
   const [namaKaryawanBaru, setNamaKaryawanBaru] = useState('');
   const [pinBaruInput, setPinBaruInput] = useState('');
 
-  // Waktu, GPS, & Kamera Belakang (Buka Toko / Closing)
+  // Waktu, GPS, & Kamera 2 Arah (1: Toko Belakang, 2: Wajah Depan)
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
   const [loadingGps, setLoadingGps] = useState(false);
   const [infoLokasi, setInfoLokasi] = useState(null);
-  const [modeKamera, setModeKamera] = useState(null); // null | 'BUKA_TOKO' | 'CLOSING'
+  const [modeKamera, setModeKamera] = useState(null);
+  const [tahapFoto, setTahapFoto] = useState(1);
+  const [fotoTokoSementara, setFotoTokoSementara] = useState(null);
   const [permissionKamera, requestPermissionKamera] = useCameraPermissions();
   const cameraRef = useRef(null);
   const [riwayatAbsen, setRiwayatAbsen] = useState([]);
@@ -64,8 +66,7 @@ export default function App() {
     setDaftarToko(listBaru);
     await AsyncStorage.setItem('AURA_TOKO_LIST_V2', JSON.stringify(listBaru));
   };
-  // Validasi Password Saat Toko Ditekan
-  const bukaTokoDenganPassword = () => {
+    const bukaTokoDenganPassword = () => {
     if (!modalToko) return;
     if (inputPassToko.trim() === modalToko.password) {
       setTokoAktif(modalToko);
@@ -78,7 +79,6 @@ export default function App() {
     }
   };
 
-  // Validasi PIN Master Setup Admin (Gerigi)
   const bukaMenuSetupAdmin = () => {
     if (inputPinAdmin.trim() === pinAdmin) {
       setModalPinAdmin(false);
@@ -90,7 +90,6 @@ export default function App() {
     }
   };
 
-  // Kunci Posisi GPS Toko Saat Ini (Tanpa Ketik Angka)
   const kunciLokasiGpsToko = async (idToko) => {
     setLoadingGps(true);
     try {
@@ -102,9 +101,7 @@ export default function App() {
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const updated = daftarToko.map(t =>
-        t.id === idToko
-          ? { ...t, latitude: pos.coords.latitude, longitude: pos.coords.longitude }
-          : t
+        t.id === idToko ? { ...t, latitude: pos.coords.latitude, longitude: pos.coords.longitude } : t
       );
       await simpanTokoList(updated);
       setLoadingGps(false);
@@ -115,7 +112,6 @@ export default function App() {
     }
   };
 
-  // Tambah Toko Baru
   const tambahTokoBaru = async () => {
     if (!namaTokoBaru.trim() || !passTokoBaru.trim()) {
       Alert.alert('Lengkapi Data', 'Isi nama toko baru dan password-nya.');
@@ -136,29 +132,19 @@ export default function App() {
     Alert.alert('Berhasil', `${baru.nama} berhasil ditambahkan.`);
   };
 
-  // Hapus Toko
   const hapusToko = (idToko, namaToko) => {
     Alert.alert('Hapus Toko', `Yakin ingin menghapus ${namaToko}?`, [
       { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus', style: 'destructive',
-        onPress: async () => {
-          const updated = daftarToko.filter(t => t.id !== idToko);
-          await simpanTokoList(updated);
-        }
-      }
+      { text: 'Hapus', style: 'destructive', onPress: async () => simpanTokoList(daftarToko.filter(t => t.id !== idToko)) }
     ]);
   };
-      // Tambah & Hapus Karyawan di Toko Tertentu
-  const tambahKaryawanKeToko = async () => {
+    const tambahKaryawanKeToko = async () => {
     if (!namaKaryawanBaru.trim()) {
       Alert.alert('Info', 'Ketik nama karyawan terlebih dahulu.');
       return;
     }
     const updated = daftarToko.map(t =>
-      t.id === idTokoKelolaKaryawan
-        ? { ...t, karyawan: [...(t.karyawan || []), namaKaryawanBaru.trim()] }
-        : t
+      t.id === idTokoKelolaKaryawan ? { ...t, karyawan: [...(t.karyawan || []), namaKaryawanBaru.trim()] } : t
     );
     await simpanTokoList(updated);
     setNamaKaryawanBaru('');
@@ -166,17 +152,12 @@ export default function App() {
   };
 
   const hapusKaryawanDariToko = async (idToko, indexKaryawan) => {
-    const updated = daftarToko.map(t => {
-      if (t.id === idToko) {
-        const listBaru = t.karyawan.filter((_, idx) => idx !== indexKaryawan);
-        return { ...t, karyawan: listBaru };
-      }
-      return t;
-    });
+    const updated = daftarToko.map(t =>
+      t.id === idToko ? { ...t, karyawan: t.karyawan.filter((_, idx) => idx !== indexKaryawan) } : t
+    );
     await simpanTokoList(updated);
   };
 
-  // Ganti PIN Setup Admin
   const gantiPinAdmin = async () => {
     if (pinBaruInput.trim().length < 4) {
       Alert.alert('PIN Pendek', 'PIN minimal 4 angka.');
@@ -188,7 +169,6 @@ export default function App() {
     Alert.alert('Tersimpan', 'PIN Setup Admin berhasil diperbarui.');
   };
 
-  // Validasi GPS & Mulai Kamera Belakang (Buka Toko / Closing)
   const mulaiFotoToko = async (jenis) => {
     if (!karyawanDipilih) {
       Alert.alert('Pilih Nama', 'Silakan pilih nama karyawan Anda terlebih dahulu.');
@@ -208,11 +188,10 @@ export default function App() {
         setLoadingGps(false);
         return;
       }
-
       const jarak = hitungJarakMeter(pos.coords.latitude, pos.coords.longitude, tokoAktif.latitude, tokoAktif.longitude);
       const alamatList = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      const alamatStr = alamatList
-        ? `${alamatList.street || ''}, ${alamatList.district || ''}, ${alamatList.city || ''}`
+      const alamatStr = alamatList?.[0]
+        ? `${alamatList[0].street || ''}, ${alamatList[0].district || ''}, ${alamatList[0].city || ''}`
         : `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
 
       setInfoLokasi({
@@ -225,20 +204,28 @@ export default function App() {
       if (!permissionKamera?.granted) {
         const res = await requestPermissionKamera();
         if (!res.granted) {
-          Alert.alert('Izin Kamera', 'Kamera belakang wajib diizinkan.');
+          Alert.alert('Izin Kamera', 'Kamera wajib diizinkan.');
           return;
         }
       }
-      setModeKamera(jenis); // 'BUKA_TOKO' atau 'CLOSING'
+      setTahapFoto(1);
+      setFotoTokoSementara(null);
+      setModeKamera(jenis);
     } catch (e) {
       setLoadingGps(false);
-      Alert.alert('Error GPS', 'Pastikan GPS HP aktif dan berada di area terbuka.');
+      Alert.alert('Error GPS', 'Pastikan GPS HP aktif.');
     }
   };
-    // Jepret Kamera Belakang (Buka Toko / Closing) & Tempel Watermark Permanen
-  const jepretFotoToko = async () => {
+    const jepretFotoToko = async () => {
     if (!cameraRef.current) return;
     const photo = await cameraRef.current.takePictureAsync({ quality: 0.7 });
+
+    if (tahapFoto === 1) {
+      setFotoTokoSementara(photo.uri);
+      setTahapFoto(2);
+      return;
+    }
+
     const jamStr = waktuSekarang.toTimeString().slice(0, 5);
     const tglStr = waktuSekarang.toLocaleDateString('id-ID');
     const bulanTahun = waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
@@ -256,17 +243,19 @@ export default function App() {
       jarakMeter: infoLokasi.jarak,
       statusRadius: infoLokasi.dalamRadius ? 'DALAM RADIUS' : 'LUAR RADIUS',
       alamat: infoLokasi.alamat,
-      fotoUri: photo.uri
+      fotoUri: fotoTokoSementara,
+      fotoWajahUri: photo.uri
     };
 
     const updated = [recordBaru, ...riwayatAbsen];
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_ABSEN_LOG_V2', JSON.stringify(updated));
     setModeKamera(null);
-    Alert.alert(`${labelJenis} Berhasil`, `Foto kamera belakang & watermark atas nama ${karyawanDipilih} tercatat jam ${jamStr}.`);
+    setTahapFoto(1);
+    setFotoTokoSementara(null);
+    Alert.alert(`${labelJenis} Berhasil`, `Foto toko & wajah ${karyawanDipilih} tercatat jam ${jamStr}.`);
   };
 
-  // Simpan Catatan Izin / Sakit / Libur
   const simpanCatatanIzin = async () => {
     if (!karyawanDipilih || !catatanIzin.trim()) {
       Alert.alert('Lengkapi Data', 'Pilih nama karyawan dan isi keterangan.');
@@ -286,7 +275,8 @@ export default function App() {
       jarakMeter: 0,
       statusRadius: catatanIzin.trim(),
       alamat: '-',
-      fotoUri: null
+      fotoUri: null,
+      fotoWajahUri: null
     };
     const updated = [recordIzin, ...riwayatAbsen];
     setRiwayatAbsen(updated);
@@ -295,27 +285,27 @@ export default function App() {
     Alert.alert('Tercatat', `Rincian ${jenisCatatan} untuk ${karyawanDipilih} berhasil disimpan.`);
   };
 
-  // TAMPILAN KAMERA BELAKANG (BUKA TOKO & CLOSING)
   if (modeKamera) {
     return (
       <View style={{ flex: 1, backgroundColor: '#000' }}>
-        <CameraView style={{ flex: 1 }} facing="back" ref={cameraRef}>
+        <CameraView style={{ flex: 1 }} facing={tahapFoto === 1 ? 'back' : 'front'} ref={cameraRef}>
+          {tahapFoto === 2 && fotoTokoSementara && (
+            <Image source={{ uri: fotoTokoSementara }} style={styles.pipPreview} />
+          )}
           <View style={styles.watermarkOverlay}>
             <Text style={styles.wmTitle}>
-              AURA PERFUME - {modeKamera === 'BUKA_TOKO' ? 'BUKA TOKO (TERBUKA)' : 'CLOSING (TERTUTUP)'}
+              {tahapFoto === 1 ? 'LANGKAH 1/2: FOTO KONDISI TOKO (BELAKANG)' : 'LANGKAH 2/2: FOTO WAJAH KARYAWAN (DEPAN)'}
             </Text>
-            <Text style={styles.wmText}>Toko: {tokoAktif.nama}</Text>
-            <Text style={styles.wmText}>Karyawan: {karyawanDipilih}</Text>
-            <Text style={styles.wmText}>Waktu: {waktuSekarang.toLocaleString('id-ID')}</Text>
-            <Text style={styles.wmText}>Lokasi: {infoLokasi?.alamat} ({infoLokasi?.jarak}m)</Text>
+            <Text style={styles.wmText}>{tokoAktif.nama} | {karyawanDipilih}</Text>
+            <Text style={styles.wmText}>{waktuSekarang.toLocaleString('id-ID')} | {infoLokasi?.alamat}</Text>
           </View>
           <View style={styles.cameraControls}>
-            <TouchableOpacity style={styles.btnBatalCam} onPress={() => setModeKamera(null)}>
+            <TouchableOpacity style={styles.btnBatalCam} onPress={() => { setModeKamera(null); setTahapFoto(1); }}>
               <Text style={{ color: '#fff', fontWeight: 'bold' }}>Batal</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.btnJepret} onPress={jepretFotoToko}>
               <Text style={{ color: '#fff', fontWeight: 'bold' }}>
-                {modeKamera === 'BUKA_TOKO' ? 'JEPRET BUKA TOKO' : 'JEPRET CLOSING'}
+                {tahapFoto === 1 ? '1/2 JEPRET TOKO →' : '2/2 JEPRET WAJAH & SIMPAN'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -323,9 +313,8 @@ export default function App() {
       </View>
     );
 }
-        // TAMPILAN MENU SETUP ADMIN (KHUSUS PEMILIK DENGAN PIN)
   if (bukaSetupAdmin) {
-    const tokoKelola = daftarToko.find(t => t.id === idTokoKelolaKaryawan) || daftarToko;
+    const tokoKelola = daftarToko.find(t => t.id === idTokoKelolaKaryawan) || daftarToko[0];
     const bulanIniStr = waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
     const logBulanIni = riwayatAbsen.filter(r => r.bulanTahun === bulanIniStr);
 
@@ -452,9 +441,8 @@ export default function App() {
         </ScrollView>
       </SafeAreaView>
     );
-  }
-    // TAMPILAN DALAM TOKO SETELAH KARYAWAN MASUK
-  if (tokoAktif) {
+            }
+              if (tokoAktif) {
     const logTokoIni = riwayatAbsen.filter(r => r.idToko === tokoAktif.id);
     const fotoTerakhir = logTokoIni.find(r => r.fotoUri);
 
@@ -516,6 +504,9 @@ export default function App() {
                   <Text style={styles.sectionTitle}>Bukti Foto Terakhir ({fotoTerakhir.jenis})</Text>
                   <View style={{ position: 'relative' }}>
                     <Image source={{ uri: fotoTerakhir.fotoUri }} style={{ width: '100%', height: 260, borderRadius: 8 }} />
+                    {fotoTerakhir.fotoWajahUri && (
+                      <Image source={{ uri: fotoTerakhir.fotoWajahUri }} style={styles.pipSaved} />
+                    )}
                     <View style={styles.watermarkSaved}>
                       <Text style={styles.wmTitle}>AURA PERFUME - {fotoTerakhir.jenis}</Text>
                       <Text style={styles.wmText}>{fotoTerakhir.namaToko} | {fotoTerakhir.karyawan}</Text>
@@ -561,9 +552,8 @@ export default function App() {
         </ScrollView>
       </SafeAreaView>
     );
-                  }
-      // TAMPILAN AWAL: KOLOM-KOLOM TOKO 1-19 + PENGGANTI & GERIGI SETUP ADMIN POJOK BAWAH
-  return (
+                }
+                          return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
         <View>
@@ -585,12 +575,10 @@ export default function App() {
         ))}
       </ScrollView>
 
-      {/* Tombol Gerigi Setup Admin di Pojok Kanan Bawah */}
       <TouchableOpacity style={styles.gearFab} onPress={() => { setModalPinAdmin(true); setInputPinAdmin(''); }}>
         <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 13 }}>⚙️ Setup Admin</Text>
       </TouchableOpacity>
 
-      {/* Popup Password Toko */}
       <Modal visible={!!modalToko} transparent animationType="fade">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
@@ -609,7 +597,6 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* Popup PIN Setup Admin */}
       <Modal visible={modalPinAdmin} transparent animationType="fade">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
@@ -668,6 +655,8 @@ const styles = StyleSheet.create({
   logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239' },
   chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 20, backgroundColor: '#eee' },
   chipActive: { backgroundColor: '#8c6239' },
+  pipPreview: { position: 'absolute', top: 50, right: 16, width: 100, height: 130, borderRadius: 10, borderWidth: 2, borderColor: '#f5d08a' },
+  pipSaved: { position: 'absolute', top: 10, right: 10, width: 85, height: 110, borderRadius: 8, borderWidth: 2, borderColor: '#f5d08a' },
   watermarkOverlay: { position: 'absolute', bottom: 100, left: 16, right: 16, backgroundColor: 'rgba(0,0,0,0.65)', padding: 10, borderRadius: 8 },
   watermarkSaved: { position: 'absolute', bottom: 8, left: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.7)', padding: 8, borderRadius: 6 },
   wmTitle: { color: '#f5d08a', fontWeight: 'bold', fontSize: 12 },
