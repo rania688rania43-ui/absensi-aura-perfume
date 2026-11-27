@@ -1,121 +1,26 @@
-// Data Cabang (Pilot Test Kampung Utan & Kantor Pusat)
-export const DATA_CABANG = [
-  {
-    id: 'CBG-00',
-    nama: 'Kantor Pusat Aura Perfume',
-    alamat: 'Pondok Pinang, Kebayoran Lama, Jakarta Selatan',
-    latitude: -6.2789,
-    longitude: 106.7745,
-    radiusMeter: 50,
-  },
-  {
-    id: 'CBG-01',
-    nama: 'Aura Perfume - Kampung Utan',
-    alamat: 'Jl. WR Supratman, Kampung Utan, Ciputat Timur',
-    latitude: -6.2995,
-    longitude: 106.7485,
-    radiusMeter: 50,
-  }
+// PIN Master Default untuk membuka Setup Admin (bisa diganti di dalam Setup Admin)
+export const PIN_ADMIN_DEFAULT = '9999';
+
+// Daftar Default Toko 1-19 + Karyawan Pengganti (Bisa ditambah/diubah di Setup Admin)
+export const DEFAULT_DAFTAR_TOKO = [
+  { id: 'TOKO-01', nama: 'Toko 1 - Kampung Utan', password: '101', latitude: -6.2995, longitude: 106.7485, radiusMeter: 50, karyawan: ['Siti Aminah', 'Rina Safitri'] },
+  { id: 'TOKO-02', nama: 'Toko 2 - Aura Perfume', password: '102', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-03', nama: 'Toko 3 - Aura Perfume', password: '103', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-04', nama: 'Toko 4 - Aura Perfume', password: '104', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-05', nama: 'Toko 5 - Aura Perfume', password: '105', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-06', nama: 'Toko 6 - Aura Perfume', password: '106', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-07', nama: 'Toko 7 - Aura Perfume', password: '107', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-08', nama: 'Toko 8 - Aura Perfume', password: '108', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-09', nama: 'Toko 9 - Aura Perfume', password: '109', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-10', nama: 'Toko 10 - Aura Perfume', password: '110', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-11', nama: 'Toko 11 - Aura Perfume', password: '111', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-12', nama: 'Toko 12 - Aura Perfume', password: '112', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-13', nama: 'Toko 13 - Aura Perfume', password: '113', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-14', nama: 'Toko 14 - Aura Perfume', password: '114', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-15', nama: 'Toko 15 - Aura Perfume', password: '115', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-16', nama: 'Toko 16 - Aura Perfume', password: '116', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-17', nama: 'Toko 17 - Aura Perfume', password: '117', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-18', nama: 'Toko 18 - Aura Perfume', password: '118', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'TOKO-19', nama: 'Toko 19 - Aura Perfume', password: '119', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
+  { id: 'PENGGANTI', nama: 'Karyawan Pengganti', password: '200', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, isPengganti: true, karyawan: ['Andi Pratama', 'Budi Santoso'] }
 ];
-
-// Data Pengguna & Karyawan dengan Jatah Libur Berbeda
-export const DATA_KARYAWAN = [
-  {
-    id: 'ADM-01',
-    nama: 'Owner Aura Perfume',
-    username: 'owner',
-    password: '123',
-    role: 'OWNER',
-    idCabang: 'ALL',
-    jabatan: 'Owner Pusat',
-    jamMasuk: '09:00',
-    jamPulang: '17:00',
-    toleransiMenit: 15,
-    jatahLibur: 0,
-    liburTerpakai: 0,
-    statusAktif: true,
-  },
-  {
-    id: 'KPL-01',
-    nama: 'Rina (Kepala Cabang)',
-    username: 'admin_kut',
-    password: '123',
-    role: 'ADMIN_CABANG',
-    idCabang: 'CBG-01',
-    jabatan: 'Admin Cabang Kampung Utan',
-    jamMasuk: '09:00',
-    jamPulang: '18:00',
-    toleransiMenit: 10,
-    jatahLibur: 4,
-    liburTerpakai: 1,
-    statusAktif: true,
-  },
-  {
-    id: 'KRY-01',
-    nama: 'Siti Aminah',
-    username: 'siti',
-    password: '123',
-    role: 'KARYAWAN',
-    idCabang: 'CBG-01',
-    jabatan: 'Beauty Advisor / SPG',
-    jamMasuk: '09:00',
-    jamPulang: '18:00',
-    toleransiMenit: 10,
-    jatahLibur: 3, // Jatah libur berbeda tiap karyawan
-    liburTerpakai: 1,
-    statusAktif: true,
-  },
-  {
-    id: 'MOB-01',
-    nama: 'Andi Pratama (Tim Mobile 1)',
-    username: 'mobile1',
-    password: '123',
-    role: 'TIM_MOBILE',
-    idCabang: 'MOBILE',
-    jabatan: 'Karyawan Pengganti / Mobile',
-    jamMasuk: '09:00',
-    jamPulang: '18:00',
-    toleransiMenit: 15,
-    jatahLibur: 4,
-    liburTerpakai: 0,
-    statusAktif: true,
-  },
-  {
-    id: 'MOB-02',
-    nama: 'Budi Santoso (Tim Mobile 2)',
-    username: 'mobile2',
-    password: '123',
-    role: 'TIM_MOBILE',
-    idCabang: 'MOBILE',
-    jabatan: 'Karyawan Pengganti / Mobile',
-    jamMasuk: '09:00',
-    jamPulang: '18:00',
-    toleransiMenit: 15,
-    jatahLibur: 2,
-    liburTerpakai: 0,
-    statusAktif: true,
-  }
-];
-
-// Penugasan Harian Khusus 2 Karyawan Tim Mobile
-export const PENUGASAN_MOBILE_HARI_INI = {
-  'MOB-01': {
-    idTugas: 'TGS-001',
-    namaLokasi: 'Aura Perfume - Kampung Utan',
-    alamat: 'Jl. WR Supratman, Kampung Utan, Ciputat Timur',
-    latitude: -6.2995,
-    longitude: 106.7485,
-    radiusMeter: 50,
-    keterangan: 'Menggantikan karyawan libur shift pagi-sore di Cabang Kampung Utan',
-  },
-  'MOB-02': {
-    idTugas: 'TGS-002',
-    namaLokasi: 'Kantor Pusat Aura Perfume',
-    alamat: 'Pondok Pinang, Jakarta Selatan',
-    latitude: -6.2789,
-    longitude: 106.7745,
-    radiusMeter: 50,
-    keterangan: 'Bantuan operasional & pengecekan perlengkapan di Kantor Pusat',
-  }
-};
-
