@@ -1,26 +1,54 @@
-// PIN Master Default untuk membuka Setup Admin (bisa diganti di dalam Setup Admin)
 export const PIN_ADMIN_DEFAULT = '9999';
 
-// Daftar Default Toko 1-19 + Karyawan Pengganti (Bisa ditambah/diubah di Setup Admin)
-export const DEFAULT_DAFTAR_TOKO = [
-  { id: 'TOKO-01', nama: 'Toko 1 - Kampung Utan', password: '101', latitude: -6.2995, longitude: 106.7485, radiusMeter: 50, karyawan: ['Siti Aminah', 'Rina Safitri'] },
-  { id: 'TOKO-02', nama: 'Toko 2 - Aura Perfume', password: '102', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-03', nama: 'Toko 3 - Aura Perfume', password: '103', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-04', nama: 'Toko 4 - Aura Perfume', password: '104', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-05', nama: 'Toko 5 - Aura Perfume', password: '105', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-06', nama: 'Toko 6 - Aura Perfume', password: '106', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-07', nama: 'Toko 7 - Aura Perfume', password: '107', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-08', nama: 'Toko 8 - Aura Perfume', password: '108', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-09', nama: 'Toko 9 - Aura Perfume', password: '109', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-10', nama: 'Toko 10 - Aura Perfume', password: '110', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-11', nama: 'Toko 11 - Aura Perfume', password: '111', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-12', nama: 'Toko 12 - Aura Perfume', password: '112', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-13', nama: 'Toko 13 - Aura Perfume', password: '113', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-14', nama: 'Toko 14 - Aura Perfume', password: '114', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-15', nama: 'Toko 15 - Aura Perfume', password: '115', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-16', nama: 'Toko 16 - Aura Perfume', password: '116', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-17', nama: 'Toko 17 - Aura Perfume', password: '117', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-18', nama: 'Toko 18 - Aura Perfume', password: '118', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'TOKO-19', nama: 'Toko 19 - Aura Perfume', password: '119', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, karyawan: ['Karyawan A', 'Karyawan B'] },
-  { id: 'PENGGANTI', nama: 'Karyawan Pengganti', password: '200', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, isPengganti: true, karyawan: ['Andi Pratama', 'Budi Santoso'] }
+// 19 Toko (18 Toko 1 Shift 10:00-22:00, 1 Toko 2 Shift 08:00-20:00 & 10:00-22:00) + 1 Kantor
+export const DEFAULT_LOKASI = [
+  {
+    id: 'KANTOR-01',
+    nama: 'Kantor Pusat (Homebase)',
+    tipe: 'KANTOR',
+    latitude: -6.2789,
+    longitude: 106.7745,
+    radiusMeter: 50,
+    jumlahShift: 1,
+    jamBuka1: '09:00',
+    jamTutup1: '18:00',
+    jamBuka2: '10:00',
+    jamTutup2: '22:00'
+  },
+  ...Array.from({ length: 19 }, (_, index) => {
+    const nomor = String(index + 1).padStart(2, '0');
+    const isDuaShift = index === 0; // Toko 01 default 2 shift (bisa diubah kapan saja di Admin)
+    return {
+      id: `TOKO-${nomor}`,
+      nama: index === 0 ? `Toko ${nomor} - Pusat` : `Toko ${nomor} - Cabang`,
+      tipe: 'TOKO',
+      latitude: -6.2789 + index * 0.001,
+      longitude: 106.7745 + index * 0.001,
+      radiusMeter: 50,
+      jumlahShift: isDuaShift ? 2 : 1,
+      jamBuka1: isDuaShift ? '08:00' : '10:00',
+      jamTutup1: isDuaShift ? '20:00' : '22:00',
+      jamBuka2: '10:00',
+      jamTutup2: '22:00'
+    };
+  })
+];
+
+// 21 Karyawan Default (19 karyawan toko + 2 pengganti kantor) dengan PIN unik & kuota libur
+export const DEFAULT_KARYAWAN = [
+  { id: 'KRY-P1', nama: 'Pengganti 1 (Andi)', pin: '1001', lokasiId: 'KANTOR-01', role: 'PENGGANTI', kuotaLibur: 4 },
+  { id: 'KRY-P2', nama: 'Pengganti 2 (Budi)', pin: '1002', lokasiId: 'KANTOR-01', role: 'PENGGANTI', kuotaLibur: 4 },
+  { id: 'KRY-01A', nama: 'Karyawan Toko 01 (Shift 1)', pin: '1101', lokasiId: 'TOKO-01', role: 'TETAP', kuotaLibur: 4 },
+  { id: 'KRY-01B', nama: 'Karyawan Toko 01 (Shift 2)', pin: '1102', lokasiId: 'TOKO-01', role: 'TETAP', kuotaLibur: 4 },
+  ...Array.from({ length: 18 }, (_, index) => {
+    const nomor = String(index + 2).padStart(2, '0');
+    return {
+      id: `KRY-${nomor}`,
+      nama: `Karyawan Toko ${nomor}`,
+      pin: String(1100 + index + 3),
+      lokasiId: `TOKO-${nomor}`,
+      role: 'TETAP',
+      kuotaLibur: (index + 2) % 2 === 0 ? 3 : 4
+    };
+  })
 ];
