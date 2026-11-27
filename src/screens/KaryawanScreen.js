@@ -18,6 +18,7 @@ export default function KaryawanScreen({
   waktuSekarang,
   onSimpanAbsen,
   onAjukanLibur,
+  onAjukanHapusLibur,
   onKeluar
 }) {
   const [tab, setTab] = useState('ABSEN');
@@ -224,7 +225,14 @@ export default function KaryawanScreen({
         )}
 
         {tab === 'LIBUR' && (
-          <TabLiburKaryawan karyawan={karyawan} lokasiAktif={lokasiAktif} daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} onAjukanLibur={onAjukanLibur} />
+          <TabLiburKaryawan
+            karyawan={karyawan}
+            lokasiAktif={lokasiAktif}
+            daftarLibur={daftarLibur}
+            waktuSekarang={waktuSekarang}
+            onAjukanLibur={onAjukanLibur}
+            onAjukanHapusLibur={onAjukanHapusLibur}
+          />
         )}
 
         {tab === 'RIWAYAT' && (
