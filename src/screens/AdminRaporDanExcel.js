@@ -84,9 +84,9 @@ export default function AdminRaporDanExcel({
     );
   }
 
-  // ==================== TAB 4: RAPOR KINERJA & KOREKSI HARIAN ====================
+  // ==================== TAB 4: RAPOR KINERJA & RESET FOTO ABSEN ====================
   if (modeTab === 'RAPOR') {
-    const logHariIni = riwayatAbsen.filter((r) => r.tanggal === tglHariIni);
+    const daftarLogTerbaru = riwayatAbsen.slice(0, 30);
     return (
       <View>
         <Text style={styles.sectionTitle}>Rapor Kinerja ({bulanTahunStr})</Text>
@@ -110,22 +110,30 @@ export default function AdminRaporDanExcel({
           );
         })}
 
-        <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Koreksi / Reset Log Hari Ini ({tglHariIni})</Text>
-        {logHariIni.length === 0 ? (
-          <Text style={styles.descSmall}>Belum ada absensi hari ini.</Text>
+        <Text style={[styles.sectionTitle, { marginTop: 16 }]}>
+          Log Foto & Reset Absen Karyawan ({daftarLogTerbaru.length})
+        </Text>
+        <Text style={[styles.descSmall, { marginBottom: 8 }]}>
+          Gunakan tombol Reset di bawah jika karyawan salah ambil foto agar bisa mengulang absen.
+        </Text>
+        {daftarLogTerbaru.length === 0 ? (
+          <Text style={styles.descSmall}>Belum ada riwayat absensi foto yang tercatat.</Text>
         ) : (
-          logHariIni.map((log) => (
+          daftarLogTerbaru.map((log) => (
             <View key={log.id} style={styles.logCard}>
-              <Text style={styles.valueBold}>{log.karyawan} — {log.jenis} ({log.jam})</Text>
+              <Text style={styles.valueBold}>{log.karyawan} — {log.jenis}</Text>
               <Text style={styles.descSmall}>
-                {log.namaLokasi} | {log.statusTelat} {log.dikoreksiAdmin ? '[Dikoreksi Admin]' : ''}
+                {log.namaLokasi} | Tgl {log.tanggal} Jam {log.jam}
+              </Text>
+              <Text style={styles.descSmall}>
+                Status: {log.statusTelat} {log.dikoreksiAdmin ? '[Dikoreksi Admin]' : ''}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                 <TouchableOpacity style={[styles.chip, { backgroundColor: '#2980b9' }]} onPress={() => onKoreksiTelatLog(log.id)}>
                   <Text style={styles.chipTextWhite}>✏️ Hapus Telat</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResetLogAbsen(log.id, log.karyawan)}>
-                  <Text style={styles.chipTextWhite}>🔄 Reset Kunci Absen</Text>
+                  <Text style={styles.chipTextWhite}>🔄 Reset / Hapus Foto</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -134,7 +142,6 @@ export default function AdminRaporDanExcel({
       </View>
     );
   }
-
   // ==================== TAB 5: EXCEL (.XLSX) & KEAMANAN PIN ADMIN ====================
   const jalankanImport = async () => {
     try {
