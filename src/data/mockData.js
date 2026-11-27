@@ -1,10 +1,10 @@
 export const PIN_ADMIN_DEFAULT = '9999';
 
-// 19 Toko (18 Toko 1 Shift 10:00-22:00, 1 Toko 2 Shift 08:00-20:00 & 10:00-22:00) + 1 Kantor
+// 19 Toko (18 Toko 1 Shift 10:00-22:00, 1 Toko 2 Shift 08:00-20:00 & 10:00-22:00) + 1 Pusat
 export const DEFAULT_LOKASI = [
   {
     id: 'KANTOR-01',
-    nama: 'Kantor Pusat (Homebase)',
+    nama: 'Pusat',
     tipe: 'KANTOR',
     latitude: -6.2789,
     longitude: 106.7745,
@@ -17,7 +17,7 @@ export const DEFAULT_LOKASI = [
   },
   ...Array.from({ length: 19 }, (_, index) => {
     const nomor = String(index + 1).padStart(2, '0');
-    const isDuaShift = index === 0; // Toko 01 default 2 shift (bisa diubah kapan saja di Admin)
+    const isDuaShift = index === 0;
     return {
       id: `TOKO-${nomor}`,
       nama: index === 0 ? `Toko ${nomor} - Pusat` : `Toko ${nomor} - Cabang`,
@@ -34,7 +34,7 @@ export const DEFAULT_LOKASI = [
   })
 ];
 
-// 21 Karyawan Default (19 karyawan toko + 2 pengganti kantor) dengan PIN unik & kuota libur
+// 21 Karyawan Default (19 karyawan toko + 2 pengganti pusat) dengan PIN unik & kuota libur
 export const DEFAULT_KARYAWAN = [
   { id: 'KRY-P1', nama: 'Pengganti 1 (Andi)', pin: '1001', lokasiId: 'KANTOR-01', role: 'PENGGANTI', kuotaLibur: 4 },
   { id: 'KRY-P2', nama: 'Pengganti 2 (Budi)', pin: '1002', lokasiId: 'KANTOR-01', role: 'PENGGANTI', kuotaLibur: 4 },
