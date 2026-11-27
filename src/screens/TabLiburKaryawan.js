@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, Alert } from 'react-native';
+import KalenderLibur from '../components/KalenderLibur';
 
 export default function TabLiburKaryawan({
   karyawan,
@@ -14,7 +15,7 @@ export default function TabLiburKaryawan({
   if (karyawan.role === 'BANTUAN_PUSAT') {
     return (
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Mode Staf Bantuan Kantor</Text>
+        <Text style={styles.sectionTitle}>Mode Staf Bantuan Pusat</Text>
         <Text style={styles.descSmall}>
           Staf bantuan non-terdaftar hanya dicatat untuk absensi buka/tutup toko dan tidak memiliki kuota pengajuan libur di sistem.
         </Text>
@@ -60,6 +61,8 @@ export default function TabLiburKaryawan({
 
   return (
     <View>
+      <KalenderLibur daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} />
+
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Jatah Libur Bulan {bulanTahunStr}</Text>
         <View style={styles.quotaBox}>
