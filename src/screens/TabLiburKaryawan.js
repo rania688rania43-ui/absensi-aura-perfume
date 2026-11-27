@@ -7,7 +7,8 @@ export default function TabLiburKaryawan({
   lokasiAktif,
   daftarLibur,
   waktuSekarang,
-  onAjukanLibur
+  onAjukanLibur,
+  onAjukanHapusLibur
 }) {
   const [tanggalLibur, setTanggalLibur] = useState('');
   const [alasanLibur, setAlasanLibur] = useState('');
@@ -31,13 +32,13 @@ export default function TabLiburKaryawan({
   const liburSayaBulanIni = daftarLibur.filter(
     (l) => l.karyawanId === karyawan.id && l.bulanTahun === bulanTahunStr
   );
-  const disetujuiCount = liburSayaBulanIni.filter((l) => l.status === 'DISETUJUI').length;
+  const disetujuiCount = liburSayaBulanIni.filter((l) => l.status === 'DISETUJUI' || l.status === 'AJUKAN HAPUS').length;
   const kuota = karyawan.kuotaLibur || 3;
   const sisaKuota = Math.max(0, kuota - disetujuiCount);
 
   const kirimPengajuan = () => {
     if (!tanggalLibur.trim() || !alasanLibur.trim()) {
-      Alert.alert('Lengkapi Data', 'Isi tanggal libur (misal: 15/12/2026) dan alasannya.');
+      Alert.alert('Lengkapi Data', 'Isi tanggal libur (misal: 18/12/2026) dan alasannya.');
       return;
     }
     if (sisaKuota <= 0) {
@@ -57,6 +58,17 @@ export default function TabLiburKaryawan({
     setTanggalLibur('');
     setAlasanLibur('');
     Alert.alert('Terkirim', 'Permintaan libur berhasil dikirim dan menunggu persetujuan Admin.');
+  };
+
+  const konfirmasiAjukanHapus = (item) => {
+    Alert.alert(
+      'Ajukan Pembatalan Libur',
+      `Kirim permintaan hapus jadwal libur tanggal ${item.tanggalDiminta} ke Admin?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Ya, Ajukan Hapus', onPress: () => onAjukanHapusLibur && onAjukanHapusLibur(item.id) }
+      ]
+    );
   };
 
   return (
@@ -96,19 +108,25 @@ export default function TabLiburKaryawan({
       ) : (
         liburSayaBulanIni.map((item) => (
           <View key={item.id} style={styles.logCard}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={styles.valueBold}>Tanggal: {item.tanggalDiminta}</Text>
               <Text
                 style={[
                   styles.badge,
                   item.status === 'DISETUJUI' && { backgroundColor: '#27ae60' },
-                  item.status === 'DITOLAK' && { backgroundColor: '#c0392b' }
+                  item.status === 'DITOLAK' && { backgroundColor: '#c0392b' },
+                  item.status === 'AJUKAN HAPUS' && { backgroundColor: '#8e44ad' }
                 ]}
               >
                 {item.status}
               </Text>
             </View>
             <Text style={styles.descSmall}>Alasan: {item.alasan}</Text>
+            {(item.status === 'MENUNGGU' || item.status === 'DISETUJUI') && (
+              <TouchableOpacity style={styles.btnHapusReq} onPress={() => konfirmasiAjukanHapus(item)}>
+                <Text style={styles.btnHapusReqText}>🗑️ Ajukan Hapus Jadwal Ini</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ))
       )}
@@ -128,5 +146,7 @@ const styles = StyleSheet.create({
   logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239' },
   valueBold: { fontSize: 13, fontWeight: 'bold', color: '#222' },
   descSmall: { fontSize: 12, color: '#555', marginTop: 2 },
-  badge: { backgroundColor: '#d35400', color: '#fff', fontSize: 10, fontWeight: 'bold', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }
+  badge: { backgroundColor: '#d35400', color: '#fff', fontSize: 10, fontWeight: 'bold', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  btnHapusReq: { marginTop: 8, alignSelf: 'flex-start', backgroundColor: '#fdecea', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#e74c3c' },
+  btnHapusReqText: { color: '#c0392b', fontSize: 11, fontWeight: 'bold' }
 });
