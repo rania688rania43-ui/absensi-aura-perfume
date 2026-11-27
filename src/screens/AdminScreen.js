@@ -29,6 +29,7 @@ export default function AdminScreen({
   onResetLogAbsen,
   onKoreksiTelatLog,
   onGantiPinAdmin,
+  onSimpanSemuaAdmin
   onTutupAdmin
 }) {
   const [tab, setTab] = useState('LOKASI');
