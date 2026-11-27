@@ -1,79 +1,107 @@
 export const hitungJarakMeter = (lat1, lon1, lat2, lon2) => {
-  const R = 6371000;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const R = 6371e3;
+  const p1 = (lat1 * Math.PI) / 180;
+  const p2 = (lat2 * Math.PI) / 180;
+  const dp = ((lat2 - lat1) * Math.PI) / 180;
+  const dl = ((lon2 - lon1) * Math.PI) / 180;
   const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
+    Math.sin(dp / 2) * Math.sin(dp / 2) +
+    Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return Math.round(R * c);
 };
 
-// Hitung selisih telat dalam menit dibanding jam buka shift
-export const hitungKeterlambatan = (jamAbsenStr, jamJadwalStr) => {
-  if (!jamAbsenStr || !jamJadwalStr) return { telatMenit: 0, status: 'TEPAT WAKTU' };
-  const [jamA, menitA] = jamAbsenStr.split(':').map(Number);
-  const [jamJ, menitJ] = jamJadwalStr.split(':').map(Number);
-  const totalMenitAbsen = jamA * 60 + menitA;
-  const totalMenitJadwal = jamJ * 60 + menitJ;
-  const selisih = totalMenitAbsen - totalMenitJadwal;
-  if (selisih > 0) {
-    return { telatMenit: selisih, status: `TERLAMBAT (${selisih} mnt)` };
-  }
-  return { telatMenit: 0, status: 'TEPAT WAKTU' };
+const keMenit = (jamStr) => {
+  const bagian = String(jamStr || '00:00').split(':');
+  return Number(bagian.at(0) || 0) * 60 + Number(bagian.at(1) || 0);
 };
 
-// Validasi Anti-Absen Berkali-kali per hari
-export const cekStatusAbsenHariIni = (riwayatAbsen, karyawanId, tanggalStr, lokasiId, modeTugas) => {
-  const logHariIni = riwayatAbsen.filter(
-    (r) => r.karyawanId === karyawanId && r.tanggal === tanggalStr
-  );
+// Evaluasi status waktu masuk/buka toko dan pulang/closing toko secara akurat
+export const evaluasiWaktuAbsen = (jenisAksi, jamAbsenStr, jamBukaStr, jamTutupStr) => {
+  const mAbsen = keMenit(jamAbsenStr);
+  const mBuka = keMenit(jamBukaStr || '10:00');
+  const mTutup = keMenit(jamTutupStr || '22:00');
 
-  // Khusus mode Renovasi: boleh beberapa toko berbeda dalam sehari, tapi maksimal 1x per toko
-  if (modeTugas === 'RENOVASI') {
-    const sudahRenovasiTokoIni = logHariIni.some(
-      (r) => r.jenis === 'RENOVASI TOKO' && r.lokasiId === lokasiId
-    );
-    return { sudahMasuk: sudahRenovasiTokoIni, sudahPulang: true, logMasuk: null };
+  if (jenisAksi === 'CLOSING TOKO' || jenisAksi === 'PULANG KANTOR') {
+    if (mAbsen < mTutup) {
+      const selisihAwal = mTutup - mAbsen;
+      return {
+        telatMenit: 0,
+        status: `PULANG AWAL ${selisihAwal} MENIT`,
+        diLuarJam: selisihAwal > 120
+      };
+    }
+    const selisihLembur = mAbsen - mTutup;
+    if (selisihLembur > 30) {
+      return {
+        telatMenit: 0,
+        status: `LEMBUR ${selisihLembur} MENIT`,
+        diLuarJam: false
+      };
+    }
+    return {
+      telatMenit: 0,
+      status: 'CLOSING NORMAL',
+      diLuarJam: false
+    };
   }
 
-  const logMasuk = logHariIni.find((r) => ['BUKA TOKO', 'MASUK KANTOR'].includes(r.jenis));
-  const logPulang = logHariIni.find((r) => ['CLOSING TOKO', 'PULANG KANTOR'].includes(r.jenis));
+  // Untuk BUKA TOKO / MASUK KANTOR / RENOVASI TOKO
+  if (mAbsen < mBuka - 60 || mAbsen > mTutup) {
+    return {
+      telatMenit: 0,
+      status: 'DI LUAR JAM KERJA',
+      diLuarJam: true
+    };
+  }
+  if (mAbsen < mBuka) {
+    const selisihDatangAwal = mBuka - mAbsen;
+    return {
+      telatMenit: 0,
+      status: `DATANG AWAL ${selisihDatangAwal} MENIT`,
+      diLuarJam: false
+    };
+  }
+  const telatMenit = mAbsen - mBuka;
   return {
-    sudahMasuk: !!logMasuk,
-    sudahPulang: !!logPulang,
-    logMasuk
+    telatMenit,
+    status: telatMenit > 0 ? `TERLAMBAT ${telatMenit} MENIT` : 'TEPAT WAKTU',
+    diLuarJam: false
   };
 };
 
-// Kalkulator Rapor Kinerja & Jatah Libur per Karyawan dalam 1 Bulan
+export const cekStatusAbsenHariIni = (riwayatAbsen, karyawanId, tanggalStr, lokasiId, modeKantor = 'TOKO') => {
+  if (modeKantor === 'RENOVASI') {
+    const logRenov = riwayatAbsen.find(
+      (r) => r.karyawanId === karyawanId && r.tanggal === tanggalStr && r.lokasiId === lokasiId && r.jenis === 'RENOVASI TOKO'
+    );
+    return { sudahMasuk: !!logRenov, sudahPulang: !!logRenov, logMasuk: logRenov };
+  }
+  const logMasuk = riwayatAbsen.find(
+    (r) => r.karyawanId === karyawanId && r.tanggal === tanggalStr && (r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR')
+  );
+  const logPulang = riwayatAbsen.find(
+    (r) => r.karyawanId === karyawanId && r.tanggal === tanggalStr && (r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR')
+  );
+  return { sudahMasuk: !!logMasuk, sudahPulang: !!logPulang, logMasuk, logPulang };
+};
+
 export const hitungRaporKaryawan = (karyawan, riwayatAbsen, daftarLibur, bulanTahunStr) => {
-  const logBulan = riwayatAbsen.filter(
+  const logBulanIni = riwayatAbsen.filter(
     (r) => r.karyawanId === karyawan.id && r.bulanTahun === bulanTahunStr
   );
-
-  const absenMasuk = logBulan.filter((r) => ['BUKA TOKO', 'MASUK KANTOR'].includes(r.jenis));
-  const jumlahTepatWaktu = absenMasuk.filter((r) => (r.telatMenit || 0) === 0).length;
+  const absenMasuk = logBulanIni.filter((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
   const jumlahTerlambat = absenMasuk.filter((r) => (r.telatMenit || 0) > 0).length;
-  const totalMenitTelat = absenMasuk.reduce((acc, cur) => acc + (cur.telatMenit || 0), 0);
-  const jumlahRenovasi = logBulan.filter((r) => r.jenis === 'RENOVASI TOKO').length;
+  const totalMenitTelat = absenMasuk.reduce((acc, r) => acc + (r.telatMenit || 0), 0);
+  const jumlahTepatWaktu = absenMasuk.length - jumlahTerlambat;
+  const jumlahRenovasi = logBulanIni.filter((r) => r.jenis === 'RENOVASI TOKO').length;
 
   const liburDisetujui = daftarLibur.filter(
-    (l) =>
-      l.karyawanId === karyawan.id &&
-      l.status === 'DISETUJUI' &&
-      l.bulanTahun === bulanTahunStr
-  );
-  const liburTerpakai = liburDisetujui.length;
-  const sisaLibur = Math.max(0, (karyawan.kuotaLibur || 3) - liburTerpakai);
-
-  const skorDisiplin =
-    absenMasuk.length === 0
-      ? 100
-      : Math.round((jumlahTepatWaktu / absenMasuk.length) * 100);
+    (l) => l.karyawanId === karyawan.id && l.bulanTahun === bulanTahunStr && l.status === 'DISETUJUI'
+  ).length;
+  const kuotaLibur = karyawan.kuotaLibur || 3;
+  const sisaLibur = Math.max(0, kuotaLibur - liburDisetujui);
+  const skorDisiplin = absenMasuk.length === 0 ? 100 : Math.round((jumlahTepatWaktu / absenMasuk.length) * 100);
 
   return {
     totalHadir: absenMasuk.length,
@@ -81,8 +109,8 @@ export const hitungRaporKaryawan = (karyawan, riwayatAbsen, daftarLibur, bulanTa
     jumlahTerlambat,
     totalMenitTelat,
     jumlahRenovasi,
-    liburTerpakai,
-    kuotaLibur: karyawan.kuotaLibur || 3,
+    kuotaLibur,
+    liburTerpakai: liburDisetujui,
     sisaLibur,
     skorDisiplin
   };
