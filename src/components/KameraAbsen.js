@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Image } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Alert } from 'react-native';
 import { CameraView } from 'expo-camera';
 
 export default function KameraAbsen({
@@ -12,60 +12,55 @@ export default function KameraAbsen({
   onBatal,
   onSelesaiFoto
 }) {
-  const [tahapFoto, setTahapFoto] = useState(1);
+  const [tahap, setTahap] = useState(1);
   const [fotoTokoUri, setFotoTokoUri] = useState(null);
-  const cameraRef = useRef(null);
+  const kameraRef = useRef(null);
 
-  const ambilGambar = async () => {
-    if (!cameraRef.current) return;
-    const photo = await cameraRef.current.takePictureAsync({ quality: 0.7 });
-
-    if (tahapFoto === 1) {
-      setFotoTokoUri(photo.uri);
-      setTahapFoto(2);
-      return;
+  const ambilFoto = async () => {
+    if (!kameraRef.current) return;
+    try {
+      const hasil = await kameraRef.current.takePictureAsync({ quality: 0.4 });
+      if (tahap === 1) {
+        setFotoTokoUri(hasil.uri);
+        setTahap(2);
+        Alert.alert('Foto 1 Tersimpan', 'Sekarang lanjut foto selfie wajah Anda di lokasi.');
+      } else {
+        onSelesaiFoto(fotoTokoUri, hasil.uri);
+      }
+    } catch (e) {
+      Alert.alert('Gagal Kamera', 'Coba jepret ulang foto.');
     }
-
-    onSelesaiFoto(fotoTokoUri, photo.uri);
   };
 
   return (
     <View style={styles.container}>
       <CameraView
+        ref={kameraRef}
         style={styles.camera}
-        facing={tahapFoto === 1 ? 'back' : 'front'}
-        ref={cameraRef}
+        facing={tahap === 1 ? 'back' : 'front'}
       >
-        {tahapFoto === 2 && fotoTokoUri && (
-          <Image source={{ uri: fotoTokoUri }} style={styles.pipPreview} />
-        )}
+        <View style={styles.overlayBottom}>
+          <View style={[styles.btnRow, { marginBottom: 12 }]}>
+            <TouchableOpacity style={styles.btnBatal} onPress={onBatal}>
+              <Text style={styles.btnText}>Batal</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.btnJepret} onPress={ambilFoto}>
+              <Text style={styles.btnText}>
+                {tahap === 1 ? '1/2 JEPRET LOKASI →' : '2/2 JEPRET SELFIE ✓'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-        <View style={styles.watermarkOverlay}>
-          <Text style={styles.wmTitle}>
-            {tahapFoto === 1
-              ? `1/2 FOTO KONDISI (${judulJenis})`
-              : `2/2 FOTO WAJAH (${judulJenis})`}
-          </Text>
-          <Text style={styles.wmText}>
-            {namaLokasi} | {namaKaryawan}
-          </Text>
-          <Text style={styles.wmText}>
-            {waktuSekarang.toLocaleString('id-ID')} | {statusTelat}
-          </Text>
-          <Text style={styles.wmText} numberOfLines={1}>
-            GPS: {alamatLokasi}
-          </Text>
-        </View>
-
-        <View style={styles.controls}>
-          <TouchableOpacity style={styles.btnBatal} onPress={onBatal}>
-            <Text style={styles.btnText}>Batal</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.btnJepret} onPress={ambilGambar}>
-            <Text style={styles.btnText}>
-              {tahapFoto === 1 ? '1/2 JEPRET LOKASI →' : '2/2 JEPRET WAJAH & SIMPAN'}
+          <View style={styles.watermarkBox}>
+            <Text style={styles.wmTitle}>
+              {tahap === 1 ? `1/2 FOTO KONDISI (${judulJenis})` : `2/2 SELFIE KARYAWAN (${judulJenis})`}
             </Text>
-          </TouchableOpacity>
+            <Text style={styles.wmText}>{namaLokasi} | {namaKaryawan}</Text>
+            <Text style={styles.wmText}>
+              {waktuSekarang.toLocaleDateString('id-ID')}, {waktuSekarang.toLocaleTimeString('id-ID')} | {statusTelat}
+            </Text>
+            <Text style={styles.wmText}>GPS: {alamatLokasi}</Text>
+          </View>
         </View>
       </CameraView>
     </View>
@@ -74,37 +69,13 @@ export default function KameraAbsen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
-  camera: { flex: 1 },
-  pipPreview: {
-    position: 'absolute',
-    top: 50,
-    right: 16,
-    width: 100,
-    height: 130,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#f5d08a'
-  },
-  watermarkOverlay: {
-    position: 'absolute',
-    bottom: 100,
-    left: 16,
-    right: 16,
-    backgroundColor: 'rgba(0,0,0,0.68)',
-    padding: 10,
-    borderRadius: 8
-  },
-  wmTitle: { color: '#f5d08a', fontWeight: 'bold', fontSize: 12, marginBottom: 2 },
-  wmText: { color: '#fff', fontSize: 11 },
-  controls: {
-    position: 'absolute',
-    bottom: 25,
-    left: 20,
-    right: 20,
-    flexDirection: 'row',
-    gap: 12
-  },
-  btnBatal: { backgroundColor: '#555', padding: 14, borderRadius: 8, flex: 1, alignItems: 'center' },
-  btnJepret: { backgroundColor: '#8c6239', padding: 14, borderRadius: 8, flex: 2, alignItems: 'center' },
+  camera: { flex: 1, justifyContent: 'flex-end' },
+  overlayBottom: { padding: 16, paddingBottom: 60 },
+  watermarkBox: { backgroundColor: 'rgba(0,0,0,0.72)', padding: 12, borderRadius: 10, borderLeftWidth: 4, borderColor: '#8c6239' },
+  wmTitle: { color: '#f5d08a', fontWeight: 'bold', fontSize: 13, marginBottom: 4 },
+  wmText: { color: '#fff', fontSize: 12, marginBottom: 2 },
+  btnRow: { flexDirection: 'row', gap: 10 },
+  btnBatal: { flex: 1, backgroundColor: '#333', padding: 14, borderRadius: 8, alignItems: 'center' },
+  btnJepret: { flex: 2, backgroundColor: '#8c6239', padding: 14, borderRadius: 8, alignItems: 'center' },
   btnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 }
 });
