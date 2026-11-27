@@ -1,0 +1,293 @@
+import React, { useState } from 'react';
+import {
+  StyleSheet, Text, View, TextInput, TouchableOpacity,
+  ScrollView, Alert, ActivityIndicator, SafeAreaView, Modal
+} from 'react-native';
+import * as Location from 'expo-location';
+import AdminRaporDanExcel from './AdminRaporDanExcel';
+
+export default function AdminScreen({
+  daftarLokasi,
+  daftarKaryawan,
+  riwayatAbsen,
+  daftarLibur,
+  pinAdmin,
+  waktuSekarang,
+  onUpdateLokasi,
+  onUpdateKaryawan,
+  onResponLibur,
+  onResetLogAbsen,
+  onKoreksiTelatLog,
+  onGantiPinAdmin,
+  onTutupAdmin
+}) {
+  const [tab, setTab] = useState('LOKASI');
+  const [loadingGps, setLoadingGps] = useState(false);
+
+  // State Tambah & Edit Lokasi / Shift
+  const [namaTokoBaru, setNamaTokoBaru] = useState('');
+  const [editLok, setEditLok] = useState(null);
+
+  // State Tambah Karyawan
+  const [namaKry, setNamaKry] = useState('');
+  const [pinKry, setPinKry] = useState('');
+  const [lokasiKryId, setLokasiKryId] = useState('TOKO-01');
+  const [kuotaLiburKry, setKuotaLiburKry] = useState(3);
+
+  const kunciGpsLokasi = async (idLok) => {
+    setLoadingGps(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setLoadingGps(false);
+        return Alert.alert('Izin GPS', 'Aktifkan izin lokasi terlebih dahulu.');
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const updated = daftarLokasi.map((l) =>
+        l.id === idLok ? { ...l, latitude: pos.coords.latitude, longitude: pos.coords.longitude } : l
+      );
+      onUpdateLokasi(updated);
+      setLoadingGps(false);
+      Alert.alert('GPS Terkunci', `Koordinat baru disimpan:\n${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
+    } catch (e) {
+      setLoadingGps(false);
+      Alert.alert('Gagal GPS', 'Pastikan GPS HP aktif di lokasi.');
+    }
+  };
+
+  const tambahLokasiBaru = () => {
+    if (!namaTokoBaru.trim()) return Alert.alert('Info', 'Isi nama lokasi/toko baru.');
+    const baru = {
+      id: 'TOKO-' + Date.now(),
+      nama: namaTokoBaru.trim(),
+      tipe: 'TOKO',
+      latitude: -6.2789,
+      longitude: 106.7745,
+      radiusMeter: 50,
+      jumlahShift: 1,
+      jamBuka1: '10:00',
+      jamTutup1: '22:00',
+      jamBuka2: '10:00',
+      jamTutup2: '22:00'
+    };
+    onUpdateLokasi([...daftarLokasi, baru]);
+    setNamaTokoBaru('');
+    Alert.alert('Berhasil', `${baru.nama} berhasil ditambahkan.`);
+  };
+
+  const simpanEditLokasi = () => {
+    if (!editLok.nama.trim()) return Alert.alert('Info', 'Nama lokasi tidak boleh kosong.');
+    const updated = daftarLokasi.map((l) => (l.id === editLok.id ? editLok : l));
+    onUpdateLokasi(updated);
+    setEditLok(null);
+    Alert.alert('Tersimpan', 'Pengaturan lokasi & jam shift berhasil diperbarui.');
+  };
+
+  const tambahKaryawanBaru = () => {
+    if (!namaKry.trim() || pinKry.trim().length < 4) {
+      return Alert.alert('Data Kurang', 'Isi nama karyawan dan PIN minimal 4 angka.');
+    }
+    const pinKembar = daftarKaryawan.some((k) => k.pin === pinKry.trim());
+    if (pinKembar) {
+      return Alert.alert('PIN Sudah Dipakai', 'Gunakan angka PIN lain yang unik agar tidak tertukar.');
+    }
+    const lokTerpilih = daftarLokasi.find((l) => l.id === lokasiKryId);
+    const baru = {
+      id: 'KRY-' + Date.now(),
+      nama: namaKry.trim(),
+      pin: pinKry.trim(),
+      lokasiId: lokasiKryId,
+      role: lokTerpilih?.tipe === 'KANTOR' ? 'PENGGANTI' : 'TETAP',
+      kuotaLibur: kuotaLiburKry
+    };
+    onUpdateKaryawan([...daftarKaryawan, baru]);
+    setNamaKry('');
+    setPinKry('');
+    Alert.alert('Berhasil', `${baru.nama} (PIN: ${baru.pin}, Libur: ${baru.kuotaLibur} hari) disimpan.`);
+  };
+  const hapusKaryawan = (idKry, nama) => {
+    Alert.alert('Hapus Karyawan', `Yakin menghapus ${nama}?`, [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Hapus', style: 'destructive', onPress: () => onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry)) }
+    ]);
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.topBar}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.topTitle}>⚙️ SETUP ADMIN</Text>
+          <Text style={styles.topSub}>Kendali 20 Lokasi, Shift & Rapor</Text>
+        </View>
+        <TouchableOpacity style={styles.btnKeluar} onPress={onTutupAdmin}>
+          <Text style={styles.btnText}>Tutup</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.navBar}>
+        {[
+          { key: 'LOKASI', label: 'Lokasi' },
+          { key: 'KARYAWAN', label: 'Karyawan' },
+          { key: 'LIBUR', label: 'Libur' },
+          { key: 'RAPOR', label: 'Rapor' },
+          { key: 'EXCEL_AMAN', label: 'Excel/PIN' }
+        ].map((t) => (
+          <TouchableOpacity key={t.key} style={[styles.navBtn, tab === t.key && styles.navActive]} onPress={() => setTab(t.key)}>
+            <Text style={[styles.navText, tab === t.key && styles.navTextActive]}>{t.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        {tab === 'LOKASI' && (
+          <View>
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Tambah Toko / Lokasi Baru</Text>
+              <TextInput style={styles.input} placeholder="Nama Toko Baru..." value={namaTokoBaru} onChangeText={setNamaTokoBaru} />
+              <TouchableOpacity style={styles.btnPrimary} onPress={tambahLokasiBaru}>
+                <Text style={styles.btnText}>+ TAMBAH LOKASI</Text>
+              </TouchableOpacity>
+            </View>
+
+            {loadingGps && <ActivityIndicator size="large" color="#8c6239" style={{ marginVertical: 10 }} />}
+            <Text style={styles.sectionTitle}>Daftar Lokasi ({daftarLokasi.length})</Text>
+            {daftarLokasi.map((l) => (
+              <View key={l.id} style={styles.logCard}>
+                <Text style={styles.valueBold}>{l.nama} ({l.jumlahShift} Shift)</Text>
+                <Text style={styles.descSmall}>
+                  Jam: {l.jamBuka1}-{l.jamTutup1} {l.jumlahShift === 2 ? `| Shift 2: ${l.jamBuka2}-${l.jamTutup2}` : ''} | Radius: {l.radiusMeter}m
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#8c6239' }]} onPress={() => kunciGpsLokasi(l.id)}>
+                    <Text style={styles.chipTextWhite}>📍 Kunci GPS</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#2980b9' }]} onPress={() => setEditLok({ ...l })}>
+                    <Text style={styles.chipTextWhite}>⚙️ Atur Jam & Shift</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {tab === 'KARYAWAN' && (
+          <View>
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Tambah Karyawan & PIN Unik</Text>
+              <TextInput style={styles.input} placeholder="Nama Karyawan..." value={namaKry} onChangeText={setNamaKry} />
+              <TextInput style={styles.input} placeholder="PIN Unik (4-6 angka)" keyboardType="numeric" maxLength={6} value={pinKry} onChangeText={setPinKry} />
+              <Text style={styles.labelSmall}>JATAH LIBUR PER BULAN:</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                {[3, 4].map((jml) => (
+                  <TouchableOpacity key={jml} style={[styles.chip, kuotaLiburKry === jml && { backgroundColor: '#8c6239' }]} onPress={() => setKuotaLiburKry(jml)}>
+                    <Text style={{ color: kuotaLiburKry === jml ? '#fff' : '#333', fontSize: 12, fontWeight: 'bold' }}>{jml} Hari / Bulan</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={styles.labelSmall}>PENEMPATAN AWAL:</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+                {daftarLokasi.map((l) => (
+                  <TouchableOpacity key={l.id} style={[styles.chip, { marginRight: 6 }, lokasiKryId === l.id && { backgroundColor: '#8c6239' }]} onPress={() => setLokasiKryId(l.id)}>
+                    <Text style={{ color: lokasiKryId === l.id ? '#fff' : '#333', fontSize: 11 }}>{l.nama}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              <TouchableOpacity style={styles.btnPrimary} onPress={tambahKaryawanBaru}>
+                <Text style={styles.btnText}>+ SIMPAN KARYAWAN</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.sectionTitle}>Daftar Karyawan ({daftarKaryawan.length})</Text>
+            {daftarKaryawan.map((k) => {
+              const lok = daftarLokasi.find((l) => l.id === k.lokasiId);
+              return (
+                <View key={k.id} style={[styles.logCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.valueBold}>{k.nama} (PIN: {k.pin})</Text>
+                    <Text style={styles.descSmall}>{lok?.nama || '-'} | Jatah Libur: {k.kuotaLibur} hari</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => hapusKaryawan(k.id, k.nama)}>
+                    <Text style={{ color: '#c0392b', fontWeight: 'bold', fontSize: 12 }}>Hapus</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {['LIBUR', 'RAPOR', 'EXCEL_AMAN'].includes(tab) && (
+          <AdminRaporDanExcel
+            modeTab={tab}
+            daftarLokasi={daftarLokasi}
+            daftarKaryawan={daftarKaryawan}
+            riwayatAbsen={riwayatAbsen}
+            daftarLibur={daftarLibur}
+            pinAdmin={pinAdmin}
+            waktuSekarang={waktuSekarang}
+            onResponLibur={onResponLibur}
+            onResetLogAbsen={onResetLogAbsen}
+            onKoreksiTelatLog={onKoreksiTelatLog}
+            onImportMassal={(lokBaru, kryBaru) => { onUpdateLokasi(lokBaru); onUpdateKaryawan(kryBaru); }}
+            onGantiPinAdmin={onGantiPinAdmin}
+          />
+        )}
+      </ScrollView>
+
+      <Modal visible={!!editLok} transparent animationType="fade">
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.sectionTitle}>Atur Lokasi, Shift & Jam</Text>
+            <TextInput style={styles.input} value={editLok?.nama} onChangeText={(v) => setEditLok({ ...editLok, nama: v })} placeholder="Nama Lokasi" />
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              {[1, 2].map((s) => (
+                <TouchableOpacity key={s} style={[styles.chip, editLok?.jumlahShift === s && { backgroundColor: '#8c6239' }]} onPress={() => setEditLok({ ...editLok, jumlahShift: s })}>
+                  <Text style={{ color: editLok?.jumlahShift === s ? '#fff' : '#333', fontSize: 12, fontWeight: 'bold' }}>{s} Shift</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.jamBuka1} onChangeText={(v) => setEditLok({ ...editLok, jamBuka1: v })} placeholder="Buka S1 (10:00)" />
+              <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.jamTutup1} onChangeText={(v) => setEditLok({ ...editLok, jamTutup1: v })} placeholder="Tutup S1 (22:00)" />
+            </View>
+            {editLok?.jumlahShift === 2 && (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.jamBuka2} onChangeText={(v) => setEditLok({ ...editLok, jamBuka2: v })} placeholder="Buka S2 (10:00)" />
+                <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.jamTutup2} onChangeText={(v) => setEditLok({ ...editLok, jamTutup2: v })} placeholder="Tutup S2 (22:00)" />
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity style={[styles.btnDark, { flex: 1 }]} onPress={() => setEditLok(null)}><Text style={styles.btnText}>Batal</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.btnPrimary, { flex: 1 }]} onPress={simpanEditLokasi}><Text style={styles.btnText}>Simpan</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#faf8f5' },
+  topBar: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingTop: 40, backgroundColor: '#8c6239' },
+  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  topSub: { color: '#f3e5d8', fontSize: 12 },
+  btnKeluar: { backgroundColor: '#6d4b2a', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
+  navBar: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#eee' },
+  navBtn: { flex: 1, paddingVertical: 11, alignItems: 'center' },
+  navActive: { borderBottomWidth: 3, borderColor: '#8c6239' },
+  navText: { fontWeight: 'bold', fontSize: 11, color: '#777' },
+  navTextActive: { color: '#8c6239' },
+  card: { backgroundColor: '#fff', padding: 16, borderRadius: 12, marginBottom: 16, elevation: 2 },
+  sectionTitle: { fontSize: 15, fontWeight: 'bold', color: '#2c2520', marginBottom: 8 },
+  labelSmall: { fontSize: 11, color: '#8c6239', fontWeight: 'bold', marginBottom: 4 },
+  logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239' },
+  valueBold: { fontSize: 13, fontWeight: 'bold', color: '#222' },
+  descSmall: { fontSize: 12, color: '#555', marginTop: 2 },
+  chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 6, backgroundColor: '#eee' },
+  chipTextWhite: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
+  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 11, marginBottom: 10 },
+  btnPrimary: { backgroundColor: '#8c6239', padding: 13, borderRadius: 8, alignItems: 'center' },
+  btnDark: { backgroundColor: '#333', padding: 13, borderRadius: 8, alignItems: 'center' },
+  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
+  modalCard: { backgroundColor: '#fff', padding: 20, borderRadius: 12 }
+});
