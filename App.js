@@ -86,11 +86,19 @@ export default function App() {
   };
 
   const responLiburAdmin = async (idLibur, statusBaru) => {
-    const updated = daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: statusBaru } : l));
+    const updated = statusBaru === 'HAPUS_PERMANEN'
+      ? daftarLibur.filter((l) => l.id !== idLibur)
+      : daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: statusBaru } : l));
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
   };
 
+  const ajukanHapusLiburKaryawan = async (idLibur) => {
+    const updated = daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: 'AJUKAN HAPUS' } : l));
+    setDaftarLibur(updated);
+    await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
+    Alert.alert('Terkirim', 'Permintaan pembatalan/hapus jadwal libur telah dikirim ke Admin.');
+  };
   const resetLogAbsenAdmin = (idLog, namaKry) => {
     Alert.alert('Reset Kunci Absen', `Hapus log ini agar ${namaKry} bisa foto ulang?`, [
       { text: 'Batal', style: 'cancel' },
@@ -194,6 +202,7 @@ export default function App() {
         waktuSekarang={waktuSekarang}
         onSimpanAbsen={tambahLogAbsen}
         onAjukanLibur={ajukanLiburBaru}
+        onAjukanHapusLibur={ajukanHapusLiburKaryawan}
         onKeluar={() => { setKaryawanAktif(null); setLokasiDipilih(null); }}
       />
     );
