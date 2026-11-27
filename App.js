@@ -8,7 +8,7 @@ import { DEFAULT_LOKASI, DEFAULT_KARYAWAN, PIN_ADMIN_DEFAULT } from './src/data/
 import KaryawanScreen from './src/screens/KaryawanScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import PinPadModal from './src/components/PinPadModal';
-
+import { tarikDataDariSheets, kirimSemuaKeSheets } from './src/utils/sheetsApi';
 export default function App() {
   const [daftarLokasi, setDaftarLokasi] = useState(DEFAULT_LOKASI);
   const [daftarKaryawan, setDaftarKaryawan] = useState(DEFAULT_KARYAWAN);
@@ -40,6 +40,26 @@ export default function App() {
       if (sAbs) setRiwayatAbsen(JSON.parse(sAbs));
       if (sLbr) setDaftarLibur(JSON.parse(sLbr));
       if (sPin) setPinAdmin(sPin);
+
+      const cloud = await tarikDataDariSheets();
+      if (cloud) {
+        if (cloud.lokasi && cloud.lokasi.length > 0) {
+          setDaftarLokasi(cloud.lokasi);
+          await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(cloud.lokasi));
+        }
+        if (cloud.karyawan && cloud.karyawan.length > 0) {
+          setDaftarKaryawan(cloud.karyawan);
+          await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(cloud.karyawan));
+        }
+        if (cloud.absen) {
+          setRiwayatAbsen(cloud.absen);
+          await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(cloud.absen));
+        }
+        if (cloud.libur) {
+          setDaftarLibur(cloud.libur);
+          await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(cloud.libur));
+        }
+      }
     } catch (e) {}
   };
 
@@ -128,6 +148,20 @@ export default function App() {
     setLayarAdminAktif(true);
   };
 
+  const simpanDanUpdateSemua = async () => {
+    await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(daftarLokasi));
+    await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(daftarKaryawan));
+    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(riwayatAbsen));
+    await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(daftarLibur));
+    const suksesCloud = await kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur);
+    Alert.alert(
+      'Tersimpan & Terupdate',
+      suksesCloud
+        ? 'Semua perubahan berhasil disimpan ke HP dan disinkronkan ke Google Spreadsheet!'
+        : 'Perubahan tersimpan di memori HP (Tempel URL Google Sheets di sheetsApi.js untuk sinkronisasi online).'
+    );
+  };
+
   if (layarAdminAktif) {
     return (
       <AdminScreen
@@ -143,6 +177,7 @@ export default function App() {
         onResetLogAbsen={resetLogAbsenAdmin}
         onKoreksiTelatLog={koreksiTelatAdmin}
         onGantiPinAdmin={async (p) => { setPinAdmin(p); await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', p); }}
+        onSimpanSemuaAdmin={simpanDanUpdateSemua}
         onTutupAdmin={() => setLayarAdminAktif(false)}
       />
     );
