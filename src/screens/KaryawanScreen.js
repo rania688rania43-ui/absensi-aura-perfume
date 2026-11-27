@@ -28,6 +28,7 @@ export default function KaryawanScreen({
   const [dataKamera, setDataKamera] = useState(null);
   const [permissionKamera, requestPermissionKamera] = useCameraPermissions();
 
+  const opsiShift = new Array(1, 2);
   const tglStr = waktuSekarang.toLocaleDateString('id-ID');
   const isKantor = lokasiAktif.tipe === 'KANTOR';
   const targetLokasiId = isKantor && modeKantor === 'RENOVASI' ? tokoRenovasiId : lokasiAktif.id;
@@ -57,7 +58,7 @@ export default function KaryawanScreen({
       }
 
       const alamatList = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      const firstAlamat = alamatList?.[0];
+      const firstAlamat = alamatList && alamatList.length > 0 ? alamatList.at(0) : null;
       const alamatStr = firstAlamat ? `${firstAlamat.street || ''}, ${firstAlamat.district || ''}` : `${jarak}m dari titik`;
 
       const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
@@ -151,7 +152,7 @@ export default function KaryawanScreen({
 
             {!isKantor && lokasiAktif.jumlahShift === 2 && (
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-                {[1, 2].map((s) => (
+                {opsiShift.map((s) => (
                   <TouchableOpacity key={s} style={[styles.chip, shiftDipilih === s && styles.chipActive]} onPress={() => setShiftDipilih(s)}>
                     <Text style={{ color: shiftDipilih === s ? '#fff' : '#333', fontWeight: 'bold', fontSize: 12 }}>
                       Shift {s} ({s === 1 ? `${lokasiAktif.jamBuka1}-${lokasiAktif.jamTutup1}` : `${lokasiAktif.jamBuka2}-${lokasiAktif.jamTutup2}`})
@@ -167,7 +168,7 @@ export default function KaryawanScreen({
                   {['KANTOR', 'RENOVASI'].map((m) => (
                     <TouchableOpacity key={m} style={[styles.chip, modeKantor === m && styles.chipActive]} onPress={() => setModeKantor(m)}>
                       <Text style={{ color: modeKantor === m ? '#fff' : '#333', fontWeight: 'bold', fontSize: 12 }}>
-                        {m === 'KANTOR' ? '🏢 Standby Kantor' : '🛠️ Renovasi Toko'}
+                        {m === 'KANTOR' ? '🏢 Standby Pusat' : '🛠️ Renovasi Toko'}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -204,7 +205,7 @@ export default function KaryawanScreen({
                   onPress={() => mulaiProsesAbsen(isKantor ? 'MASUK KANTOR' : 'BUKA TOKO')}
                 >
                   <Text style={styles.btnText}>
-                    {statusHariIni.sudahMasuk ? `✅ MASUK (${statusHariIni.logMasuk?.jam})` : isKantor ? '📷 MASUK KANTOR' : '📷 BUKA TOKO'}
+                    {statusHariIni.sudahMasuk ? `✅ MASUK (${statusHariIni.logMasuk?.jam})` : isKantor ? '📷 MASUK PUSAT' : '📷 BUKA TOKO'}
                   </Text>
                 </TouchableOpacity>
 
@@ -214,7 +215,7 @@ export default function KaryawanScreen({
                   onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
                 >
                   <Text style={styles.btnText}>
-                    {statusHariIni.sudahPulang ? '✅ SUDAH CLOSING' : isKantor ? '📷 PULANG KANTOR' : '📷 CLOSING'}
+                    {statusHariIni.sudahPulang ? '✅ SUDAH CLOSING' : isKantor ? '📷 PULANG PUSAT' : '📷 CLOSING'}
                   </Text>
                 </TouchableOpacity>
               </View>
