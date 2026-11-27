@@ -26,29 +26,59 @@ export default function AdminRaporDanExcel({
 
   // ==================== TAB 3: ALMANAK & PERSETUJUAN LIBUR ====================
   if (modeTab === 'LIBUR') {
-    const antrean = daftarLibur.filter((l) => l.status === 'MENUNGGU');
+    const antrean = daftarLibur.filter((l) => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS');
+    const sudahDisetujui = daftarLibur.filter((l) => l.status === 'DISETUJUI');
     return (
       <View>
         <KalenderLibur daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} />
-        <Text style={styles.sectionTitle}>Permintaan Libur Menunggu ({antrean.length})</Text>
+        <Text style={styles.sectionTitle}>Permintaan Masuk ({antrean.length})</Text>
         {antrean.length === 0 ? (
-          <Text style={styles.descSmall}>Tidak ada pengajuan libur baru.</Text>
+          <Text style={styles.descSmall}>Tidak ada pengajuan libur atau pembatalan baru.</Text>
         ) : (
           antrean.map((item) => (
             <View key={item.id} style={styles.logCard}>
-              <Text style={styles.valueBold}>{item.namaKaryawan} ({item.namaLokasiAsal})</Text>
-              <Text style={styles.descSmall}>Tanggal Diminta: {item.tanggalDiminta}</Text>
-              <Text style={styles.descSmall}>Alasan: {item.alasan}</Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <TouchableOpacity style={[styles.chip, { backgroundColor: '#27ae60' }]} onPress={() => onResponLibur(item.id, 'DISETUJUI')}>
-                  <Text style={styles.chipTextWhite}>✓ Setujui</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResponLibur(item.id, 'DITOLAK')}>
-                  <Text style={styles.chipTextWhite}>✕ Tolak</Text>
-                </TouchableOpacity>
-              </View>
+              <Text style={styles.valueBold}>
+                {item.namaKaryawan} ({item.namaLokasiAsal}) — [{item.status}]
+              </Text>
+              <Text style={styles.descSmall}>Tanggal: {item.tanggalDiminta} | Alasan: {item.alasan}</Text>
+              {item.status === 'AJUKAN HAPUS' ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResponLibur(item.id, 'HAPUS_PERMANEN')}>
+                    <Text style={styles.chipTextWhite}>🗑️ Setujui Hapus Jadwal</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#7f8c8d' }]} onPress={() => onResponLibur(item.id, 'DISETUJUI')}>
+                    <Text style={styles.chipTextWhite}>✕ Tolak Hapus</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#27ae60' }]} onPress={() => onResponLibur(item.id, 'DISETUJUI')}>
+                    <Text style={styles.chipTextWhite}>✓ Setujui</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResponLibur(item.id, 'DITOLAK')}>
+                    <Text style={styles.chipTextWhite}>✕ Tolak</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           ))
+        )}
+
+        {sudahDisetujui.length > 0 && (
+          <View style={{ marginTop: 14 }}>
+            <Text style={styles.sectionTitle}>Jadwal Libur Aktif / Disetujui ({sudahDisetujui.length})</Text>
+            {sudahDisetujui.map((item) => (
+              <View key={item.id} style={[styles.logCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.valueBold}>{item.namaKaryawan} — {item.tanggalDiminta}</Text>
+                  <Text style={styles.descSmall}>{item.namaLokasiAsal} | {item.alasan}</Text>
+                </View>
+                <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResponLibur(item.id, 'HAPUS_PERMANEN')}>
+                  <Text style={styles.chipTextWhite}>🗑️ Hapus</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
         )}
       </View>
     );
