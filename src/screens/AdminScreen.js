@@ -178,6 +178,9 @@ export default function AdminScreen({
           <Text style={styles.topTitle}>⚙️ SETUP ADMIN</Text>
           <Text style={styles.topSub}>Kendali 20 Lokasi, Shift & Rapor</Text>
         </View>
+        <TouchableOpacity style={styles.btnSimpanHeader} onPress={onSimpanSemuaAdmin}>
+          <Text style={styles.btnText}>💾 Simpan</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.btnKeluar} onPress={onTutupAdmin}>
           <Text style={styles.btnText}>Tutup</Text>
         </TouchableOpacity>
@@ -396,6 +399,7 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingTop: 40, backgroundColor: '#8c6239' },
   topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
   topSub: { color: '#f3e5d8', fontSize: 12 },
+  btnSimpanHeader: { backgroundColor: '#27ae60', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginRight: 8 },
   btnKeluar: { backgroundColor: '#6d4b2a', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
   navBar: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#eee' },
   navBtn: { flex: 1, paddingVertical: 11, alignItems: 'center' },
