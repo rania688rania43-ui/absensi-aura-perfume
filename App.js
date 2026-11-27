@@ -103,10 +103,10 @@ export default function App() {
 
   const masukDenganPinOrang = () => {
     if (modeBantuanPusat) {
-      if (!namaBantuanManual.trim()) return Alert.alert('Nama Kosong', 'Ketik nama staf kantor yang bertugas.');
+      if (!namaBantuanManual.trim()) return Alert.alert('Nama Kosong', 'Ketik nama staf pusat yang bertugas.');
       setKaryawanAktif({
         id: 'BANTUAN-' + Date.now(),
-        nama: `${namaBantuanManual.trim()} (Bantuan Kantor)`,
+        nama: `${namaBantuanManual.trim()} (Bantuan Pusat)`,
         role: 'BANTUAN_PUSAT',
         kuotaLibur: 0
       });
@@ -115,11 +115,20 @@ export default function App() {
       return;
     }
 
-    const cocok = daftarKaryawan.find((k) => k.pin === inputPinOrang.trim());
+    const cocok = daftarKaryawan.find((k) => String(k.pin) === inputPinOrang.trim());
     if (!cocok) {
       return Alert.alert('PIN Tidak Dikenal', 'Pastikan Anda memasukkan PIN pribadi yang terdaftar.');
     }
-    setKaryawanAktif(cocok);
+    if (cocok.status === 'RESIGN') {
+      return Alert.alert('Akses Ditolak', 'Akun karyawan ini sudah dinonaktifkan (Resign).');
+    }
+
+    const sedangLintasToko = cocok.lokasiId !== lokasiDipilih.id;
+    const asalLok = daftarLokasi.find((l) => l.id === cocok.lokasiId);
+    setKaryawanAktif({
+      ...cocok,
+      nama: sedangLintasToko ? `${cocok.nama} (Jaga dari ${asalLok?.nama || 'Pusat'})` : cocok.nama
+    });
     setInputPinOrang('');
   };
   const bukaSetupAdmin = () => {
