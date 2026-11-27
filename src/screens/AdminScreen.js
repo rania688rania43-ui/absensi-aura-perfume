@@ -30,33 +30,10 @@ export default function AdminScreen({
   const [pinKry, setPinKry] = useState('');
   const [lokasiKryId, setLokasiKryId] = useState('TOKO-01');
   const [kuotaLiburKry, setKuotaLiburKry] = useState(3);
-    const [editKry, setEditKry] = useState(null);
+  const [editKry, setEditKry] = useState(null);
 
-  const simpanEditKaryawan = () => {
-    if (!editKry.nama.trim() || String(editKry.pin).trim().length < 4) {
-      return Alert.alert('Data Kurang', 'Nama dan PIN minimal 4 angka.');
-    }
-    const pinKembar = daftarKaryawan.some(
-      (k) => k.id !== editKry.id && String(k.pin) === String(editKry.pin).trim()
-    );
-    if (pinKembar) {
-      return Alert.alert('PIN Sudah Dipakai', 'Gunakan angka PIN unik yang lain.');
-    }
-    const lokBaru = daftarLokasi.find((l) => l.id === editKry.lokasiId);
-    const updated = daftarKaryawan.map((k) =>
-      k.id === editKry.id
-        ? {
-            ...editKry,
-            nama: editKry.nama.trim(),
-            pin: String(editKry.pin).trim(),
-            role: lokBaru?.tipe === 'KANTOR' ? 'PENGGANTI' : 'TETAP'
-          }
-        : k
-    );
-    onUpdateKaryawan(updated);
-    setEditKry(null);
-    Alert.alert('Tersimpan', 'Data nama, PIN & penempatan karyawan diperbarui.');
-  };
+  const opsiKuotaLibur = new Array(3, 4);
+  const opsiShiftAdmin = new Array(1, 2);
 
   const kunciGpsLokasi = async (idLok) => {
     setLoadingGps(true);
@@ -116,7 +93,7 @@ export default function AdminScreen({
     if (!namaKry.trim() || pinKry.trim().length < 4) {
       return Alert.alert('Data Kurang', 'Isi nama karyawan dan PIN minimal 4 angka.');
     }
-    if (daftarKaryawan.some((k) => k.pin === pinKry.trim())) {
+    if (daftarKaryawan.some((k) => String(k.pin) === pinKry.trim())) {
       return Alert.alert('PIN Sudah Dipakai', 'Gunakan angka PIN lain yang unik agar tidak tertukar.');
     }
     const lokTerpilih = daftarLokasi.find((l) => l.id === lokasiKryId);
@@ -126,12 +103,38 @@ export default function AdminScreen({
       pin: pinKry.trim(),
       lokasiId: lokasiKryId,
       role: lokTerpilih?.tipe === 'KANTOR' ? 'PENGGANTI' : 'TETAP',
-      kuotaLibur: kuotaLiburKry
+      kuotaLibur: kuotaLiburKry,
+      status: 'AKTIF'
     };
     onUpdateKaryawan([...daftarKaryawan, baru]);
     setNamaKry('');
     setPinKry('');
     Alert.alert('Berhasil', `${baru.nama} (PIN: ${baru.pin}, Libur: ${baru.kuotaLibur} hari) disimpan.`);
+  };
+  const simpanEditKaryawan = () => {
+    if (!editKry.nama.trim() || String(editKry.pin).trim().length < 4) {
+      return Alert.alert('Data Kurang', 'Nama dan PIN minimal 4 angka.');
+    }
+    const pinKembar = daftarKaryawan.some(
+      (k) => k.id !== editKry.id && String(k.pin) === String(editKry.pin).trim()
+    );
+    if (pinKembar) {
+      return Alert.alert('PIN Sudah Dipakai', 'Gunakan angka PIN unik yang lain.');
+    }
+    const lokBaru = daftarLokasi.find((l) => l.id === editKry.lokasiId);
+    const updated = daftarKaryawan.map((k) =>
+      k.id === editKry.id
+        ? {
+            ...editKry,
+            nama: editKry.nama.trim(),
+            pin: String(editKry.pin).trim(),
+            role: lokBaru?.tipe === 'KANTOR' ? 'PENGGANTI' : 'TETAP'
+          }
+        : k
+    );
+    onUpdateKaryawan(updated);
+    setEditKry(null);
+    Alert.alert('Tersimpan', 'Data nama, PIN & penempatan karyawan diperbarui.');
   };
 
   const hapusKaryawan = (idKry, nama) => {
@@ -140,6 +143,7 @@ export default function AdminScreen({
       { text: 'Hapus', style: 'destructive', onPress: () => onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry)) }
     ]);
   };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
@@ -198,7 +202,6 @@ export default function AdminScreen({
             ))}
           </View>
         )}
-
         {tab === 'KARYAWAN' && (
           <View>
             <View style={styles.card}>
@@ -207,7 +210,7 @@ export default function AdminScreen({
               <TextInput style={styles.input} placeholder="PIN Unik (4-6 angka)" keyboardType="numeric" maxLength={6} value={pinKry} onChangeText={setPinKry} />
               <Text style={styles.labelSmall}>JATAH LIBUR PER BULAN:</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-                {.map((jml) => (
+                {opsiKuotaLibur.map((jml) => (
                   <TouchableOpacity key={jml} style={[styles.chip, kuotaLiburKry === jml && { backgroundColor: '#8c6239' }]} onPress={() => setKuotaLiburKry(jml)}>
                     <Text style={{ color: kuotaLiburKry === jml ? '#fff' : '#333', fontSize: 12, fontWeight: 'bold' }}>{jml} Hari / Bulan</Text>
                   </TouchableOpacity>
@@ -225,13 +228,16 @@ export default function AdminScreen({
                 <Text style={styles.btnText}>+ SIMPAN KARYAWAN</Text>
               </TouchableOpacity>
             </View>
+
             <Text style={styles.sectionTitle}>Daftar Karyawan ({daftarKaryawan.length})</Text>
             {daftarKaryawan.map((k) => {
               const lok = daftarLokasi.find((l) => l.id === k.lokasiId);
               return (
                 <View key={k.id} style={[styles.logCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.valueBold}>{k.nama} (PIN: {k.pin})</Text>
+                    <Text style={styles.valueBold}>
+                      {k.nama} (PIN: {k.pin}) {k.status === 'RESIGN' ? '🚫 [RESIGN]' : ''}
+                    </Text>
                     <Text style={styles.descSmall}>{lok?.nama || '-'} | Jatah Libur: {k.kuotaLibur} hari</Text>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -247,7 +253,6 @@ export default function AdminScreen({
             })}
           </View>
         )}
-
         {['LIBUR', 'RAPOR', 'EXCEL_AMAN'].includes(tab) && (
           <AdminRaporDanExcel
             modeTab={tab}
@@ -277,7 +282,7 @@ export default function AdminScreen({
               <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.longitude} onChangeText={(v) => setEditLok({ ...editLok, longitude: v })} placeholder="Longitude (106.77...)" keyboardType="numeric" />
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-              {.map((s) => (
+              {opsiShiftAdmin.map((s) => (
                 <TouchableOpacity key={s} style={[styles.chip, editLok?.jumlahShift === s && { backgroundColor: '#8c6239' }]} onPress={() => setEditLok({ ...editLok, jumlahShift: s })}>
                   <Text style={{ color: editLok?.jumlahShift === s ? '#fff' : '#333', fontSize: 12, fontWeight: 'bold' }}>{s} Shift</Text>
                 </TouchableOpacity>
@@ -300,6 +305,7 @@ export default function AdminScreen({
           </View>
         </View>
       </Modal>
+
       <Modal visible={!!editKry} transparent animationType="fade">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
@@ -310,7 +316,7 @@ export default function AdminScreen({
             <TextInput style={styles.input} value={String(editKry?.pin || '')} onChangeText={(v) => setEditKry({ ...editKry, pin: v })} keyboardType="numeric" maxLength={6} placeholder="PIN 4-6 Angka" />
             <Text style={styles.labelSmall}>JATAH LIBUR & STATUS:</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-              {.map((jml) => (
+              {opsiKuotaLibur.map((jml) => (
                 <TouchableOpacity key={jml} style={[styles.chip, editKry?.kuotaLibur === jml && { backgroundColor: '#8c6239' }]} onPress={() => setEditKry({ ...editKry, kuotaLibur: jml })}>
                   <Text style={{ color: editKry?.kuotaLibur === jml ? '#fff' : '#333', fontSize: 11, fontWeight: 'bold' }}>Libur {jml} Hari</Text>
                 </TouchableOpacity>
@@ -336,7 +342,7 @@ export default function AdminScreen({
             </View>
           </View>
         </View>
-      </Modal>              
+      </Modal>
     </SafeAreaView>
   );
 }
