@@ -1,7 +1,7 @@
 export const PIN_ADMIN_DEFAULT = '9999';
 
 // 19 Toko (18 Toko 1 Shift 10:00-22:00, 1 Toko 2 Shift 08:00-20:00 & 10:00-22:00) + 1 Pusat
-export const LOKASI_AWAL = [
+export const DEFAULT_LOKASI = [
   {
     id: 'PUSAT-01',
     nama: 'Pusat / Kantor Aura Perfume',
