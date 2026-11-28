@@ -307,6 +307,12 @@ window.tekanPin = (val) => {
     }, 150);
   }
 };
+
+window.pilihLokasiWeb = (id) => {
+  state.lokasiDipilih = state.lokasi.find(x => x.id === id) || null;
+  state.pinInput = '';
+  render();
+};
 function render() {
   const root = document.getElementById('app');
   const now = new Date();
@@ -468,7 +474,7 @@ function render() {
     <div class="container">
       <div class="grid-toko">
         ${state.lokasi.map(l => `
-          <div class="toko-card ${l.tipe==='KANTOR'?'kantor':''}" onclick="state.lokasiDipilih=${JSON.stringify(l).replace(/"/g,'&quot;')};state.pinInput='';render()">
+          <div class="toko-card ${l.tipe==='KANTOR'?'kantor':''}" onclick="pilihLokasiWeb('${l.id}')">
             <h3>${l.nama}</h3>
             <p>${l.tipe==='KANTOR' ? '🏢 Pusat & Pengganti' : `⏰ ${l.jamBuka1}-${l.jamTutup1} (${l.jumlahShift} Shift)`}</p>
           </div>
