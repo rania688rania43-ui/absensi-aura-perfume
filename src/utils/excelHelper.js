@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { hitungRaporKaryawan } from './absenHelper';
@@ -67,11 +67,15 @@ export const exportDataKeExcel = async (daftarLokasi, daftarKaryawan, riwayatAbs
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataMasterLokasi), 'Master_Lokasi');
 
   const wbout = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
-  const fileUri = `${FileSystem.documentDirectory}Laporan_AuraPerfume_${Date.now()}.xlsx`;
-  await FileSystem.writeAsStringAsync(fileUri, wbout, { encoding: FileSystem.EncodingType.Base64 });
+  const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+  const fileUri = `${baseDir}Laporan_AuraPerfume_${Date.now()}.xlsx`;
+  await FileSystem.writeAsStringAsync(fileUri, wbout, { encoding: 'base64' });
 
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(fileUri);
+    await Sharing.shareAsync(fileUri, {
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      dialogTitle: 'Simpan atau Bagikan Laporan Excel'
+    });
   }
 };
 
@@ -82,7 +86,7 @@ export const importDataDariExcel = async (lokasiLama, karyawanLama) => {
   if (res.canceled || !res.assets?.length) return null;
 
   const base64 = await FileSystem.readAsStringAsync(res.assets[0].uri, {
-    encoding: FileSystem.EncodingType.Base64
+    encoding: 'base64'
   });
   const wb = XLSX.read(base64, { type: 'base64' });
 
