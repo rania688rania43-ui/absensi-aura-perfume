@@ -7,7 +7,8 @@ import * as Location from 'expo-location';
 import { useCameraPermissions } from 'expo-camera';
 import KameraAbsen from '../components/KameraAbsen';
 import TabLiburKaryawan from './TabLiburKaryawan';
-import { hitungJarakMeter, hitungKeterlambatan, cekStatusAbsenHariIni } from '../utils/absenHelper';
+import NotifikasiModal from '../components/NotifikasiModal';
+import { hitungJarakMeter, evaluasiWaktuAbsen, cekStatusAbsenHariIni } from '../utils/absenHelper';
 
 export default function KaryawanScreen({
   karyawan,
@@ -17,7 +18,7 @@ export default function KaryawanScreen({
   daftarLibur,
   waktuSekarang,
   onSimpanAbsen,
-  onAjukanLibur,
+  onAjukanBanyakLibur,
   onAjukanHapusLibur,
   onKeluar
 }) {
@@ -27,6 +28,7 @@ export default function KaryawanScreen({
   const [tokoRenovasiId, setTokoRenovasiId] = useState('TOKO-01');
   const [loadingGps, setLoadingGps] = useState(false);
   const [dataKamera, setDataKamera] = useState(null);
+  const [modalNotif, setModalNotif] = useState(false);
   const [permissionKamera, requestPermissionKamera] = useCameraPermissions();
 
   const opsiShift = new Array(1, 2);
@@ -36,6 +38,14 @@ export default function KaryawanScreen({
   const statusHariIni = cekStatusAbsenHariIni(
     riwayatAbsen, karyawan.id, tglStr, targetLokasiId, isKantor ? modeKantor : 'TOKO'
   );
+
+  const bukaKameraSetelahValidasi = async (jenisAksi, targetLok, jarak, alamatStr, infoWaktu) => {
+    if (!permissionKamera?.granted) {
+      const res = await requestPermissionKamera();
+      if (!res.granted) return Alert.alert('Izin Kamera', 'Kamera wajib diizinkan.');
+    }
+    setDataKamera({ jenisAksi, targetLok, jarak, alamatStr, infoTelat: infoWaktu });
+  };
 
   const mulaiProsesAbsen = async (jenisAksi) => {
     setLoadingGps(true);
@@ -63,17 +73,25 @@ export default function KaryawanScreen({
       const alamatStr = firstAlamat ? `${firstAlamat.street || ''}, ${firstAlamat.district || ''}` : `${jarak}m dari titik`;
 
       const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
-      const jamJadwal = shiftDipilih === 2 ? targetLok.jamBuka2 : targetLok.jamBuka1;
-      const infoTelat = ['BUKA TOKO', 'MASUK KANTOR'].includes(jenisAksi)
-        ? hitungKeterlambatan(jamSekarang, jamJadwal)
-        : { telatMenit: 0, status: 'SELESAI SHIFT' };
+      const jamBukaJadwal = shiftDipilih === 2 ? targetLok.jamBuka2 : targetLok.jamBuka1;
+      const jamTutupJadwal = shiftDipilih === 2 ? targetLok.jamTutup2 : targetLok.jamTutup1;
+      const infoWaktu = evaluasiWaktuAbsen(jenisAksi, jamSekarang, jamBukaJadwal, jamTutupJadwal);
 
       setLoadingGps(false);
-      if (!permissionKamera?.granted) {
-        const res = await requestPermissionKamera();
-        if (!res.granted) return Alert.alert('Izin Kamera', 'Kamera wajib diizinkan.');
+
+      if (infoWaktu.diLuarJam) {
+        Alert.alert(
+          '⚠️ Di Luar Jam Operasional',
+          `Saat ini pukul ${jamSekarang}, di luar jam jadwal (${jamBukaJadwal} - ${jamTutupJadwal}). Tetap lanjutkan absen?`,
+          [
+            { text: 'Batal', style: 'cancel' },
+            { text: 'Ya, Lanjutkan', onPress: () => bukaKameraSetelahValidasi(jenisAksi, targetLok, jarak, alamatStr, infoWaktu) }
+          ]
+        );
+        return;
       }
-      setDataKamera({ jenisAksi, targetLok, jarak, alamatStr, infoTelat });
+
+      bukaKameraSetelahValidasi(jenisAksi, targetLok, jarak, alamatStr, infoWaktu);
     } catch (e) {
       setLoadingGps(false);
       Alert.alert('Gagal GPS', 'Pastikan GPS HP Anda aktif.');
@@ -104,7 +122,7 @@ export default function KaryawanScreen({
       dikoreksiAdmin: false
     });
     setDataKamera(null);
-    Alert.alert('Berhasil', `${dataKamera.jenisAksi} tercatat jam ${jamStr} (${dataKamera.infoTelat.status}).`);
+    Alert.alert('Berhasil', `${dataKamera.jenisAksi} tercatat jam ${jamStr}\nStatus: ${dataKamera.infoTelat.status}`);
   };
   if (dataKamera) {
     return (
@@ -128,8 +146,11 @@ export default function KaryawanScreen({
       <View style={styles.topBar}>
         <View style={{ flex: 1 }}>
           <Text style={styles.topTitle}>{karyawan.nama}</Text>
-          <Text style={styles.topSub}>Lokasi: {lokasiAktif.nama}</Text>
+          <Text style={styles.topSub}>Jadwal: {lokasiAktif.jamBuka1} - {lokasiAktif.jamTutup1}</Text>
         </View>
+        <TouchableOpacity style={styles.btnNotif} onPress={() => setModalNotif(true)}>
+          <Text style={styles.btnText}>🔔</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.btnKeluar} onPress={onKeluar}>
           <Text style={styles.btnText}>Keluar</Text>
         </TouchableOpacity>
@@ -148,14 +169,19 @@ export default function KaryawanScreen({
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {tab === 'ABSEN' && (
           <View style={styles.card}>
+            <View style={styles.storeBanner}>
+              <Text style={styles.storeBannerLabel}>LOKASI BERTUGAS SAAT INI</Text>
+              <Text style={styles.storeBannerTitle}>{lokasiAktif.nama}</Text>
+            </View>
+
             <Text style={styles.clockBig}>{waktuSekarang.toLocaleTimeString('id-ID')}</Text>
             <Text style={styles.dateSub}>{tglStr}</Text>
 
             {!isKantor && lokasiAktif.jumlahShift === 2 && (
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
                 {opsiShift.map((s) => (
                   <TouchableOpacity key={s} style={[styles.chip, shiftDipilih === s && styles.chipActive]} onPress={() => setShiftDipilih(s)}>
-                    <Text style={{ color: shiftDipilih === s ? '#fff' : '#333', fontWeight: 'bold', fontSize: 12 }}>
+                    <Text style={{ color: shiftDipilih === s ? '#fff' : '#333', fontWeight: 'bold', fontSize: 13 }}>
                       Shift {s} ({s === 1 ? `${lokasiAktif.jamBuka1}-${lokasiAktif.jamTutup1}` : `${lokasiAktif.jamBuka2}-${lokasiAktif.jamTutup2}`})
                     </Text>
                   </TouchableOpacity>
@@ -164,11 +190,11 @@ export default function KaryawanScreen({
             )}
 
             {isKantor && (
-              <View style={{ marginBottom: 12 }}>
+              <View style={{ marginBottom: 14 }}>
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
                   {['KANTOR', 'RENOVASI'].map((m) => (
                     <TouchableOpacity key={m} style={[styles.chip, modeKantor === m && styles.chipActive]} onPress={() => setModeKantor(m)}>
-                      <Text style={{ color: modeKantor === m ? '#fff' : '#333', fontWeight: 'bold', fontSize: 12 }}>
+                      <Text style={{ color: modeKantor === m ? '#fff' : '#333', fontWeight: 'bold', fontSize: 13 }}>
                         {m === 'KANTOR' ? '🏢 Standby Pusat' : '🛠️ Renovasi Toko'}
                       </Text>
                     </TouchableOpacity>
@@ -178,7 +204,7 @@ export default function KaryawanScreen({
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     {daftarLokasi.filter((l) => l.tipe === 'TOKO').map((t) => (
                       <TouchableOpacity key={t.id} style={[styles.chip, { marginRight: 6 }, tokoRenovasiId === t.id && styles.chipActive]} onPress={() => setTokoRenovasiId(t.id)}>
-                        <Text style={{ color: tokoRenovasiId === t.id ? '#fff' : '#333', fontSize: 11 }}>{t.nama}</Text>
+                        <Text style={{ color: tokoRenovasiId === t.id ? '#fff' : '#333', fontSize: 12 }}>{t.nama}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
@@ -230,7 +256,7 @@ export default function KaryawanScreen({
             lokasiAktif={lokasiAktif}
             daftarLibur={daftarLibur}
             waktuSekarang={waktuSekarang}
-            onAjukanLibur={onAjukanLibur}
+            onAjukanBanyakLibur={onAjukanBanyakLibur}
             onAjukanHapusLibur={onAjukanHapusLibur}
           />
         )}
@@ -239,13 +265,24 @@ export default function KaryawanScreen({
           <View>
             {riwayatSaya.length === 0 ? <Text style={styles.dateSub}>Belum ada riwayat absensi.</Text> : riwayatSaya.map((item) => (
               <View key={item.id} style={styles.logCard}>
-                <Text style={{ fontWeight: 'bold', color: '#222' }}>{item.jenis} — {item.namaLokasi}</Text>
-                <Text style={{ fontSize: 12, color: '#555' }}>{item.tanggal} | Jam {item.jam} | {item.statusTelat}</Text>
+                <Text style={{ fontWeight: 'bold', color: '#222', fontSize: 14 }}>{item.jenis} — {item.namaLokasi}</Text>
+                <Text style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{item.tanggal} | Jam {item.jam} | {item.statusTelat}</Text>
               </View>
             ))}
           </View>
         )}
       </ScrollView>
+
+      <NotifikasiModal
+        visible={modalNotif}
+        modeAdmin={false}
+        karyawanId={karyawan.id}
+        daftarLokasi={daftarLokasi}
+        riwayatAbsen={riwayatAbsen}
+        daftarLibur={daftarLibur}
+        waktuSekarang={waktuSekarang}
+        onTutup={() => setModalNotif(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -255,20 +292,24 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingTop: 40, backgroundColor: '#8c6239' },
   topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
   topSub: { color: '#f3e5d8', fontSize: 12 },
+  btnNotif: { backgroundColor: '#2c2520', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginRight: 8 },
   btnKeluar: { backgroundColor: '#6d4b2a', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
   navBar: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#eee' },
-  navBtn: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  navBtn: { flex: 1, paddingVertical: 13, alignItems: 'center' },
   navActive: { borderBottomWidth: 3, borderColor: '#8c6239' },
-  navText: { fontWeight: 'bold', fontSize: 12, color: '#777' },
+  navText: { fontWeight: 'bold', fontSize: 13, color: '#777' },
   navTextActive: { color: '#8c6239' },
   card: { backgroundColor: '#fff', padding: 16, borderRadius: 12, elevation: 2 },
-  clockBig: { fontSize: 32, fontWeight: 'bold', textAlign: 'center', color: '#2c2520' },
-  dateSub: { fontSize: 13, color: '#777', textAlign: 'center', marginBottom: 14 },
-  chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 20, backgroundColor: '#eee' },
+  storeBanner: { backgroundColor: '#f3e5d8', padding: 14, borderRadius: 10, alignItems: 'center', marginBottom: 14, borderWidth: 1, borderColor: '#d4b48c' },
+  storeBannerLabel: { fontSize: 11, fontWeight: 'bold', color: '#8c6239', letterSpacing: 1 },
+  storeBannerTitle: { fontSize: 22, fontWeight: 'bold', color: '#2c2520', marginTop: 2, textAlign: 'center' },
+  clockBig: { fontSize: 34, fontWeight: 'bold', textAlign: 'center', color: '#2c2520' },
+  dateSub: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 14 },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, backgroundColor: '#eee' },
   chipActive: { backgroundColor: '#8c6239' },
-  btnPrimary: { backgroundColor: '#8c6239', padding: 14, borderRadius: 8, alignItems: 'center' },
-  btnDark: { backgroundColor: '#333', padding: 14, borderRadius: 8, alignItems: 'center' },
+  btnPrimary: { backgroundColor: '#8c6239', padding: 15, borderRadius: 10, alignItems: 'center' },
+  btnDark: { backgroundColor: '#333', padding: 15, borderRadius: 10, alignItems: 'center' },
   btnDisabled: { backgroundColor: '#aaa' },
-  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
+  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
   logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239' }
 });
