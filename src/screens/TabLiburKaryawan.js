@@ -105,10 +105,25 @@ export default function TabLiburKaryawan({
     );
   };
 
+  const cocokkanTgl = (strTgl, hari, bulan1, thn) => {
+    if (!strTgl) return false;
+    const bersih = String(strTgl).trim();
+    const pSlash = bersih.split('/');
+    if (pSlash.length === 3) {
+      return Number(pSlash.at(0)) === hari && Number(pSlash.at(1)) === bulan1 && Number(pSlash.at(2)) === thn;
+    }
+    const pDash = bersih.split('-');
+    if (pDash.length === 3) {
+      return Number(pDash.at(2)) === hari && Number(pDash.at(1)) === bulan1 && Number(pDash.at(0)) === thn;
+    }
+    return false;
+  };
+
   const jumlahHari = new Date(tahun, bulanIdx + 1, 0).getDate();
   const hariPertama = new Date(tahun, bulanIdx, 1).getDay();
   const kotakKosong = Array.from({ length: hariPertama }, (_, i) => i);
   const daftarTanggal = Array.from({ length: jumlahHari }, (_, i) => i + 1);
+  const liburTerdaftarAktif = (daftarLibur || []).filter((l) => l.status !== 'DITOLAK');
   return (
     <View>
       <KalenderLibur daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} />
@@ -202,6 +217,9 @@ export default function TabLiburKaryawan({
               {daftarTanggal.map((tgl) => {
                 const tglFormat = `${String(tgl).padStart(2, '0')}/${String(bulanIdx + 1).padStart(2, '0')}/${tahun}`;
                 const terpilih = tanggalDipilihList.includes(tglFormat);
+                const liburDiTglIni = liburTerdaftarAktif.filter((l) =>
+                  cocokkanTgl(l.tanggalDiminta, tgl, bulanIdx + 1, tahun)
+                );
                 return (
                   <TouchableOpacity
                     key={tgl}
@@ -209,12 +227,30 @@ export default function TabLiburKaryawan({
                     onPress={() => togglePilihTanggal(tglFormat)}
                   >
                     <Text style={[styles.calNum, terpilih && { color: '#fff' }]}>{tgl}</Text>
+                    <View style={{ flexDirection: 'row', gap: 2, marginTop: 2 }}>
+                      {liburDiTglIni.map((item) => (
+                        <View
+                          key={item.id}
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: 3,
+                            backgroundColor: item.status === 'DISETUJUI' ? '#2980b9' : '#f1c40f'
+                          }}
+                        />
+                      ))}
+                    </View>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            <TouchableOpacity style={[styles.btnPrimary, { marginTop: 14 }]} onPress={() => setModalPilihTgl(false)}>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 10 }}>
+              <Text style={styles.descSmall}>🔵 Sudah Disetujui</Text>
+              <Text style={styles.descSmall}>🟡 Menunggu Persetujuan</Text>
+            </View>
+
+            <TouchableOpacity style={[styles.btnPrimary, { marginTop: 12 }]} onPress={() => setModalPilihTgl(false)}>
               <Text style={styles.btnText}>OK ({tanggalDipilihList.length} Tanggal Dipilih)</Text>
             </TouchableOpacity>
           </View>
