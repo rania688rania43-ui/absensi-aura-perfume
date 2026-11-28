@@ -145,7 +145,9 @@ export default function KaryawanScreen({
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.topTitle}>{karyawan.nama}</Text>
+          <Text style={styles.topTitle}>
+            {String(karyawan.nama).replace(/\s*\(Jaga dari Pusat\)/gi, '')}
+          </Text>
           <Text style={styles.topSub}>Jadwal: {lokasiAktif.jamBuka1} - {lokasiAktif.jamTutup1}</Text>
         </View>
         <TouchableOpacity style={styles.btnNotif} onPress={() => setModalNotif(true)}>
@@ -247,6 +249,15 @@ export default function KaryawanScreen({
                 </TouchableOpacity>
               </View>
             )}
+
+            {karyawan.role === 'PENGGANTI' && (
+              <View style={styles.bannerPengganti}>
+                <Text style={styles.bannerPenggantiTitle}>ℹ️ Status: Jaga dari Pusat / Pengganti</Text>
+                <Text style={styles.bannerPenggantiText}>
+                  Pastikan Anda sudah memilih toko yang Anda jaga sekarang sebelum menekan tombol absen.
+                </Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -290,8 +301,20 @@ export default function KaryawanScreen({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#faf8f5' },
   topBar: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingTop: 40, backgroundColor: '#8c6239' },
-  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  topSub: { color: '#f3e5d8', fontSize: 12 },
+  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 22, lineHeight: 28, paddingRight: 8 },
+  topSub: { color: '#f3e5d8', fontSize: 13, marginTop: 2 },
+  bannerPengganti: {
+    marginTop: 14,
+    backgroundColor: '#fdf6ee',
+    borderWidth: 1,
+    borderColor: '#e0c3a1',
+    borderLeftWidth: 4,
+    borderLeftColor: '#8c6239',
+    borderRadius: 8,
+    padding: 10
+  },
+  bannerPenggantiTitle: { fontSize: 12, fontWeight: 'bold', color: '#8c6239', marginBottom: 2 },
+  bannerPenggantiText: { fontSize: 12, color: '#4a3b2c', lineHeight: 17 },
   btnNotif: { backgroundColor: '#2c2520', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginRight: 8 },
   btnKeluar: { backgroundColor: '#6d4b2a', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
   navBar: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#eee' },
