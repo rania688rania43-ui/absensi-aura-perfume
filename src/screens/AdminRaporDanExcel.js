@@ -30,7 +30,13 @@ export default function AdminRaporDanExcel({
     const sudahDisetujui = daftarLibur.filter((l) => l.status === 'DISETUJUI');
     return (
       <View>
-        <KalenderLibur daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} />
+        <KalenderLibur
+          daftarLibur={daftarLibur}
+          daftarKaryawan={daftarKaryawan}
+          daftarLokasi={daftarLokasi}
+          waktuSekarang={waktuSekarang}
+          tampilkanDaftarKaryawan={true}
+        />
         <Text style={styles.sectionTitle}>Permintaan Masuk ({antrean.length})</Text>
         {antrean.length === 0 ? (
           <Text style={styles.descSmall}>Tidak ada pengajuan libur atau pembatalan baru.</Text>
