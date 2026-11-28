@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Alert, Modal } from 'react-native';
+
+const NAMA_BULAN_KOREKSI = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+const HARI_SINGKAT_KOREKSI = new Array('Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab');
 
 export function PanelCabangAdmin({
   daftarLokasi,
@@ -167,7 +173,25 @@ export function PanelKoreksiPerTanggal({
   onResetAbsenLog,
   onTandaiTokoBukaNormal
 }) {
-  const [tanggalCari, setTanggalCari] = useState(waktuSekarang.toLocaleDateString('id-ID'));
+  const tglHariIniStr = waktuSekarang.toLocaleDateString('id-ID');
+  const [tanggalCari, setTanggalCari] = useState(tglHariIniStr);
+  const [modalCal, setModalCal] = useState(false);
+  const [bulanIdx, setBulanIdx] = useState(waktuSekarang.getMonth());
+  const [tahun, setTahun] = useState(waktuSekarang.getFullYear());
+
+  const gantiBulan = (arah) => {
+    let bBaru = bulanIdx + arah;
+    let tBaru = tahun;
+    if (bBaru < 0) { bBaru = 11; tBaru -= 1; }
+    if (bBaru > 11) { bBaru = 0; tBaru += 1; }
+    setBulanIdx(bBaru);
+    setTahun(tBaru);
+  };
+
+  const jumlahHari = new Date(tahun, bulanIdx + 1, 0).getDate();
+  const hariPertama = new Date(tahun, bulanIdx, 1).getDay();
+  const kotakKosong = Array.from({ length: hariPertama }, (_, i) => i);
+  const daftarTanggal = Array.from({ length: jumlahHari }, (_, i) => i + 1);
 
   const logTanggalIni = riwayatAbsen.filter((r) => String(r.tanggal).trim() === tanggalCari.trim());
   const tokoBelumAbsen = daftarLokasi.filter(
@@ -178,16 +202,74 @@ export function PanelKoreksiPerTanggal({
     <View>
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>🔄 Koreksi & Reset Absen per Tanggal</Text>
-        <Text style={[styles.descSmall, { marginBottom: 8 }]}>
-          Masukkan tanggal (format DD/MM/YYYY, contoh: {waktuSekarang.toLocaleDateString('id-ID')}) untuk memperbaiki status telat, reset foto salah, atau menandai toko buka normal jika HP rusak.
+        <Text style={[styles.descSmall, { marginBottom: 10 }]}>
+          Pilih tanggal melalui kalender atau ketuk tombol Hari Ini untuk mengecek & memperbaiki absensi cabang.
         </Text>
-        <TextInput
-          style={styles.input}
-          value={tanggalCari}
-          onChangeText={setTanggalCari}
-          placeholder="Contoh: 28/11/2026"
-        />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity style={[styles.dateSelectBtn, { flex: 2 }]} onPress={() => setModalCal(true)}>
+            <Text style={styles.dateSelectText}>📅 {tanggalCari}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.btnToday, { flex: 1 }]}
+            onPress={() => {
+              setTanggalCari(tglHariIniStr);
+              setBulanIdx(waktuSekarang.getMonth());
+              setTahun(waktuSekarang.getFullYear());
+            }}
+          >
+            <Text style={styles.btnText}>Hari Ini</Text>
+          </TouchableOpacity>
+        </View>
       </View>
+
+      <Modal visible={modalCal} transparent animationType="fade">
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.sectionTitle}>Pilih Tanggal Koreksi</Text>
+            <View style={styles.calHeader}>
+              <TouchableOpacity style={styles.calNavBtn} onPress={() => gantiBulan(-1)}>
+                <Text style={styles.calNavText}>◀</Text>
+              </TouchableOpacity>
+              <Text style={styles.valueBold}>{NAMA_BULAN_KOREKSI[bulanIdx]} {tahun}</Text>
+              <TouchableOpacity style={styles.calNavBtn} onPress={() => gantiBulan(1)}>
+                <Text style={styles.calNavText}>▶</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.calGrid}>
+              {HARI_SINGKAT_KOREKSI.map((h) => (
+                <View key={h} style={styles.calDayHead}>
+                  <Text style={styles.calDayHeadText}>{h}</Text>
+                </View>
+              ))}
+              {kotakKosong.map((k) => (
+                <View key={`k-${k}`} style={styles.calCellEmpty} />
+              ))}
+              {daftarTanggal.map((tgl) => {
+                const tglObj = new Date(tahun, bulanIdx, tgl);
+                const tglFormatted = tglObj.toLocaleDateString('id-ID');
+                const aktif = tanggalCari === tglFormatted;
+                return (
+                  <TouchableOpacity
+                    key={tgl}
+                    style={[styles.calCell, aktif && styles.calCellActive]}
+                    onPress={() => {
+                      setTanggalCari(tglFormatted);
+                      setModalCal(false);
+                    }}
+                  >
+                    <Text style={[styles.calNum, aktif && { color: '#fff' }]}>{tgl}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity style={[styles.btnDanger, { marginTop: 12, alignItems: 'center' }]} onPress={() => setModalCal(false)}>
+              <Text style={styles.btnText}>Batal</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <Text style={styles.sectionTitle}>Log Absensi Tercatat Tgl {tanggalCari} ({logTanggalIni.length})</Text>
       {logTanggalIni.length === 0 ? (
@@ -267,7 +349,21 @@ const styles = StyleSheet.create({
   statusBox: { backgroundColor: '#faf8f5', padding: 12, borderRadius: 8, marginTop: 10, borderLeftWidth: 3, borderColor: '#8c6239' },
   miniRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 0.5, borderColor: '#eee' },
   logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239' },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 11 },
+  dateSelectBtn: { backgroundColor: '#faf8f5', borderWidth: 1.5, borderColor: '#8c6239', borderRadius: 8, padding: 12, justifyContent: 'center' },
+  dateSelectText: { fontSize: 13, fontWeight: 'bold', color: '#2c2520' },
+  btnToday: { backgroundColor: '#8c6239', borderRadius: 8, justifyContent: 'center', alignItems: 'center', padding: 12 },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 },
+  modalCard: { backgroundColor: '#fff', padding: 16, borderRadius: 14 },
+  calHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  calNavBtn: { backgroundColor: '#f3e5d8', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  calNavText: { color: '#8c6239', fontWeight: 'bold' },
+  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  calDayHead: { width: '14.28%', alignItems: 'center', paddingVertical: 4 },
+  calDayHeadText: { fontSize: 11, fontWeight: 'bold', color: '#8c6239' },
+  calCellEmpty: { width: '14.28%', height: 38 },
+  calCell: { width: '14.28%', height: 38, justifyContent: 'center', alignItems: 'center', borderRadius: 8, borderWidth: 0.5, borderColor: '#eee' },
+  calCellActive: { backgroundColor: '#8c6239', borderColor: '#8c6239' },
+  calNum: { fontSize: 13, fontWeight: 'bold', color: '#2c2520' },
   btnPrimary: { backgroundColor: '#2980b9', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 6 },
   btnSuccess: { backgroundColor: '#27ae60', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 6 },
   btnDanger: { backgroundColor: '#c0392b', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 6 },
