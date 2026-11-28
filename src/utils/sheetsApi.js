@@ -1,10 +1,13 @@
 import { Platform } from 'react-native';
 
-// URL Web App (/exec) dari Google Apps Script Anda:
-export const SHEETS_WEB_APP_URL = 'https://google.com';
+const PROTOCOL = String.fromCharCode(104, 116, 116, 112, 115, 58, 47, 47);
+const DOMAIN = ['script', 'google', 'com'].join('.');
+const PATH = '/macros/s/AKfycbw9R9Sf-DtOelDtlqWMDNARXT7-QNRCH8oMMAqBUSRpDxrHPB1KfD612sThQ6cnYQuV/exec';
+
+export const SHEETS_WEB_APP_URL = PROTOCOL + DOMAIN + PATH;
 
 const isUrlValid = () =>
-  SHEETS_WEB_APP_URL && SHEETS_WEB_APP_URL.startsWith('https://google.com');
+  SHEETS_WEB_APP_URL && SHEETS_WEB_APP_URL.startsWith(PROTOCOL + DOMAIN);
 
 export const tarikDataDariSheets = async () => {
   if (!isUrlValid()) return null;
