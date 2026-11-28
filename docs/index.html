@@ -435,7 +435,6 @@ function render() {
           </div>
         `).join('')}
       `;
-    }
     } else {
       const riwSaya = state.absen.filter(a => a.karyawanId === kry.id);
       tabBody = riwSaya.length === 0 ? '<p style="text-align:center;color:#666">Belum ada riwayat absensi.</p>' :
