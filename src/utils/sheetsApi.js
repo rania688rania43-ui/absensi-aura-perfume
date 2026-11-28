@@ -17,15 +17,19 @@ export const tarikDataDariSheets = async () => {
 };
 
 const postKeSheets = async (type, data) => {
-  const opsi = {
+  if (Platform.OS === 'web') {
+    await fetch(SHEETS_WEB_APP_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      body: JSON.stringify({ app: 'absensi', type, data })
+    });
+    return;
+  }
+  await fetch(SHEETS_WEB_APP_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ app: 'absensi', type, data })
-  };
-  if (Platform.OS === 'web') {
-    opsi.mode = 'no-cors';
-  }
-  await fetch(SHEETS_WEB_APP_URL, opsi);
+  });
 };
 
 export const kirimSemuaKeSheets = async (daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur) => {
