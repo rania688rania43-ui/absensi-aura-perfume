@@ -25,6 +25,7 @@ jobs:
           npm install --legacy-peer-deps
           npx expo install react-dom react-native-web @expo/metro-runtime
           npx expo export --platform web --output-dir web-build
+          touch web-build/.nojekyll
 
       - name: Publish ke GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
