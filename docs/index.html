@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Absensi Aura Perfume</title>
+  <link rel="icon" href="../png.png" />
+  <link rel="apple-touch-icon" href="../png.png" />
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root { --primary: #8c6239; --dark: #2c2520; --bg: #faf8f5; --cream: #f3e5d8; --border: #e5dcd2; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: #222; padding-bottom: 50px; }
+    .topbar { background: var(--primary); color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    .topbar h1 { margin: 0; font-size: 20px; }
+    .topbar small { color: var(--cream); font-size: 12px; display: block; margin-top: 2px; }
+    .btn { border: none; border-radius: 8px; padding: 10px 14px; font-weight: bold; font-size: 13px; cursor: pointer; color: #fff; background: var(--primary); }
+    .btn-dark { background: var(--dark); color: #f5d08a; border: 1px solid #f5d08a; }
+    .btn-sec { background: #444; }
+    .btn-red { background: #c0392b; }
+    .btn-green { background: #27ae60; }
+    .btn-blue { background: #2980b9; }
+    .btn-sm { padding: 6px 10px; font-size: 11px; border-radius: 6px; }
+    .btn:disabled { background: #aaa; cursor: not-allowed; }
+    .container { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .grid-toko { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .toko-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .toko-card.kantor { background: var(--cream); border-color: var(--primary); }
+    .toko-card h3 { margin: 0 0 4px; font-size: 14px; color: var(--dark); }
+    .toko-card p { margin: 0; font-size: 11px; color: var(--primary); }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+    .nav { display: flex; background: #fff; border-bottom: 1px solid #eee; overflow-x: auto; }
+    .nav button { flex: 1; background: none; border: none; padding: 12px 8px; font-weight: bold; font-size: 12px; color: #777; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+    .nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .banner-lok { background: var(--cream); border: 1px solid #d4b48c; border-radius: 10px; padding: 12px; text-align: center; margin-bottom: 12px; }
+    .banner-lok small { font-size: 10px; font-weight: bold; color: var(--primary); letter-spacing: 1px; }
+    .banner-lok h2 { margin: 2px 0 0; font-size: 20px; color: var(--dark); }
+    .clock { font-size: 32px; font-weight: bold; text-align: center; color: var(--dark); }
+    .date-sub { text-align: center; color: #666; font-size: 13px; margin-bottom: 14px; }
+    .banner-pengganti { margin-top: 14px; background: #fdf6ee; border: 1px solid #e0c3a1; border-left: 4px solid var(--primary); border-radius: 8px; padding: 10px; font-size: 12px; color: #4a3b2c; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+    .modal-box { background: #fff; border-radius: 16px; padding: 18px; width: 100%; max-width: 380px; max-height: 90vh; overflow-y: auto; }
+    .pin-dots { display: flex; justify-content: center; gap: 10px; margin: 14px 0; }
+    .pin-dot { width: 42px; height: 46px; border: 1.5px solid #d0c4b6; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--primary); background: var(--bg); }
+    .pin-dot.filled { border-color: var(--primary); background: var(--cream); }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .keypad button { height: 52px; border: none; border-radius: 12px; background: #f4f0eb; font-size: 20px; font-weight: bold; color: var(--dark); cursor: pointer; }
+    .keypad button.act { background: #e9dfd4; color: var(--primary); }
+    input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 10px; font-size: 13px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .cal-cell { border: 1px solid #eee; border-radius: 8px; padding: 6px 2px; min-height: 42px; cursor: pointer; background: #fff; }
+    .cal-cell.sel { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .dots-row { display: flex; justify-content: center; gap: 2px; margin-top: 3px; flex-wrap: wrap; }
+    .dot-b { width: 6px; height: 6px; border-radius: 50%; background: #2980b9; }
+    .dot-k { width: 6px; height: 6px; border-radius: 50%; background: #f1c40f; }
+    .log-item { border-left: 3px solid var(--primary); background: #fff; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-size: 12px; }
+    video, canvas { width: 100%; border-radius: 10px; background: #000; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+const DEFAULT_LOKASI = [
+  { id: 'PUSAT-01', nama: 'Pusat / Kantor Aura Perfume', tipe: 'KANTOR', latitude: -6.2789, longitude: 106.7745, radiusMeter: 50, jumlahShift: 1, jamBuka1: '10:00', jamTutup1: '22:00', jamBuka2: '10:00', jamTutup2: '22:00' },
+  ...Array.from({ length: 19 }, (_, idx) => {
+    const no = String(idx + 1).padStart(2, '0');
+    const jb = idx === 0 ? '08:00' : '10:00';
+    return { id: `TOKO-${no}`, nama: `Toko ${no}`, tipe: 'TOKO', latitude: -6.2789 + idx * 0.001, longitude: 106.7745 + idx * 0.001, radiusMeter: 50, jumlahShift: 1, jamBuka1: jb, jamTutup1: '22:00', jamBuka2: jb, jamTutup2: '22:00' };
+  })
+];
+
+const DEFAULT_KARYAWAN = [
+  { id: 'KRY-P1', nama: 'Pengganti 1 (Andi)', pin: '1001', lokasiId: 'PUSAT-01', role: 'PENGGANTI', kuotaLibur: 4 },
+  { id: 'KRY-P2', nama: 'Pengganti 2 (Budi)', pin: '1002', lokasiId: 'PUSAT-01', role: 'PENGGANTI', kuotaLibur: 4 },
+  { id: 'KRY-01A', nama: 'Karyawan Toko 01 (Shift 1)', pin: '1101', lokasiId: 'TOKO-01', role: 'TETAP', kuotaLibur: 4 },
+  { id: 'KRY-01B', nama: 'Karyawan Toko 01 (Shift 2)', pin: '1102', lokasiId: 'TOKO-01', role: 'TETAP', kuotaLibur: 4 },
+  ...Array.from({ length: 18 }, (_, i) => {
+    const no = String(i + 2).padStart(2, '0');
+    return { id: `KRY-${no}`, nama: `Karyawan Toko ${no}`, pin: String(1103 + i), lokasiId: `TOKO-${no}`, role: 'TETAP', kuotaLibur: (i + 2) % 2 === 0 ? 3 : 4 };
+  })
+];
+
+const JAM_LIST = ['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','21:30','22:00','22:30','23:00'];
+const NAMA_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+let state = {
+  lokasi: JSON.parse(localStorage.getItem('AURA_LOKASI')) || DEFAULT_LOKASI,
+  karyawan: JSON.parse(localStorage.getItem('AURA_KARYAWAN')) || DEFAULT_KARYAWAN,
+  absen: JSON.parse(localStorage.getItem('AURA_ABSEN')) || [],
+  libur: JSON.parse(localStorage.getItem('AURA_LIBUR')) || [],
+  pinAdmin: localStorage.getItem('AURA_PIN_ADMIN') || '9999',
+  sheetsUrl: localStorage.getItem('AURA_SHEETS_URL') || '',
+  lokasiDipilih: null,
+  karyawanAktif: null,
+  modalAdmin: false,
+  adminAktif: false,
+  tabKaryawan: 'ABSEN',
+  tabAdmin: 'CABANG',
+  shiftDipilih: 1,
+  pinInput: '',
+  modeBantuan: false,
+  calBulan: new Date().getMonth(),
+  calTahun: new Date().getFullYear(),
+  modalPilihLibur: false,
+  tglLiburTerpilih: [],
+  detailTglPopup: null,
+  kameraModal: null,
+  editLokModal: null,
+  koreksiTgl: new Date().toLocaleDateString('id-ID')
+};
+
+function saveLocal() {
+  localStorage.setItem('AURA_LOKASI', JSON.stringify(state.lokasi));
+  localStorage.setItem('AURA_KARYAWAN', JSON.stringify(state.karyawan));
+  localStorage.setItem('AURA_ABSEN', JSON.stringify(state.absen));
+  localStorage.setItem('AURA_LIBUR', JSON.stringify(state.libur));
+  localStorage.setItem('AURA_PIN_ADMIN', state.pinAdmin);
+  localStorage.setItem('AURA_SHEETS_URL', state.sheetsUrl);
+}
+
+async function tarikSheets() {
+  if (!state.sheetsUrl || !state.sheetsUrl.startsWith('https://')) return;
+  try {
+    const res = await fetch(`${state.sheetsUrl}?app=absensi`);
+    const cloud = await res.json();
+    if (cloud.lokasi?.length) state.lokasi = cloud.lokasi;
+    if (cloud.karyawan?.length) state.karyawan = cloud.karyawan;
+    if (cloud.absen) state.absen = cloud.absen;
+    if (cloud.libur) state.libur = cloud.libur;
+    saveLocal();
+    render();
+  } catch (e) {}
+}
+
+async function kirimSheets() {
+  saveLocal();
+  if (!state.sheetsUrl || !state.sheetsUrl.startsWith('https://')) {
+    alert('Tersimpan di HP! (Isi URL Google Sheets di menu Setting Admin untuk sinkronisasi online).');
+    return;
+  }
+  try {
+    const send = (type, data) => fetch(state.sheetsUrl, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app: 'absensi', type, data })
+    });
+    await send('ABSEN_SYNC_LOKASI', state.lokasi);
+    await send('ABSEN_SYNC_KARYAWAN', state.karyawan);
+    await send('ABSEN_SYNC_LOG', state.absen);
+    await send('ABSEN_SYNC_LIBUR', state.libur);
+    alert('Berhasil disimpan dan disinkronkan ke Google Spreadsheet!');
+  } catch (e) {
+    alert('Tersimpan lokal di HP. Gagal terhubung ke internet.');
+  }
+}
+
+function hitungJarak(lat1, lon1, lat2, lon2) {
+  const R = 6371e3, p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+  const dp = (lat2 - lat1) * Math.PI / 180, dl = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+function toMenit(jamStr) {
+  const [j, m] = String(jamStr || '10:00').split(':').map(Number);
+  return j * 60 + m;
+}
+function mulaiAbsenWeb(jenis) {
+  const lok = state.lokasiDipilih;
+  if (!navigator.geolocation) return alert('Browser tidak mendukung GPS.');
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const jarak = hitungJarak(pos.coords.latitude, pos.coords.longitude, lok.latitude, lok.longitude);
+    if (jarak > (lok.radiusMeter || 50)) {
+      return alert(`Di Luar Radius! Jarak Anda ${jarak}m dari ${lok.nama} (maks ${lok.radiusMeter}m).`);
+    }
+    const now = new Date();
+    const jamSkrg = now.toTimeString().slice(0, 5);
+    const jb = state.shiftDipilih === 2 ? lok.jamBuka2 : lok.jamBuka1;
+    let statusTelat = 'TEPAT WAKTU', telatMenit = 0;
+    if (jenis === 'BUKA TOKO' || jenis === 'MASUK KANTOR') {
+      const selisih = toMenit(jamSkrg) - toMenit(jb);
+      if (selisih > 0) { telatMenit = selisih; statusTelat = `TERLAMBAT ${selisih} MENIT`; }
+    }
+    state.kameraModal = { jenis, jarak, jamSkrg, statusTelat, telatMenit };
+    render();
+    setTimeout(async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+        const vid = document.getElementById('vidCam');
+        if (vid) vid.srcObject = stream;
+      } catch (err) { alert('Izinkan akses kamera di browser Anda.'); }
+    }, 100);
+  }, () => alert('Gagal membaca GPS. Pastikan lokasi/GPS HP aktif.'), { enableHighAccuracy: true });
+}
+
+function ambilFotoDanSimpan() {
+  const vid = document.getElementById('vidCam');
+  const canvas = document.getElementById('canvasCam');
+  if (vid && canvas) {
+    canvas.width = 480; canvas.height = 640;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(vid, 0, 0, 480, 640);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 560, 480, 80);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(`${state.karyawanAktif.nama} - ${state.kameraModal.jenis}`, 12, 588);
+    ctx.fillText(`${state.lokasiDipilih.nama} | ${new Date().toLocaleDateString('id-ID')} ${state.kameraModal.jamSkrg}`, 12, 616);
+    if (vid.srcObject) vid.srcObject.getTracks().forEach(t => t.stop());
+  }
+  const now = new Date();
+  state.absen.unshift({
+    id: 'LOG-' + Date.now(),
+    karyawanId: state.karyawanAktif.id,
+    karyawan: state.karyawanAktif.nama,
+    roleKaryawan: state.karyawanAktif.role,
+    lokasiId: state.lokasiDipilih.id,
+    namaLokasi: state.lokasiDipilih.nama,
+    jenis: state.kameraModal.jenis,
+    shift: `Shift ${state.shiftDipilih}`,
+    tanggal: now.toLocaleDateString('id-ID'),
+    bulanTahun: now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+    jam: state.kameraModal.jamSkrg,
+    telatMenit: state.kameraModal.telatMenit,
+    statusTelat: state.kameraModal.statusTelat,
+    statusRadius: `DALAM RADIUS (${state.kameraModal.jarak}m)`,
+    dikoreksiAdmin: false
+  });
+  state.kameraModal = null;
+  kirimSheets();
+  render();
+}
+
+function exportExcelWeb() {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.absen), 'Log_Absensi');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.karyawan), 'Master_Karyawan');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.lokasi), 'Master_Lokasi');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.libur), 'Jadwal_Libur');
+  XLSX.writeFile(wb, `Laporan_AuraPerfume_${Date.now()}.xlsx`);
+}
+function renderKalender(isAdmin) {
+  const thn = state.calTahun, bln = state.calBulan;
+  const jmlHari = new Date(thn, bln + 1, 0).getDate();
+  const hari1 = new Date(thn, bln, 1).getDay();
+  let cells = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(h => `<div style="font-weight:bold;font-size:11px;color:#8c6239">${h}</div>`).join('');
+  for (let i = 0; i < hari1; i++) cells += `<div></div>`;
+  for (let d = 1; d <= jmlHari; d++) {
+    const tglStr = `${String(d).padStart(2,'0')}/${String(bln+1).padStart(2,'0')}/${thn}`;
+    const list = state.libur.filter(l => l.status !== 'DITOLAK' && l.tanggalDiminta === tglStr);
+    const dots = list.map(l => `<span class="${l.status === 'DISETUJUI' ? 'dot-b' : 'dot-k'}"></span>`).join('');
+    cells += `<div class="cal-cell" onclick="bukaDetailTgl('${tglStr}')"><b>${d}</b><div class="dots-row">${dots}</div></div>`;
+  }
+  return `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <button class="btn btn-sm" onclick="gantiBulan(-1)">◀</button>
+        <b>${NAMA_BULAN[bln]} ${thn}</b>
+        <button class="btn btn-sm" onclick="gantiBulan(1)">▶</button>
+      </div>
+      <div class="cal-grid">${cells}</div>
+      <div style="display:flex;justify-content:center;gap:14px;margin-top:10px;font-size:11px">
+        <span>🔵 Disetujui</span><span>🟡 Menunggu</span>
+      </div>
+    </div>
+  `;
+}
+
+window.gantiBulan = (arah) => {
+  state.calBulan += arah;
+  if (state.calBulan < 0) { state.calBulan = 11; state.calTahun--; }
+  if (state.calBulan > 11) { state.calBulan = 0; state.calTahun++; }
+  render();
+};
+
+window.bukaDetailTgl = (tglStr) => {
+  state.detailTglPopup = tglStr;
+  render();
+};
+
+window.hapusLiburAdmin = (id) => {
+  if (confirm('Yakin ingin menghapus jadwal libur ini?')) {
+    state.libur = state.libur.filter(l => l.id !== id);
+    state.detailTglPopup = null;
+    kirimSheets();
+    render();
+  }
+};
+
+window.tekanPin = (val) => {
+  if (val === 'C') state.pinInput = '';
+  else if (val === '⌫') state.pinInput = state.pinInput.slice(0, -1);
+  else if (state.pinInput.length < 4) state.pinInput += val;
+  render();
+  if (state.pinInput.length === 4) {
+    setTimeout(() => {
+      const pin = state.pinInput; state.pinInput = '';
+      if (state.modalAdmin) {
+        if (pin === state.pinAdmin) { state.modalAdmin = false; state.adminAktif = true; }
+        else alert('PIN Admin salah!');
+      } else {
+        const kry = state.karyawan.find(k => String(k.pin) === pin && k.status !== 'RESIGN');
+        if (!kry) alert('PIN tidak dikenal!');
+        else state.karyawanAktif = kry;
+      }
+      render();
+    }, 150);
+  }
+};
+function render() {
+  const root = document.getElementById('app');
+  const now = new Date();
+  const tglHariIni = now.toLocaleDateString('id-ID');
+
+  // 1. LAYAR ADMIN
+  if (state.adminAktif) {
+    const antreanLibur = state.libur.filter(l => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS');
+    let bodyAdmin = '';
+    if (state.tabAdmin === 'CABANG') {
+      bodyAdmin = state.lokasi.filter(l => l.tipe === 'TOKO').map(t => {
+        const logBuka = state.absen.find(a => a.lokasiId === t.id && a.tanggal === tglHariIni && a.jenis === 'BUKA TOKO');
+        return `<div class="log-item"><b>${t.nama}</b> (${t.jamBuka1}-${t.jamTutup1})<br/>${logBuka ? `✅ Buka jam ${logBuka.jam} oleh ${logBuka.karyawan} (${logBuka.statusTelat})` : '⏳ Belum ada absen buka hari ini'}</div>`;
+      }).join('');
+    } else if (state.tabAdmin === 'LIBUR') {
+      bodyAdmin = renderKalender(true) + `<h3>Permintaan Masuk (${antreanLibur.length})</h3>` +
+        (antreanLibur.length === 0 ? '<p style="font-size:12px;color:#666">Tidak ada pengajuan baru.</p>' : antreanLibur.map(l => `
+          <div class="log-item">
+            <b>${l.namaKaryawan}</b> (${l.namaLokasiAsal}) — [${l.status}]<br/>Tanggal: <b>${l.tanggalDiminta}</b>
+            <div style="margin-top:8px;display:flex;gap:8px">
+              <button class="btn btn-green btn-sm" onclick="responLibur('${l.id}','${l.status === 'AJUKAN HAPUS' ? 'HAPUS' : 'DISETUJUI'}')">✓ Setujui</button>
+              <button class="btn btn-red btn-sm" onclick="responLibur('${l.id}','${l.status === 'AJUKAN HAPUS' ? 'DISETUJUI' : 'DITOLAK'}')">✕ Tolak</button>
+            </div>
+          </div>
+        `).join(''));
+    } else if (state.tabAdmin === 'SETTING') {
+      bodyAdmin = `
+        <div class="card">
+          <h3>🔗 Koneksi Google Spreadsheet</h3>
+          <input id="inpSheets" placeholder="Tempel URL Web App (/exec) Google Sheets..." value="${state.sheetsUrl}" />
+          <button class="btn btn-blue" onclick="state.sheetsUrl=document.getElementById('inpSheets').value.trim();kirimSheets()">Simpan & Sinkron URL</button>
+        </div>
+        <div class="card">
+          <h3>📍 Pengaturan Jam & GPS Cabang</h3>
+          ${state.lokasi.map((l, idx) => `
+            <div class="log-item">
+              <b>${l.nama}</b> | Jam: ${l.jamBuka1} - ${l.jamTutup1} | GPS: ${l.latitude.toFixed(5)}, ${l.longitude.toFixed(5)}
+              <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn btn-sm" onclick="kunciGpsWeb(${idx})">📍 Kunci GPS HP Ini</button>
+                <button class="btn btn-blue btn-sm" onclick="state.editLokModal=${idx};render()">⚙️ Edit Nama & Jam</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } else if (state.tabAdmin === 'EXCEL') {
+      bodyAdmin = `
+        <div class="card">
+          <h3>📊 Export Laporan & Master (.xlsx)</h3>
+          <button class="btn btn-green" style="width:100%" onclick="exportExcelWeb()">📤 DOWNLOAD EXCEL (.XLSX)</button>
+        </div>
+        <div class="card">
+          <h3>🔐 Ubah PIN Admin</h3>
+          <input id="newPinAdm" type="number" placeholder="Masukkan PIN Admin baru (min 4 angka)" />
+          <button class="btn" onclick="const p=document.getElementById('newPinAdm').value.trim();if(p.length>=4){state.pinAdmin=p;saveLocal();alert('PIN diubah!');}">Simpan PIN Baru</button>
+        </div>
+      `;
+    }
+    root.innerHTML = `
+      <div class="topbar">
+        <div><h1>ADMIN PANEL</h1><small>Aura Perfume Management</small></div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-green btn-sm" onclick="kirimSheets()">💾 Simpan</button>
+          <button class="btn btn-sec btn-sm" onclick="state.adminAktif=false;render()">Tutup</button>
+        </div>
+      </div>
+      <div class="nav">
+        <button class="${state.tabAdmin==='CABANG'?'active':''}" onclick="state.tabAdmin='CABANG';render()">🏪 Cabang</button>
+        <button class="${state.tabAdmin==='LIBUR'?'active':''}" onclick="state.tabAdmin='LIBUR';render()">📅 Libur (${antreanLibur.length})</button>
+        <button class="${state.tabAdmin==='SETTING'?'active':''}" onclick="state.tabAdmin='SETTING';render()">⚙️ Setting</button>
+        <button class="${state.tabAdmin==='EXCEL'?'active':''}" onclick="state.tabAdmin='EXCEL';render()">📊 Excel</button>
+      </div>
+      <div class="container">${bodyAdmin}</div>
+      ${renderModalDetailTgl(true)}
+      ${renderModalEditLok()}
+    `;
+    return;
+  }
+
+  // 2. LAYAR KARYAWAN
+  if (state.lokasiDipilih && state.karyawanAktif) {
+    const lok = state.lokasiDipilih;
+    const kry = state.karyawanAktif;
+    const namaBersih = String(kry.nama).replace(/\s*\(Jaga dari Pusat\)/gi, '');
+    const logHariIni = state.absen.filter(a => a.karyawanId === kry.id && a.tanggal === tglHariIni && a.lokasiId === lok.id);
+    const sudahBuka = logHariIni.some(a => a.jenis === 'BUKA TOKO' || a.jenis === 'MASUK KANTOR');
+    const sudahTutup = logHariIni.some(a => a.jenis === 'CLOSING TOKO' || a.jenis === 'PULANG KANTOR');
+
+    let tabBody = '';
+    if (state.tabKaryawan === 'ABSEN') {
+      tabBody = `
+        <div class="card">
+          <div class="banner-lok"><small>LOKASI BERTUGAS SAAT INI</small><h2>${lok.nama}</h2></div>
+          <div class="clock">${now.toTimeString().slice(0,5)}</div>
+          <div class="date-sub">${tglHariIni}</div>
+          <div style="display:flex;gap:10px">
+            <button class="btn" style="flex:1;padding:15px" ${sudahBuka?'disabled':''} onclick="mulaiAbsenWeb('${lok.tipe==='KANTOR'?'MASUK KANTOR':'BUKA TOKO'}')">
+              ${sudahBuka ? '✅ SUDAH MASUK' : '📷 BUKA TOKO'}
+            </button>
+            <button class="btn btn-sec" style="flex:1;padding:15px" ${(!sudahBuka||sudahTutup)?'disabled':''} onclick="mulaiAbsenWeb('${lok.tipe==='KANTOR'?'PULANG KANTOR':'CLOSING TOKO'}')">
+              ${sudahTutup ? '✅ SUDAH CLOSING' : '📷 CLOSING'}
+            </button>
+          </div>
+          ${kry.role === 'PENGGANTI' ? `
+            <div class="banner-pengganti">
+              <b>ℹ️ Status: Jaga dari Pusat / Pengganti</b><br/>
+              Pastikan Anda sudah memilih toko yang Anda jaga sekarang sebelum menekan tombol absen.
+            </div>
+          ` : ''}
+        </div>
+      `;
+    } else if (state.tabKaryawan === 'LIBUR') {
+      const bulanStr = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+      const liburSaya = state.libur.filter(l => l.karyawanId === kry.id && l.bulanTahun === bulanStr && l.status !== 'DITOLAK');
+      const sisa = Math.max(0, (kry.kuotaLibur || 3) - liburSaya.length);
+      tabBody = renderKalender(false) + `
+        <div class="card">
+          <h3>Ajukan Tanggal Libur</h3>
+          <p style="font-size:12px">Sisa Jatah Libur Bulan Ini: <b>${sisa} Hari</b> (dari ${kry.kuotaLibur || 3} hari)</p>
+          <button class="btn" style="width:100%;padding:14px;font-size:14px" onclick="state.tglLiburTerpilih=[];state.modalPilihLibur=true;render()">📅 MASUKAN TANGGAL LIBUR</button>
+        </div>
+        ${liburSaya.map(l => `
+          <div class="log-item" style="display:flex;justify-content:space-between;align-items:center">
+            <div><b>${l.tanggalDiminta}</b> — Status: <b>${l.status}</b></div>
+            ${l.status !== 'AJUKAN HAPUS' ? `<button class="btn btn-red btn-sm" onclick="ajukanHapusWeb('${l.id}')">Ajukan Hapus</button>` : ''}
+          </div>
+        `).join('')}
+      `;
+    }
+    } else {
+      const riwSaya = state.absen.filter(a => a.karyawanId === kry.id);
+      tabBody = riwSaya.length === 0 ? '<p style="text-align:center;color:#666">Belum ada riwayat absensi.</p>' :
+        riwSaya.map(r => `<div class="log-item"><b>${r.jenis} — ${r.namaLokasi}</b><br/>${r.tanggal} Jam ${r.jam} | ${r.statusTelat}</div>`).join('');
+    }
+
+    root.innerHTML = `
+      <div class="topbar">
+        <div><h1 style="font-size:22px">${namaBersih}</h1><small>Jadwal: ${lok.jamBuka1} - ${lok.jamTutup1}</small></div>
+        <button class="btn btn-sec btn-sm" onclick="state.karyawanAktif=null;state.lokasiDipilih=null;render()">Keluar</button>
+      </div>
+      <div class="nav">
+        <button class="${state.tabKaryawan==='ABSEN'?'active':''}" onclick="state.tabKaryawan='ABSEN';render()">Halaman Absen</button>
+        <button class="${state.tabKaryawan==='LIBUR'?'active':''}" onclick="state.tabKaryawan='LIBUR';render()">Jadwal & Libur</button>
+        <button class="${state.tabKaryawan==='RIWAYAT'?'active':''}" onclick="state.tabKaryawan='RIWAYAT';render()">Riwayat</button>
+      </div>
+      <div class="container">${tabBody}</div>
+      ${renderModalDetailTgl(false)}
+      ${renderModalPilihLibur()}
+      ${renderModalKamera()}
+    `;
+    return;
+  }
+
+  // 3. HALAMAN UTAMA (PILIH TOKO)
+  root.innerHTML = `
+    <div class="topbar">
+      <div><h1>AURA PERFUME</h1><small>Pilih Lokasi Anda Bertugas Hari Ini</small></div>
+      <button class="btn btn-dark btn-sm" onclick="state.modalAdmin=true;state.pinInput='';render()">⚙️ Admin</button>
+    </div>
+    <div class="container">
+      <div class="grid-toko">
+        ${state.lokasi.map(l => `
+          <div class="toko-card ${l.tipe==='KANTOR'?'kantor':''}" onclick="state.lokasiDipilih=${JSON.stringify(l).replace(/"/g,'&quot;')};state.pinInput='';render()">
+            <h3>${l.nama}</h3>
+            <p>${l.tipe==='KANTOR' ? '🏢 Pusat & Pengganti' : `⏰ ${l.jamBuka1}-${l.jamTutup1} (${l.jumlahShift} Shift)`}</p>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    ${renderModalPin()}
+  `;
+}
+
+function renderModalPin() {
+  if (!state.lokasiDipilih && !state.modalAdmin) return '';
+  const judul = state.modalAdmin ? '⚙️ SETUP ADMIN' : state.lokasiDipilih.nama;
+  const dots = [0,1,2,3].map(i => `<div class="pin-dot ${state.pinInput.length > i ? 'filled' : ''}">${state.pinInput.length > i ? '●' : ''}</div>`).join('');
+  const keys = ['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k =>
+    `<button class="${(k==='C'||k==='⌫')?'act':''}" onclick="tekanPin('${k}')">${k}</button>`
+  ).join('');
+  return `
+    <div class="modal-bg">
+      <div class="modal-box" style="text-align:center">
+        <h3 style="margin:0 0 4px">${judul}</h3>
+        <p style="font-size:12px;color:#666;margin:0">Ketuk 4 angka PIN Anda</p>
+        <div class="pin-dots">${dots}</div>
+        <div class="keypad">${keys}</div>
+        <button class="btn btn-sec" style="margin-top:14px;width:100%" onclick="state.lokasiDipilih=null;state.modalAdmin=false;render()">Batal</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderModalDetailTgl(isAdmin) {
+  if (!state.detailTglPopup) return '';
+  const list = state.libur.filter(l => l.status !== 'DITOLAK' && l.tanggalDiminta === state.detailTglPopup);
+  return `
+    <div class="modal-bg">
+      <div class="modal-box">
+        <h3>Jadwal Libur: ${state.detailTglPopup}</h3>
+        ${list.length === 0 ? '<p style="font-size:12px;color:#666">Tidak ada yang libur pada tanggal ini.</p>' : list.map(l => `
+          <div class="log-item" style="display:flex;justify-content:space-between;align-items:center">
+            <div><b>${l.namaKaryawan}</b><br/>Status: ${l.status}</div>
+            ${isAdmin ? `<button class="btn btn-red btn-sm" onclick="hapusLiburAdmin('${l.id}')">🗑️ Hapus</button>` : ''}
+          </div>
+        `).join('')}
+        <button class="btn" style="width:100%;margin-top:10px" onclick="state.detailTglPopup=null;render()">Tutup</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderModalPilihLibur() {
+  if (!state.modalPilihLibur) return '';
+  const thn = state.calTahun, bln = state.calBulan;
+  const jmlHari = new Date(thn, bln + 1, 0).getDate();
+  const hari1 = new Date(thn, bln, 1).getDay();
+  let cells = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(h => `<div style="font-weight:bold;font-size:11px;color:#8c6239">${h}</div>`).join('');
+  for (let i = 0; i < hari1; i++) cells += `<div></div>`;
+  for (let d = 1; d <= jmlHari; d++) {
+    const tglStr = `${String(d).padStart(2,'0')}/${String(bln+1).padStart(2,'0')}/${thn}`;
+    const sel = state.tglLiburTerpilih.includes(tglStr);
+    const list = state.libur.filter(l => l.status !== 'DITOLAK' && l.tanggalDiminta === tglStr);
+    const dots = list.map(l => `<span class="${l.status === 'DISETUJUI' ? 'dot-b' : 'dot-k'}"></span>`).join('');
+    cells += `<div class="cal-cell ${sel?'sel':''}" onclick="toggleTglLibur('${tglStr}')"><b>${d}</b><div class="dots-row">${dots}</div></div>`;
+  }
+  return `
+    <div class="modal-bg">
+      <div class="modal-box">
+        <h3 style="margin-top:0">Pilih Tanggal Libur</h3>
+        <div class="cal-grid">${cells}</div>
+        <div style="display:flex;justify-content:center;gap:12px;margin:10px 0;font-size:11px"><span>🔵 Sudah Disetujui</span><span>🟡 Menunggu</span></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn btn-sec" style="flex:1" onclick="state.modalPilihLibur=false;render()">Batal</button>
+          <button class="btn" style="flex:2" onclick="kirimLiburWeb()">AJUKAN (${state.tglLiburTerpilih.length})</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderModalKamera() {
+  if (!state.kameraModal) return '';
+  return `
+    <div class="modal-bg">
+      <div class="modal-box" style="text-align:center">
+        <h3 style="margin-top:0">${state.kameraModal.jenis}</h3>
+        <video id="vidCam" autoplay playsinline></video>
+        <canvas id="canvasCam" class="hidden"></canvas>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn btn-sec" style="flex:1" onclick="state.kameraModal=null;render()">Batal</button>
+          <button class="btn btn-green" style="flex:2" onclick="ambilFotoDanSimpan()">📸 AMBIL FOTO & KIRIM</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderModalEditLok() {
+  if (state.editLokModal === null) return '';
+  const l = state.lokasi[state.editLokModal];
+  return `
+    <div class="modal-bg">
+      <div class="modal-box">
+        <h3>Edit Lokasi & Jam</h3>
+        <label style="font-size:11px;font-weight:bold">Nama Toko:</label>
+        <input id="edNama" value="${l.nama}" />
+        <label style="font-size:11px;font-weight:bold">Jam Buka:</label>
+        <select id="edBuka">${JAM_LIST.map(j => `<option value="${j}" ${l.jamBuka1===j?'selected':''}>${j}</option>`).join('')}</select>
+        <label style="font-size:11px;font-weight:bold">Jam Tutup:</label>
+        <select id="edTutup">${JAM_LIST.map(j => `<option value="${j}" ${l.jamTutup1===j?'selected':''}>${j}</option>`).join('')}</select>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sec" style="flex:1" onclick="state.editLokModal=null;render()">Batal</button>
+          <button class="btn" style="flex:1" onclick="simpanEditLokWeb()">Simpan</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+window.toggleTglLibur = (tgl) => {
+  if (state.tglLiburTerpilih.includes(tgl)) state.tglLiburTerpilih = state.tglLiburTerpilih.filter(t => t !== tgl);
+  else state.tglLiburTerpilih.push(tgl);
+  render();
+};
+
+window.kirimLiburWeb = () => {
+  if (!state.tglLiburTerpilih.length) return alert('Pilih minimal 1 tanggal!');
+  const bulanStr = new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  state.tglLiburTerpilih.forEach((tgl, i) => {
+    state.libur.unshift({
+      id: `LBR-${Date.now()}-${i}`, karyawanId: state.karyawanAktif.id, namaKaryawan: state.karyawanAktif.nama,
+      namaLokasiAsal: state.lokasiDipilih.nama, tanggalDiminta: tgl, alasan: 'Libur bulanan', bulanTahun: bulanStr, status: 'MENUNGGU'
+    });
+  });
+  state.modalPilihLibur = false;
+  kirimSheets();
+  render();
+};
+
+window.responLibur = (id, aksi) => {
+  if (aksi === 'HAPUS') state.libur = state.libur.filter(l => l.id !== id);
+  else state.libur = state.libur.map(l => l.id === id ? { ...l, status: aksi } : l);
+  kirimSheets();
+  render();
+};
+
+window.ajukanHapusWeb = (id) => {
+  state.libur = state.libur.map(l => l.id === id ? { ...l, status: 'AJUKAN HAPUS' } : l);
+  kirimSheets();
+  render();
+};
+
+window.kunciGpsWeb = (idx) => {
+  navigator.geolocation.getCurrentPosition((pos) => {
+    state.lokasi[idx].latitude = pos.coords.latitude;
+    state.lokasi[idx].longitude = pos.coords.longitude;
+    kirimSheets();
+    render();
+    alert(`GPS ${state.lokasi[idx].nama} dikunci!`);
+  }, () => alert('Aktifkan GPS HP terlebih dahulu.'));
+};
+
+window.simpanEditLokWeb = () => {
+  const l = state.lokasi[state.editLokModal];
+  l.nama = document.getElementById('edNama').value.trim() || l.nama;
+  l.jamBuka1 = document.getElementById('edBuka').value;
+  l.jamTutup1 = document.getElementById('edTutup').value;
+  state.editLokModal = null;
+  kirimSheets();
+  render();
+};
+
+tarikSheets();
+render();
+</script>
+</body>
+</html>
