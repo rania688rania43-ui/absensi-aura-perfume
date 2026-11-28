@@ -161,7 +161,16 @@ export default function AdminRaporDanExcel({
         <Text style={[styles.descSmall, { marginBottom: 12 }]}>
           Unduh Excel untuk melihat Rapor Kinerja atau mengedit data 20 lokasi & karyawan secara massal, lalu Import kembali.
         </Text>
-        <TouchableOpacity style={[styles.btnPrimary, { marginBottom: 10 }]} onPress={() => exportDataKeExcel(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur, bulanTahunStr)}>
+        <TouchableOpacity
+          style={[styles.btnPrimary, { marginBottom: 10 }]}
+          onPress={async () => {
+            try {
+              await exportDataKeExcel(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur, bulanTahunStr);
+            } catch (e) {
+              Alert.alert('Gagal Export', String(e?.message || e));
+            }
+          }}
+        >
           <Text style={styles.btnText}>📤 EXPORT LAPORAN & MASTER (.XLSX)</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnDark} onPress={jalankanImport}>
