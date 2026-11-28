@@ -145,9 +145,6 @@ export default function TabLiburKaryawan({
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.btnKirimBesar} onPress={kirimPengajuan}>
-          <Text style={styles.btnKirimBesarText}>KIRIM PENGAJUAN</Text>
-        </TouchableOpacity>
       </View>
 
       <Text style={styles.sectionTitle}>Status Pengajuan Libur Anda</Text>
@@ -242,10 +239,31 @@ export default function TabLiburKaryawan({
               <Text style={styles.descSmall}>🔵 Sudah Disetujui</Text>
               <Text style={styles.descSmall}>🟡 Menunggu Persetujuan</Text>
             </View>
-
-            <TouchableOpacity style={[styles.btnPrimary, { marginTop: 12 }]} onPress={() => setModalPilihTgl(false)}>
-              <Text style={styles.btnText}>OK ({tanggalDipilihList.length} Tanggal Dipilih)</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <TouchableOpacity
+                style={[styles.btnBatalModal, { flex: 1 }]}
+                onPress={() => {
+                  setTanggalDipilihList(new Array());
+                  setModalPilihTgl(false);
+                }}
+              >
+                <Text style={styles.btnText}>Batal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btnKirimBesar, { flex: 2, marginTop: 0 }]}
+                onPress={() => {
+                  if (tanggalDipilihList.length === 0) {
+                    return Alert.alert('Pilih Tanggal', 'Ketuk minimal 1 angka tanggal di atas.');
+                  }
+                  setModalPilihTgl(false);
+                  kirimPengajuan();
+                }}
+              >
+                <Text style={styles.btnKirimBesarText}>
+                  AJUKAN ({tanggalDipilihList.length})
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -263,7 +281,8 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, marginBottom: 12 },
   btnPrimary: { backgroundColor: '#8c6239', padding: 14, borderRadius: 8, alignItems: 'center' },
   btnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
-  btnKirimBesar: { backgroundColor: '#8c6239', paddingVertical: 18, borderRadius: 10, alignItems: 'center', marginTop: 4, elevation: 3 },
+  btnBatalModal: { backgroundColor: '#444', paddingVertical: 16, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  btnKirimBesar: { backgroundColor: '#8c6239', paddingVertical: 16, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 4, elevation: 3 },
   btnKirimBesarText: { color: '#fff', fontWeight: 'bold', fontSize: 16, letterSpacing: 1 },
   logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239' },
   valueBold: { fontSize: 13, fontWeight: 'bold', color: '#222' },
