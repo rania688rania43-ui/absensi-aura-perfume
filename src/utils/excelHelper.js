@@ -69,7 +69,18 @@ export const exportDataKeExcel = async (daftarLokasi, daftarKaryawan, riwayatAbs
 
   const namaFile = `Laporan_AuraPerfume_${Date.now()}.xlsx`;
   if (Platform.OS === 'web') {
-    XLSX.writeFile(wb, namaFile);
+    const wbArray = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const blob = new Blob([wbArray], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = namaFile;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
     return;
   }
 
