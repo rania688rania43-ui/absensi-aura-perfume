@@ -33,6 +33,9 @@
         }
       ]
     ],
+    "experiments": {
+      "baseUrl": "/absensi-aura-perfume"
+    },
     "extra": {
       "eas": {
         "projectId": "4555b47e-92fe-4742-8c4d-96ffc9ddf689"
