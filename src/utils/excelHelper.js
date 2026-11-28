@@ -66,8 +66,7 @@ export const exportDataKeExcel = async ({
       'Kuota_Libur [BOLEH_EDIT]': k.kuotaLibur || 3
     };
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(karyawanRows), 'Master_Karyawan (EDIT)');
-
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(karyawanRows), 'Master_Karyawan_EDIT');
   // 4. TAB MASTER LOKASI (BOLEH EDIT)
   const lokasiRows = daftarLokasi.map((l) => ({
     'ID_Lokasi [JANGAN_UBAH]': l.id,
@@ -80,8 +79,7 @@ export const exportDataKeExcel = async ({
     'Jam_Buka_2 [BOLEH_EDIT]': l.jamBuka2 || '',
     'Jam_Tutup_2 [BOLEH_EDIT]': l.jamTutup2 || ''
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lokasiRows), 'Master_Lokasi (EDIT)');
-
+   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lokasiRows), 'Master_Lokasi_EDIT');
   const namaFile = `Laporan_AuraPerfume_${Date.now()}.xlsx`;
   if (Platform.OS === 'web') {
     const wbArray = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
