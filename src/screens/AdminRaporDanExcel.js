@@ -27,7 +27,6 @@ export default function AdminRaporDanExcel({
   // ==================== TAB 3: ALMANAK & PERSETUJUAN LIBUR ====================
   if (modeTab === 'LIBUR') {
     const antrean = daftarLibur.filter((l) => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS');
-    const sudahDisetujui = daftarLibur.filter((l) => l.status === 'DISETUJUI');
     return (
       <View>
         <KalenderLibur
@@ -36,6 +35,7 @@ export default function AdminRaporDanExcel({
           daftarLokasi={daftarLokasi}
           waktuSekarang={waktuSekarang}
           tampilkanDaftarKaryawan={true}
+          onHapusLibur={(idLibur) => onResponLibur(idLibur, 'HAPUS_PERMANEN')}
         />
         <Text style={styles.sectionTitle}>Permintaan Masuk ({antrean.length})</Text>
         {antrean.length === 0 ? (
@@ -70,22 +70,6 @@ export default function AdminRaporDanExcel({
           ))
         )}
 
-        {sudahDisetujui.length > 0 && (
-          <View style={{ marginTop: 14 }}>
-            <Text style={styles.sectionTitle}>Jadwal Libur Aktif / Disetujui ({sudahDisetujui.length})</Text>
-            {sudahDisetujui.map((item) => (
-              <View key={item.id} style={[styles.logCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.valueBold}>{item.namaKaryawan} — {item.tanggalDiminta}</Text>
-                  <Text style={styles.descSmall}>{item.namaLokasiAsal} | {item.alasan}</Text>
-                </View>
-                <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResponLibur(item.id, 'HAPUS_PERMANEN')}>
-                  <Text style={styles.chipTextWhite}>🗑️ Hapus</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
       </View>
     );
   }
