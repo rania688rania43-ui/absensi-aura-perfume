@@ -8,6 +8,15 @@ import AdminRaporDanExcel from './AdminRaporDanExcel';
 import { PanelCabangAdmin, PanelKoreksiPerTanggal } from './AdminCabangDanSetting';
 import NotifikasiModal from '../components/NotifikasiModal';
 
+const DAFTAR_JAM_PRAKTIS = [
+  '07:00', '07:30', '08:00', '08:30', '09:00', '09:30',
+  '10:00', '10:30', '11:00', '11:30', '12:00', '12:30',
+  '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
+  '16:00', '16:30', '17:00', '17:30', '18:00', '18:30',
+  '19:00', '19:30', '20:00', '20:30', '21:00', '21:30',
+  '22:00', '22:30', '23:00', '23:30', '00:00'
+];
+
 const parseKoordinatMaps = (teks) => {
   if (!teks) return null;
   const angkaCocok = String(teks).replace(/,/g, '.').match(/-?\d+\.\d+/g);
@@ -41,6 +50,7 @@ export default function AdminScreen({
   const [loadingGps, setLoadingGps] = useState(false);
   const [namaTokoBaru, setNamaTokoBaru] = useState('');
   const [editLok, setEditLok] = useState(null);
+  const [fieldJamAktif, setFieldJamAktif] = useState(null);
 
   const [namaKry, setNamaKry] = useState('');
   const [pinKry, setPinKry] = useState('');
@@ -439,20 +449,64 @@ export default function AdminScreen({
                 </TouchableOpacity>
               ))}
             </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.jamBuka1} onChangeText={(v) => setEditLok({ ...editLok, jamBuka1: v })} placeholder="Buka S1 (10:00)" />
-              <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.jamTutup1} onChangeText={(v) => setEditLok({ ...editLok, jamTutup1: v })} placeholder="Tutup S1 (22:00)" />
+            <Text style={styles.labelSmall}>JAM OPERASIONAL SHIFT 1 (KETUK UNTUK UBAH):</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              <TouchableOpacity style={[styles.timeBtn, { flex: 1 }]} onPress={() => setFieldJamAktif('jamBuka1')}>
+                <Text style={styles.timeBtnText}>🕒 Buka: {editLok?.jamBuka1}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.timeBtn, { flex: 1 }]} onPress={() => setFieldJamAktif('jamTutup1')}>
+                <Text style={styles.timeBtnText}>🕒 Tutup: {editLok?.jamTutup1}</Text>
+              </TouchableOpacity>
             </View>
             {editLok?.jumlahShift === 2 && (
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.jamBuka2} onChangeText={(v) => setEditLok({ ...editLok, jamBuka2: v })} placeholder="Buka S2 (10:00)" />
-                <TextInput style={[styles.input, { flex: 1 }]} value={editLok?.jamTutup2} onChangeText={(v) => setEditLok({ ...editLok, jamTutup2: v })} placeholder="Tutup S2 (22:00)" />
+              <View>
+                <Text style={styles.labelSmall}>JAM OPERASIONAL SHIFT 2 (KETUK UNTUK UBAH):</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                  <TouchableOpacity style={[styles.timeBtn, { flex: 1 }]} onPress={() => setFieldJamAktif('jamBuka2')}>
+                    <Text style={styles.timeBtnText}>🕒 Buka S2: {editLok?.jamBuka2}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.timeBtn, { flex: 1 }]} onPress={() => setFieldJamAktif('jamTutup2')}>
+                    <Text style={styles.timeBtnText}>🕒 Tutup S2: {editLok?.jamTutup2}</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <TouchableOpacity style={[styles.btnDark, { flex: 1 }]} onPress={() => setEditLok(null)}><Text style={styles.btnText}>Batal</Text></TouchableOpacity>
               <TouchableOpacity style={[styles.btnPrimary, { flex: 1 }]} onPress={simpanEditLokasi}><Text style={styles.btnText}>Simpan</Text></TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={!!fieldJamAktif} transparent animationType="fade">
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.sectionTitle}>Pilih Jam (Ketuk Salah Satu)</Text>
+            <ScrollView style={{ maxHeight: 280 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                {DAFTAR_JAM_PRAKTIS.map((jamItem) => {
+                  const terpilih = editLok && editLok[fieldJamAktif] === jamItem;
+                  return (
+                    <TouchableOpacity
+                      key={jamItem}
+                      style={[styles.jamPill, terpilih && { backgroundColor: '#8c6239', borderColor: '#8c6239' }]}
+                      onPress={() => {
+                        setEditLok({ ...editLok, [fieldJamAktif]: jamItem });
+                        setFieldJamAktif(null);
+                      }}
+                    >
+                      <Text style={{ color: terpilih ? '#fff' : '#2c2520', fontWeight: 'bold', fontSize: 13 }}>
+                        {jamItem}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            <TouchableOpacity style={[styles.btnDark, { marginTop: 12 }]} onPress={() => setFieldJamAktif(null)}>
+              <Text style={styles.btnText}>Tutup</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -520,6 +574,9 @@ const styles = StyleSheet.create({
   descSmall: { fontSize: 12, color: '#555', marginTop: 2 },
   chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 6, backgroundColor: '#eee' },
   chipTextWhite: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
+  timeBtn: { backgroundColor: '#faf8f5', borderWidth: 1.5, borderColor: '#8c6239', borderRadius: 8, padding: 11, alignItems: 'center' },
+  timeBtnText: { fontSize: 12, fontWeight: 'bold', color: '#2c2520' },
+  jamPill: { width: 72, paddingVertical: 10, borderRadius: 8, backgroundColor: '#faf8f5', borderWidth: 1, borderColor: '#ddd', alignItems: 'center' },
   input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 11, marginBottom: 10 },
   btnPrimary: { backgroundColor: '#8c6239', padding: 13, borderRadius: 8, alignItems: 'center' },
   btnDark: { backgroundColor: '#333', padding: 13, borderRadius: 8, alignItems: 'center' },
