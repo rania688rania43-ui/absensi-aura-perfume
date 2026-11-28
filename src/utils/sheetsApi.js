@@ -1,5 +1,5 @@
 // Tempelkan URL Web App (/exec) dari Google Apps Script Anda di bawah ini:
-export const SHEETS_WEB_APP_URL = 'PASTE_URL_WEB_APP_ANDA_DISINI';
+export const SHEETS_WEB_APP_URL = 'https://google.com';
 
 const isUrlValid = () =>
   SHEETS_WEB_APP_URL && SHEETS_WEB_APP_URL.startsWith('https://google.com');
