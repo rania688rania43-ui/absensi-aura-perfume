@@ -120,6 +120,21 @@ export default function AdminScreen({
     setEditLok(null);
     Alert.alert('Tersimpan', `Lokasi & titik GPS (${hasilGps.lat.toFixed(6)}, ${hasilGps.lng.toFixed(6)}) diperbarui.`);
   };
+
+  const hapusLokasi = (idLok, namaLok) => {
+    Alert.alert(
+      'Konfirmasi Hapus Cabang',
+      `Yakin ingin menghapus "${namaLok}" secara permanen dari daftar lokasi?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, Hapus',
+          style: 'destructive',
+          onPress: () => onUpdateLokasi(daftarLokasi.filter((l) => l.id !== idLok))
+        }
+      ]
+    );
+  };
   const tambahKaryawanBaru = () => {
     if (!namaKry.trim() || pinKry.trim().length < 4) {
       return Alert.alert('Data Kurang', 'Isi nama karyawan dan PIN minimal 4 angka.');
@@ -289,7 +304,7 @@ export default function AdminScreen({
                       Jam: {l.jamBuka1}-{l.jamTutup1} {l.jumlahShift === 2 ? `| Shift 2: ${l.jamBuka2}-${l.jamTutup2}` : ''} | Radius: {l.radiusMeter}m
                     </Text>
                     <Text style={styles.descSmall}>GPS: {Number(l.latitude).toFixed(6)}, {Number(l.longitude).toFixed(6)}</Text>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                       <TouchableOpacity style={[styles.chip, { backgroundColor: '#8c6239' }]} onPress={() => konfirmasiKunciGps(l)}>
                         <Text style={styles.chipTextWhite}>📍 Kunci GPS HP Ini</Text>
                       </TouchableOpacity>
@@ -303,6 +318,14 @@ export default function AdminScreen({
                       >
                         <Text style={styles.chipTextWhite}>⚙️ Atur Jam, Shift & GPS</Text>
                       </TouchableOpacity>
+                      {l.tipe !== 'KANTOR' && (
+                        <TouchableOpacity
+                          style={[styles.chip, { backgroundColor: '#c0392b' }]}
+                          onPress={() => hapusLokasi(l.id, l.nama)}
+                        >
+                          <Text style={styles.chipTextWhite}>🗑️ Hapus</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   </View>
                 ))}
