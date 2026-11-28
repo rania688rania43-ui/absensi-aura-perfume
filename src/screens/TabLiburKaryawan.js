@@ -13,7 +13,7 @@ export default function TabLiburKaryawan({
   lokasiAktif,
   daftarLibur,
   waktuSekarang,
-  onAjukanLibur,
+  onAjukanBanyakLibur,
   onAjukanHapusLibur
 }) {
   const [tanggalDipilihList, setTanggalDipilihList] = useState(new Array());
@@ -77,18 +77,17 @@ export default function TabLiburKaryawan({
       Alert.alert('Kuota Tidak Cukup', `Sisa jatah libur Anda hanya ${sisaKuota} hari.`);
       return;
     }
-    tanggalDipilihList.forEach((tglItem, idx) => {
-      onAjukanLibur({
-        id: `LBR-${Date.now()}-${idx}`,
-        karyawanId: karyawan.id,
-        namaKaryawan: karyawan.nama,
-        namaLokasiAsal: lokasiAktif.nama,
-        tanggalDiminta: tglItem,
-        alasan: alasanLibur.trim(),
-        bulanTahun: bulanTahunStr,
-        status: 'MENUNGGU'
-      });
-    });
+    const listBaru = tanggalDipilihList.map((tglItem, idx) => ({
+      id: `LBR-${Date.now()}-${idx}`,
+      karyawanId: karyawan.id,
+      namaKaryawan: karyawan.nama,
+      namaLokasiAsal: lokasiAktif.nama,
+      tanggalDiminta: tglItem,
+      alasan: alasanLibur.trim(),
+      bulanTahun: bulanTahunStr,
+      status: 'MENUNGGU'
+    }));
+    onAjukanBanyakLibur(listBaru);
     const jmlDiajukan = tanggalDipilihList.length;
     setTanggalDipilihList(new Array());
     setAlasanLibur('');
