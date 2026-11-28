@@ -66,23 +66,27 @@ export default function App() {
   const updateLokasi = async (list) => {
     setDaftarLokasi(list);
     await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(list));
+    kirimSemuaKeSheets(list, daftarKaryawan, riwayatAbsen, daftarLibur);
   };
 
   const updateKaryawan = async (list) => {
     setDaftarKaryawan(list);
     await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(list));
+    kirimSemuaKeSheets(daftarLokasi, list, riwayatAbsen, daftarLibur);
   };
 
   const tambahLogAbsen = async (logBaru) => {
     const updated = [logBaru, ...riwayatAbsen];
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur);
   };
 
   const ajukanBanyakLiburBaru = async (listReqBaru) => {
     const updated = [...listReqBaru, ...daftarLibur];
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
+    kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated);
   };
 
   const responLiburAdmin = async (idLibur, statusBaru) => {
@@ -91,6 +95,7 @@ export default function App() {
       : daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: statusBaru } : l));
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
+    kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated);
   };
 
   const ajukanHapusLiburKaryawan = async (idLibur) => {
