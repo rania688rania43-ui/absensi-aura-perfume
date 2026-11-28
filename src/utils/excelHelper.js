@@ -55,6 +55,7 @@ export const exportDataKeExcel = async ({
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), 'Log_Absensi');
 
 
+
   // 3. TAB MASTER KARYAWAN (BOLEH EDIT)
   const karyawanRows = daftarKaryawan.map((k) => {
     const lok = daftarLokasi.find((l) => l.id === k.lokasiId);
