@@ -79,8 +79,8 @@ export default function App() {
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
   };
 
-  const ajukanLiburBaru = async (reqBaru) => {
-    const updated = [reqBaru, ...daftarLibur];
+  const ajukanBanyakLiburBaru = async (listReqBaru) => {
+    const updated = [...listReqBaru, ...daftarLibur];
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
   };
@@ -121,6 +121,31 @@ export default function App() {
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
     Alert.alert('Terkoreksi', 'Status keterlambatan dihapus dengan catatan [Dikoreksi Admin].');
+  };
+
+  const tandaiTokoBukaNormal = async (toko, tanggalStr) => {
+    const karyawanToko = daftarKaryawan.find((k) => k.lokasiId === toko.id && k.status !== 'RESIGN');
+    const logManual = {
+      id: 'LOG-ADM-' + Date.now(),
+      karyawanId: karyawanToko ? karyawanToko.id : 'ADMIN-INPUT',
+      karyawan: karyawanToko ? karyawanToko.nama : `Staf ${toko.nama}`,
+      roleKaryawan: 'TETAP',
+      lokasiId: toko.id,
+      namaLokasi: toko.nama,
+      jenis: 'BUKA TOKO',
+      shift: 'Shift 1',
+      tanggal: tanggalStr,
+      bulanTahun: waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+      jam: toko.jamBuka1 || '10:00',
+      telatMenit: 0,
+      statusTelat: 'TEPAT WAKTU (INPUT ADMIN)',
+      statusRadius: 'INPUT MANUAL ADMIN',
+      alamat: 'Diinput Admin (Kendala HP Toko)',
+      dikoreksiAdmin: true
+    };
+    const updated = [logManual, ...riwayatAbsen];
+    setRiwayatAbsen(updated);
+    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
   };
   const verifikasiPinKaryawan = (pinMasuk) => {
     const cocok = daftarKaryawan.find((k) => String(k.pin) === String(pinMasuk).trim());
@@ -184,6 +209,7 @@ export default function App() {
         onResponLibur={responLiburAdmin}
         onResetLogAbsen={resetLogAbsenAdmin}
         onKoreksiTelatLog={koreksiTelatAdmin}
+        onTandaiTokoBukaNormal={tandaiTokoBukaNormal}
         onGantiPinAdmin={async (p) => { setPinAdmin(p); await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', p); }}
         onSimpanSemuaAdmin={simpanDanUpdateSemua}
         onTutupAdmin={() => setLayarAdminAktif(false)}
@@ -201,7 +227,7 @@ export default function App() {
         daftarLibur={daftarLibur}
         waktuSekarang={waktuSekarang}
         onSimpanAbsen={tambahLogAbsen}
-        onAjukanLibur={ajukanLiburBaru}
+        onAjukanBanyakLibur={ajukanBanyakLiburBaru}
         onAjukanHapusLibur={ajukanHapusLiburKaryawan}
         onKeluar={() => { setKaryawanAktif(null); setLokasiDipilih(null); }}
       />
