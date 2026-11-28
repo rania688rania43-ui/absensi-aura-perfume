@@ -1,11 +1,8 @@
-name: Build Absensi APK
+name: Build Web & APK Asli
 
 on:
   push:
     branches: [ main ]
-    paths:
-      - 'docs/**'
-      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 jobs:
@@ -26,12 +23,24 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Siapkan Capacitor & Build APK
+      - name: Install Dependencies & Export Web Asli
+        run: |
+          npm install --legacy-peer-deps
+          npx expo install react-dom react-native-web @expo/metro-runtime
+          npx expo export --platform web --output-dir web-build
+
+      - name: Publish ke GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./web-build
+
+      - name: Build APK dari Web Asli
         run: |
           mkdir cap-app && cd cap-app
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-          npx cap init "Absensi Aura Perfume" "com.auraperfume.absensi" --web-dir ../docs
+          npx cap init "Absensi Aura Perfume" "com.auraperfume.absensi" --web-dir ../web-build
           npx cap add android
           cp ../png.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
           cp ../png.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png || true
