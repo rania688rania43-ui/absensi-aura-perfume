@@ -5,8 +5,13 @@
     "owner": "auraperfumes-team",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./logo.jpeg",
     "userInterfaceStyle": "light",
     "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./logo.jpeg",
+        "backgroundColor": "#ffffff"
+      },
       "package": "com.auraperfume.absensi"
     },
     "extra": {
