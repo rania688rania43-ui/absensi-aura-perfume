@@ -12,8 +12,27 @@
         "foregroundImage": "./png.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.auraperfume.absensi"
+      "package": "com.auraperfume.absensi",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ]
     },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Izinkan Absensi Aura Perfume mengakses kamera untuk foto absen."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Izinkan Absensi Aura Perfume mengakses lokasi GPS untuk verifikasi radius cabang."
+        }
+      ]
+    ],
     "extra": {
       "eas": {
         "projectId": "4555b47e-92fe-4742-8c4d-96ffc9ddf689"
