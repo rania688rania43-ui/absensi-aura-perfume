@@ -1,8 +1,7 @@
 {
   "expo": {
     "name": "Absensi Aura Perfume",
-    "slug": "absensi-aura-perfume",
-    "owner": "auraperfumes-team",
+    "slug": "farid-canoe",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./logo.jpeg",
@@ -13,11 +12,6 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.auraperfume.absensi"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "e38b7050-f43b-4b8a-9ad9-4b17f0803929"
-      }
     }
   }
 }
