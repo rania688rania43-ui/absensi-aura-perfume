@@ -165,7 +165,7 @@ export default function AdminRaporDanExcel({
           style={[styles.btnPrimary, { marginBottom: 10 }]}
           onPress={async () => {
             try {
-              await exportDataKeExcel(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur, bulanTahunStr);
+              await exportDataKeExcel({ daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur, bulanFilter: bulanTahunStr });
             } catch (e) {
               Alert.alert('Gagal Export', String(e?.message || e));
             }
