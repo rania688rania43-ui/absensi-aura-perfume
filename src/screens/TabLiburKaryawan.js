@@ -69,8 +69,8 @@ export default function TabLiburKaryawan({
   };
 
   const kirimPengajuan = () => {
-    if (tanggalDipilihList.length === 0 || !alasanLibur.trim()) {
-      Alert.alert('Lengkapi Data', 'Ketuk kolom tanggal untuk memilih minimal 1 tanggal libur dan isi alasannya.');
+    if (tanggalDipilihList.length === 0) {
+      Alert.alert('Pilih Tanggal', 'Ketuk kolom masukan tanggal untuk memilih minimal 1 tanggal libur.');
       return;
     }
     if (tanggalDipilihList.length > sisaKuota) {
@@ -83,7 +83,7 @@ export default function TabLiburKaryawan({
       namaKaryawan: karyawan.nama,
       namaLokasiAsal: lokasiAktif.nama,
       tanggalDiminta: tglItem,
-      alasan: alasanLibur.trim(),
+      alasan: 'Libur bulanan',
       bulanTahun: bulanTahunStr,
       status: 'MENUNGGU'
     }));
@@ -145,15 +145,8 @@ export default function TabLiburKaryawan({
           </Text>
         </TouchableOpacity>
 
-        <Text style={styles.labelSmall}>ALASAN / KEPERLUAN:</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Contoh: Libur rutin bulanan / acara keluarga"
-          value={alasanLibur}
-          onChangeText={setAlasanLibur}
-        />
-        <TouchableOpacity style={styles.btnPrimary} onPress={kirimPengajuan}>
-          <Text style={styles.btnText}>AJUKAN TANGGAL LIBUR</Text>
+        <TouchableOpacity style={styles.btnKirimBesar} onPress={kirimPengajuan}>
+          <Text style={styles.btnKirimBesarText}>KIRIM PENGAJUAN</Text>
         </TouchableOpacity>
       </View>
 
@@ -270,6 +263,8 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, marginBottom: 12 },
   btnPrimary: { backgroundColor: '#8c6239', padding: 14, borderRadius: 8, alignItems: 'center' },
   btnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
+  btnKirimBesar: { backgroundColor: '#8c6239', paddingVertical: 18, borderRadius: 10, alignItems: 'center', marginTop: 4, elevation: 3 },
+  btnKirimBesarText: { color: '#fff', fontWeight: 'bold', fontSize: 16, letterSpacing: 1 },
   logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239' },
   valueBold: { fontSize: 13, fontWeight: 'bold', color: '#222' },
   descSmall: { fontSize: 12, color: '#555', marginTop: 2 },
