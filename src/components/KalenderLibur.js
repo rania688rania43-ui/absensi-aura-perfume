@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Modal } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Modal, Alert } from 'react-native';
 
 const NAMA_BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -26,7 +26,8 @@ export default function KalenderLibur({
   daftarKaryawan = new Array(),
   daftarLokasi = new Array(),
   waktuSekarang,
-  tampilkanDaftarKaryawan = false
+  tampilkanDaftarKaryawan = false,
+  onHapusLibur = null
 }) {
   const [bulanIdx, setBulanIdx] = useState(waktuSekarang.getMonth());
   const [tahun, setTahun] = useState(waktuSekarang.getFullYear());
@@ -165,12 +166,36 @@ export default function KalenderLibur({
                   <View style={{ flex: 1 }}>
                     <Text style={styles.valueBold}>{item.namaKaryawan} ({item.namaLokasiAsal})</Text>
                     <Text style={styles.descSmall}>
-                      Status: <Text style={{ fontWeight: 'bold' }}>{item.status}</Text> — {item.alasan}
+                      Status: <Text style={{ fontWeight: 'bold' }}>{item.status}</Text>
                     </Text>
                     {item.status !== 'DISETUJUI' && (
                       <Text style={styles.warnText}>⚠️ Belum disetujui permanen</Text>
                     )}
                   </View>
+                  {onHapusLibur && (
+                    <TouchableOpacity
+                      style={styles.btnHapusPopup}
+                      onPress={() =>
+                        Alert.alert(
+                          'Konfirmasi Hapus Jadwal',
+                          `Yakin ingin menghapus jadwal libur ${item.namaKaryawan} pada tanggal ${item.tanggalDiminta}?`,
+                          [
+                            { text: 'Batal', style: 'cancel' },
+                            {
+                              text: 'Ya, Hapus',
+                              style: 'destructive',
+                              onPress: () => {
+                                onHapusLibur(item.id);
+                                setDetailTanggal(null);
+                              }
+                            }
+                          ]
+                        )
+                      }
+                    >
+                      <Text style={styles.btnHapusPopupText}>🗑️ Hapus</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               ))
             )}
@@ -241,6 +266,8 @@ const styles = StyleSheet.create({
   valueBold: { fontSize: 13, fontWeight: 'bold', color: '#222' },
   descSmall: { fontSize: 12, color: '#555' },
   warnText: { fontSize: 11, color: '#d35400', fontWeight: 'bold', marginTop: 2 },
+  btnHapusPopup: { backgroundColor: '#c0392b', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, marginLeft: 8, alignSelf: 'center' },
+  btnHapusPopupText: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
   btnClose: { marginTop: 14, backgroundColor: '#8c6239', padding: 12, borderRadius: 8, alignItems: 'center' },
   btnCloseText: { color: '#fff', fontWeight: 'bold', fontSize: 13 }
 });
