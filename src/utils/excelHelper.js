@@ -38,20 +38,22 @@ export const exportDataKeExcel = async ({
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(raporRows), 'Rapor_Kinerja');
 
   // 2. TAB LOG ABSENSI HARIAN (LAPORAN SAJA)
-  const logRows = riwayatAbsen
-    .filter((a) => a.bulanTahun === bulanFilter)
-    .map((a) => ({
-      Tanggal: a.tanggal,
-      Jam: a.jam,
-      Nama_Karyawan: a.karyawan,
-      Cabang_Lokasi: a.namaLokasi,
-      Jenis_Absen: a.jenis,
-      Shift: `Shift ${a.shift}`,
-      Status_Waktu: a.statusTelat,
-      Status_GPS: a.statusRadius,
-      Alamat_Terdeteksi: a.alamat
-    }));
+  const filteredLog = (riwayatAbsen || []).filter((a) => !bulanFilter || a.bulanTahun === bulanFilter);
+  const logRows = filteredLog.length > 0
+    ? filteredLog.map((a) => ({
+        Tanggal: a.tanggal,
+        Jam: a.jam,
+        Nama_Karyawan: a.karyawan,
+        Cabang_Lokasi: a.namaLokasi,
+        Jenis_Absen: a.jenis,
+        Shift: `Shift ${a.shift}`,
+        Status_Waktu: a.statusTelat,
+        Status_GPS: a.statusRadius,
+        Alamat_Terdeteksi: a.alamat
+      }))
+    : [{ Tanggal: '-', Jam: '-', Nama_Karyawan: 'Belum ada data absen', Cabang_Lokasi: '-', Jenis_Absen: '-', Shift: '-', Status_Waktu: '-', Status_GPS: '-', Alamat_Terdeteksi: '-' }];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), 'Log_Absensi');
+
 
   // 3. TAB MASTER KARYAWAN (BOLEH EDIT)
   const karyawanRows = daftarKaryawan.map((k) => {
