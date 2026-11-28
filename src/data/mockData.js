@@ -1,34 +1,34 @@
 export const PIN_ADMIN_DEFAULT = '9999';
 
 // 19 Toko (18 Toko 1 Shift 10:00-22:00, 1 Toko 2 Shift 08:00-20:00 & 10:00-22:00) + 1 Pusat
-export const DEFAULT_LOKASI = [
+export const LOKASI_AWAL = [
   {
-    id: 'KANTOR-01',
-    nama: 'Pusat',
+    id: 'PUSAT-01',
+    nama: 'Pusat / Kantor Aura Perfume',
     tipe: 'KANTOR',
     latitude: -6.2789,
     longitude: 106.7745,
     radiusMeter: 50,
     jumlahShift: 1,
-    jamBuka1: '09:00',
-    jamTutup1: '18:00',
+    jamBuka1: '10:00',
+    jamTutup1: '22:00',
     jamBuka2: '10:00',
     jamTutup2: '22:00'
   },
-  ...Array.from({ length: 19 }, (_, index) => {
-    const nomor = String(index + 1).padStart(2, '0');
-    const isDuaShift = index === 0;
+  ...Array.from({ length: 19 }, (_, idx) => {
+    const nomor = String(idx + 1).padStart(2, '0');
+    const jamBukaDefault = idx === 0 ? '08:00' : '10:00';
     return {
       id: `TOKO-${nomor}`,
-      nama: index === 0 ? `Toko ${nomor} - Pusat` : `Toko ${nomor} - Cabang`,
+      nama: `Toko ${nomor}`,
       tipe: 'TOKO',
-      latitude: -6.2789 + index * 0.001,
-      longitude: 106.7745 + index * 0.001,
+      latitude: -6.2789 + idx * 0.001,
+      longitude: 106.7745 + idx * 0.001,
       radiusMeter: 50,
-      jumlahShift: isDuaShift ? 2 : 1,
-      jamBuka1: isDuaShift ? '08:00' : '10:00',
-      jamTutup1: isDuaShift ? '20:00' : '22:00',
-      jamBuka2: '10:00',
+      jumlahShift: 1,
+      jamBuka1: jamBukaDefault,
+      jamTutup1: '22:00',
+      jamBuka2: jamBukaDefault,
       jamTutup2: '22:00'
     };
   })
