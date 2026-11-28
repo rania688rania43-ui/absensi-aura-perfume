@@ -35,7 +35,7 @@ export const exportDataKeExcel = async ({
       Keterangan_Libur: sisaLibur < 0 ? `OVER LIMIT (${Math.abs(sisaLibur)} Hari)` : 'AMAN'
     };
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(raporRows), 'Rapor_Kinerja (LAPORAN)');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(raporRows), 'Rapor_Kinerja');
 
   // 2. TAB LOG ABSENSI HARIAN (LAPORAN SAJA)
   const logRows = riwayatAbsen
@@ -51,35 +51,37 @@ export const exportDataKeExcel = async ({
       Status_GPS: a.statusRadius,
       Alamat_Terdeteksi: a.alamat
     }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), 'Log_Absensi (LAPORAN)');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), 'Log_Absensi');
 
   // 3. TAB MASTER KARYAWAN (BOLEH EDIT)
   const karyawanRows = daftarKaryawan.map((k) => {
     const lok = daftarLokasi.find((l) => l.id === k.lokasiId);
     return {
-      'ID_Karyawan [JANGAN_UBAH]': k.id,
-      'Nama [BOLEH_EDIT]': k.nama,
-      'PIN [BOLEH_EDIT]': String(k.pin),
-      'ID_Lokasi [KODE_TOKO]': k.lokasiId,
-      'Nama_Cabang [INFO_SAJA]': lok ? lok.nama : '',
-      'Role [TETAP/PENGGANTI]': k.role,
-      'Kuota_Libur [BOLEH_EDIT]': k.kuotaLibur || 3
+      ID_Karyawan_JANGAN_UBAH: k.id,
+      Nama_EDIT: k.nama,
+      PIN_EDIT: String(k.pin),
+      ID_Lokasi_EDIT: k.lokasiId,
+      Nama_Cabang_INFO: lok ? lok.nama : '',
+      Role_EDIT: k.role,
+      Kuota_Libur_EDIT: k.kuotaLibur || 3
     };
   });
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(karyawanRows), 'Master_Karyawan_EDIT');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(karyawanRows), 'Master_Karyawan_EDIT');
+
   // 4. TAB MASTER LOKASI (BOLEH EDIT)
   const lokasiRows = daftarLokasi.map((l) => ({
-    'ID_Lokasi [JANGAN_UBAH]': l.id,
-    'Nama_Lokasi [BOLEH_EDIT]': l.nama,
-    'Tipe [PUSAT/CABANG]': l.tipe,
-    'Radius_Meter [BOLEH_EDIT]': l.radiusMeter,
-    'Jumlah_Shift [1_ATAU_2]': l.jumlahShift,
-    'Jam_Buka_1 [BOLEH_EDIT]': l.jamBuka1,
-    'Jam_Tutup_1 [BOLEH_EDIT]': l.jamTutup1,
-    'Jam_Buka_2 [BOLEH_EDIT]': l.jamBuka2 || '',
-    'Jam_Tutup_2 [BOLEH_EDIT]': l.jamTutup2 || ''
+    ID_Lokasi_JANGAN_UBAH: l.id,
+    Nama_Lokasi_EDIT: l.nama,
+    Tipe_EDIT: l.tipe,
+    Radius_Meter_EDIT: l.radiusMeter,
+    Jumlah_Shift_EDIT: l.jumlahShift,
+    Jam_Buka_1_EDIT: l.jamBuka1,
+    Jam_Tutup_1_EDIT: l.jamTutup1,
+    Jam_Buka_2_EDIT: l.jamBuka2 || '',
+    Jam_Tutup_2_EDIT: l.jamTutup2 || ''
   }));
-   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lokasiRows), 'Master_Lokasi_EDIT');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lokasiRows), 'Master_Lokasi_EDIT');
+
   const namaFile = `Laporan_AuraPerfume_${Date.now()}.xlsx`;
   if (Platform.OS === 'web') {
     const wbArray = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -125,11 +127,11 @@ export const importDataDariExcel = async (lokasiSaatIni, karyawanSaatIni) => {
 
   let wb;
   if (Platform.OS === 'web') {
-    const resp = await fetch(res.assets.uri);
+    const resp = await fetch(res.assets[0].uri);
     const buf = await resp.arrayBuffer();
     wb = XLSX.read(buf, { type: 'array' });
   } else {
-    const base64 = await FileSystem.readAsStringAsync(res.assets.uri, {
+    const base64 = await FileSystem.readAsStringAsync(res.assets[0].uri, {
       encoding: 'base64'
     });
     wb = XLSX.read(base64, { type: 'base64' });
@@ -143,20 +145,20 @@ export const importDataDariExcel = async (lokasiSaatIni, karyawanSaatIni) => {
     const rawLok = XLSX.utils.sheet_to_json(wb.Sheets[sheetLokName]);
     if (rawLok.length > 0) {
       lokasiBaru = rawLok.map((row, idx) => {
-        const idLok = String(row['ID_Lokasi [JANGAN_UBAH]'] || row.ID_Lokasi || `TOKO-${idx + 1}`).trim();
+        const idLok = String(row.ID_Lokasi_JANGAN_UBAH || row.ID_Lokasi || `TOKO-${idx + 1}`).trim();
         const lama = lokasiSaatIni.find((l) => l.id === idLok);
         return {
           id: idLok,
-          nama: String(row['Nama_Lokasi [BOLEH_EDIT]'] || row.Nama_Lokasi || (lama ? lama.nama : `Cabang ${idx + 1}`)).trim(),
-          tipe: String(row['Tipe [PUSAT/CABANG]'] || row.Tipe || (lama ? lama.tipe : 'CABANG')).trim(),
+          nama: String(row.Nama_Lokasi_EDIT || row.Nama_Lokasi || (lama ? lama.nama : `Cabang ${idx + 1}`)).trim(),
+          tipe: String(row.Tipe_EDIT || row.Tipe || (lama ? lama.tipe : 'CABANG')).trim(),
           latitude: lama ? lama.latitude : -6.2,
           longitude: lama ? lama.longitude : 106.8,
-          radiusMeter: Number(row['Radius_Meter [BOLEH_EDIT]'] || row.Radius_Meter || 50),
-          jumlahShift: Number(row['Jumlah_Shift [1_ATAU_2]'] || row.Jumlah_Shift || 1),
-          jamBuka1: String(row['Jam_Buka_1 [BOLEH_EDIT]'] || row.Jam_Buka_1 || '09:00').trim(),
-          jamTutup1: String(row['Jam_Tutup_1 [BOLEH_EDIT]'] || row.Jam_Tutup_1 || '21:00').trim(),
-          jamBuka2: String(row['Jam_Buka_2 [BOLEH_EDIT]'] || row.Jam_Buka_2 || '').trim(),
-          jamTutup2: String(row['Jam_Tutup_2 [BOLEH_EDIT]'] || row.Jam_Tutup_2 || '').trim()
+          radiusMeter: Number(row.Radius_Meter_EDIT || row.Radius_Meter || 50),
+          jumlahShift: Number(row.Jumlah_Shift_EDIT || row.Jumlah_Shift || 1),
+          jamBuka1: String(row.Jam_Buka_1_EDIT || row.Jam_Buka_1 || '09:00').trim(),
+          jamTutup1: String(row.Jam_Tutup_1_EDIT || row.Jam_Tutup_1 || '21:00').trim(),
+          jamBuka2: String(row.Jam_Buka_2_EDIT || row.Jam_Buka_2 || '').trim(),
+          jamTutup2: String(row.Jam_Tutup_2_EDIT || row.Jam_Tutup_2 || '').trim()
         };
       });
     }
@@ -167,19 +169,19 @@ export const importDataDariExcel = async (lokasiSaatIni, karyawanSaatIni) => {
     const rawKry = XLSX.utils.sheet_to_json(wb.Sheets[sheetKryName]);
     if (rawKry.length > 0) {
       karyawanBaru = rawKry
-        .filter((row) => row['Nama [BOLEH_EDIT]'] || row.Nama)
+        .filter((row) => row.Nama_EDIT || row.Nama)
         .map((row, idx) => {
-          const inputLok = String(row['ID_Lokasi [KODE_TOKO]'] || row.ID_Lokasi || 'TOKO-01').trim();
+          const inputLok = String(row.ID_Lokasi_EDIT || row.ID_Lokasi || 'TOKO-01').trim();
           const cocokLok = lokasiBaru.find(
             (l) => l.id.toLowerCase() === inputLok.toLowerCase() || l.nama.toLowerCase() === inputLok.toLowerCase()
           );
           return {
-            id: String(row['ID_Karyawan [JANGAN_UBAH]'] || row.ID_Karyawan || `KRY-${Date.now()}-${idx}`).trim(),
-            nama: String(row['Nama [BOLEH_EDIT]'] || row.Nama).trim(),
-            pin: String(row['PIN [BOLEH_EDIT]'] || row.PIN || '1234').trim(),
+            id: String(row.ID_Karyawan_JANGAN_UBAH || row.ID_Karyawan || `KRY-${Date.now()}-${idx}`).trim(),
+            nama: String(row.Nama_EDIT || row.Nama).trim(),
+            pin: String(row.PIN_EDIT || row.PIN || '1234').trim(),
             lokasiId: cocokLok ? cocokLok.id : inputLok,
-            role: String(row['Role [TETAP/PENGGANTI]'] || row.Role || 'TETAP').trim().toUpperCase(),
-            kuotaLibur: Number(row['Kuota_Libur [BOLEH_EDIT]'] || row.Kuota_Libur || 3),
+            role: String(row.Role_EDIT || row.Role || 'TETAP').trim().toUpperCase(),
+            kuotaLibur: Number(row.Kuota_Libur_EDIT || row.Kuota_Libur || 3),
             status: 'AKTIF'
           };
         });
