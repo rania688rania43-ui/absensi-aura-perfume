@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as XLSX from 'xlsx';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -66,9 +67,15 @@ export const exportDataKeExcel = async (daftarLokasi, daftarKaryawan, riwayatAbs
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataMasterLokasi), 'Master_Lokasi');
 
+  const namaFile = `Laporan_AuraPerfume_${Date.now()}.xlsx`;
+  if (Platform.OS === 'web') {
+    XLSX.writeFile(wb, namaFile);
+    return;
+  }
+
   const wbout = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
   const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
-  const fileUri = `${baseDir}Laporan_AuraPerfume_${Date.now()}.xlsx`;
+  const fileUri = `${baseDir}${namaFile}`;
   await FileSystem.writeAsStringAsync(fileUri, wbout, { encoding: 'base64' });
 
   if (await Sharing.isAvailableAsync()) {
@@ -85,10 +92,17 @@ export const importDataDariExcel = async (lokasiLama, karyawanLama) => {
   });
   if (res.canceled || !res.assets?.length) return null;
 
-  const base64 = await FileSystem.readAsStringAsync(res.assets[0].uri, {
-    encoding: 'base64'
-  });
-  const wb = XLSX.read(base64, { type: 'base64' });
+  let wb;
+  if (Platform.OS === 'web') {
+    const resp = await fetch(res.assets[0].uri);
+    const buf = await resp.arrayBuffer();
+    wb = XLSX.read(buf, { type: 'array' });
+  } else {
+    const base64 = await FileSystem.readAsStringAsync(res.assets[0].uri, {
+      encoding: 'base64'
+    });
+    wb = XLSX.read(base64, { type: 'base64' });
+  }
 
   let lokasiBaru = [...lokasiLama];
   let karyawanBaru = [...karyawanLama];
