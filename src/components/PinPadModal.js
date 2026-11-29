@@ -1,111 +1,155 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Modal, TextInput } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, TextInput, StyleSheet, Alert } from 'react-native';
 
 export default function PinPadModal({
   visible,
   judul,
-  subJudul,
-  isAdmin = false,
-  onBatal,
+  subjudul,
+  isAdminMode = false,
+  recoveryCodeServer = 'AURA2026',
+  onClose,
   onSubmitPin,
-  onSubmitBantuan
+  onResetPinAdminSukses,
 }) {
   const [pin, setPin] = useState('');
-  const [modeBantuan, setModeBantuan] = useState(false);
-  const [namaBantuan, setNamaBantuan] = useState('');
+  const [modeLupaPin, setModeLupaPin] = useState(false);
+  const [inputRecovery, setInputRecovery] = useState('');
+  const [pinAdminBaru, setPinAdminBaru] = useState('');
 
   useEffect(() => {
-    if (visible) {
+    if (!visible) {
       setPin('');
-      setModeBantuan(false);
-      setNamaBantuan('');
+      setModeLupaPin(false);
+      setInputRecovery('');
+      setPinAdminBaru('');
     }
   }, [visible]);
 
   const tekanAngka = (angka) => {
-    if (pin.length >= 4) return;
-    const pinBaru = pin + angka;
-    setPin(pinBaru);
-    if (pinBaru.length === 4) {
-      setTimeout(() => {
-        onSubmitPin(pinBaru);
-        setPin('');
-      }, 150);
+    if (pin.length >= 6) return;
+    const baru = pin + angka;
+    setPin(baru);
+  };
+
+  const hapusSatu = () => setPin((prev) => prev.slice(0, -1));
+
+  const prosesMasuk = () => {
+    if (pin.length < 4) {
+      Alert.alert('PIN Kurang', 'Masukkan minimal 4 angka PIN Anda.');
+      return;
+    }
+    const hasil = onSubmitPin(pin);
+    if (hasil === false) {
+      setPin('');
     }
   };
 
-  const tombolAngka = new Array(
-    new Array('1', '2', '3'),
-    new Array('4', '5', '6'),
-    new Array('7', '8', '9'),
-    new Array('C', '0', '⌫')
-  );
+  const prosesResetPinAdmin = () => {
+    const kodeValid = String(recoveryCodeServer || 'AURA2026').trim().toUpperCase();
+    if (inputRecovery.trim().toUpperCase() !== kodeValid) {
+      Alert.alert(
+        'Kode Pemulihan Salah',
+        'Periksa Kode Pemulihan (RECOVERY_CODE) di sheet Pengaturan_Admin pada Google Spreadsheet Anda.'
+      );
+      return;
+    }
+    if (!/^\d{4,6}$/.test(pinAdminBaru.trim())) {
+      Alert.alert('PIN Baru Tidak Valid', 'PIN Admin baru harus berupa 4 sampai 6 angka.');
+      return;
+    }
+    if (onResetPinAdminSukses) {
+      onResetPinAdminSukses(pinAdminBaru.trim());
+    }
+    Alert.alert('Berhasil', 'PIN Admin baru telah disimpan dan disinkronkan ke Spreadsheet!');
+    setModeLupaPin(false);
+    setPin('');
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.modalBg}>
-        <View style={styles.modalCard}>
-          <Text style={styles.title}>{judul}</Text>
-          <Text style={styles.sub}>{subJudul}</Text>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <View style={styles.box}>
+          <Text style={styles.title}>{modeLupaPin ? '🔑 Pemulihan PIN Admin' : judul}</Text>
+          <Text style={styles.sub}>
+            {modeLupaPin
+              ? 'Masukkan Kode Pemulihan dari sheet Pengaturan_Admin di Google Spreadsheet'
+              : subjudul}
+          </Text>
 
-          {!modeBantuan ? (
-            <View>
+          {modeLupaPin ? (
+            <View style={{ width: '100%' }}>
+              <Text style={styles.label}>Kode Pemulihan Spreadsheet</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Contoh: AURA2026"
+                autoCapitalize="characters"
+                value={inputRecovery}
+                onChangeText={setInputRecovery}
+              />
+              <Text style={styles.label}>Buat PIN Admin Baru (4–6 Angka)</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Masukkan PIN baru"
+                keyboardType="numeric"
+                maxLength={6}
+                value={pinAdminBaru}
+                onChangeText={setPinAdminBaru}
+              />
+              <TouchableOpacity style={styles.btnPrimary} onPress={prosesResetPinAdmin}>
+                <Text style={styles.btnPrimaryText}>Simpan PIN Admin Baru</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.btnLink} onPress={() => setModeLupaPin(false)}>
+                <Text style={styles.btnLinkText}>← Kembali ke Keypad PIN</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
               <View style={styles.dotsRow}>
-                {new Array(0, 1, 2, 3).map((idx) => (
-                  <View key={idx} style={[styles.dotBox, pin.length > idx && styles.dotFilled]}>
-                    <Text style={styles.dotText}>{pin.length > idx ? '●' : ''}</Text>
-                  </View>
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.dot,
+                      i < pin.length && styles.dotActive,
+                      i >= 4 && pin.length <= i && { opacity: 0.3 },
+                    ]}
+                  />
                 ))}
               </View>
 
-              {tombolAngka.map((baris, rIdx) => (
-                <View key={rIdx} style={styles.keyRow}>
-                  {baris.map((btn) => (
-                    <TouchableOpacity
-                      key={btn}
-                      style={[styles.keyBtn, (btn === 'C' || btn === '⌫') && styles.keyAction]}
-                      onPress={() => {
-                        if (btn === 'C') setPin('');
-                        else if (btn === '⌫') setPin(pin.slice(0, -1));
-                        else tekanAngka(btn);
-                      }}
-                    >
-                      <Text style={[styles.keyText, (btn === 'C' || btn === '⌫') && { color: '#8c6239' }]}>
-                        {btn}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              ))}
-            </View>
-          ) : (
-            <View>
-              <TextInput
-                style={styles.input}
-                placeholder="Ketik Nama Staf Bantuan..."
-                value={namaBantuan}
-                onChangeText={setNamaBantuan}
-              />
-              <TouchableOpacity
-                style={styles.btnPrimary}
-                onPress={() => onSubmitBantuan(namaBantuan)}
-              >
-                <Text style={styles.btnText}>MASUK MODE BANTUAN</Text>
+              <View style={styles.grid}>
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map((t) => (
+                  <TouchableOpacity
+                    key={t}
+                    style={[
+                      styles.key,
+                      t === 'OK' && styles.keyOk,
+                      t === '⌫' && styles.keyDel,
+                    ]}
+                    onPress={() => {
+                      if (t === '⌫') hapusSatu();
+                      else if (t === 'OK') prosesMasuk();
+                      else tekanAngka(t);
+                    }}
+                  >
+                    <Text style={[styles.keyText, (t === 'OK' || t === '⌫') && { color: '#fff' }]}>
+                      {t}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {isAdminMode && (
+                <TouchableOpacity style={styles.btnLink} onPress={() => setModeLupaPin(true)}>
+                  <Text style={styles.btnLinkText}>❓ Lupa PIN Admin?</Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity style={styles.btnBatal} onPress={onClose}>
+                <Text style={styles.btnBatalText}>Batal</Text>
               </TouchableOpacity>
-            </View>
+            </>
           )}
-
-          {!isAdmin && (
-            <TouchableOpacity onPress={() => setModeBantuan(!modeBantuan)} style={{ marginTop: 12 }}>
-              <Text style={styles.linkText}>
-                {modeBantuan ? '← Kembali ke Papan PIN Angka' : '🆘 Staf Bantuan Pusat (Belum Punya PIN)?'}
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity style={styles.btnBatal} onPress={onBatal}>
-            <Text style={styles.btnText}>Batal</Text>
-          </TouchableOpacity>
         </View>
       </View>
     </Modal>
@@ -113,21 +157,24 @@ export default function PinPadModal({
 }
 
 const styles = StyleSheet.create({
-  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 },
-  modalCard: { backgroundColor: '#fff', padding: 20, borderRadius: 16, alignItems: 'center' },
-  title: { fontSize: 16, fontWeight: 'bold', color: '#2c2520', textAlign: 'center' },
-  sub: { fontSize: 12, color: '#666', marginBottom: 14, textAlign: 'center' },
-  dotsRow: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginBottom: 18 },
-  dotBox: { width: 44, height: 48, borderRadius: 10, borderWidth: 1.5, borderColor: '#d0c4b6', justifyContent: 'center', alignItems: 'center', backgroundColor: '#faf8f5' },
-  dotFilled: { borderColor: '#8c6239', backgroundColor: '#f3e5d8' },
-  dotText: { fontSize: 18, color: '#8c6239' },
-  keyRow: { flexDirection: 'row', gap: 12, marginBottom: 10 },
-  keyBtn: { width: 72, height: 54, borderRadius: 12, backgroundColor: '#f4f0eb', justifyContent: 'center', alignItems: 'center', elevation: 1 },
-  keyAction: { backgroundColor: '#e9dfd4' },
-  keyText: { fontSize: 22, fontWeight: 'bold', color: '#2c2520' },
-  input: { width: 250, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, marginBottom: 10 },
-  btnPrimary: { backgroundColor: '#8c6239', padding: 12, borderRadius: 8, width: 250, alignItems: 'center' },
-  btnBatal: { marginTop: 14, backgroundColor: '#444', paddingVertical: 10, paddingHorizontal: 28, borderRadius: 8 },
-  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
-  linkText: { color: '#8c6239', fontSize: 12, fontWeight: 'bold', textAlign: 'center' }
+  overlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  box: { width: '100%', maxWidth: 360, backgroundColor: '#fff', borderRadius: 20, padding: 22, alignItems: 'center', elevation: 6 },
+  title: { fontSize: 18, fontWeight: '800', color: '#0f172a', textAlign: 'center' },
+  sub: { fontSize: 12, color: '#64748b', textAlign: 'center', marginTop: 4, marginBottom: 16 },
+  dotsRow: { flexDirection: 'row', gap: 10, marginBottom: 18 },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#cbd5e1' },
+  dotActive: { backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, width: 250 },
+  key: { width: 72, height: 54, borderRadius: 14, backgroundColor: '#f1f5f9', justifyContent: 'center', alignItems: 'center' },
+  keyOk: { backgroundColor: '#15803d' },
+  keyDel: { backgroundColor: '#dc2626' },
+  keyText: { fontSize: 20, fontWeight: '800', color: '#0f172a' },
+  btnLink: { marginTop: 14, paddingVertical: 6 },
+  btnLinkText: { color: '#1d4ed8', fontSize: 13, fontWeight: '700' },
+  btnBatal: { marginTop: 10, paddingVertical: 8, paddingHorizontal: 24 },
+  btnBatalText: { color: '#64748b', fontWeight: '700', fontSize: 13 },
+  label: { fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 6, marginTop: 8 },
+  input: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, backgroundColor: '#f8fafc', marginBottom: 6 },
+  btnPrimary: { backgroundColor: '#1e3a8a', paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 10 },
+  btnPrimaryText: { color: '#fff', fontWeight: '800', fontSize: 14 },
 });
