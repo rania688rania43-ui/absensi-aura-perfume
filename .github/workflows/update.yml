@@ -21,9 +21,11 @@ jobs:
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
+          packager: npm
+          eas-cache: false
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Instal Paket & Kirim Update Otomatis
         run: |
-          npm install
+          npm install --legacy-peer-deps
           npx eas-cli@latest update --channel production --message "${{ github.event.head_commit.message }}" --non-interactive
