@@ -47,7 +47,7 @@ export default function AdminScreen({
 
   const [namaKry, setNamaKry] = useState('');
   const [pinKry, setPinKry] = useState('');
-  const [lokasiKryId, setLokasiKryId] = useState(daftarLokasi?.id || 'TOKO-01');
+  const [lokasiKryId, setLokasiKryId] = useState(daftarLokasi[0]?.id || 'TOKO-01');
   const [jatahLiburKry, setJatahLiburKry] = useState(3);
 
   useEffect(() => {
@@ -129,7 +129,7 @@ export default function AdminScreen({
         onPress: () => {
           const sisaLokasi = daftarLokasi.filter((l) => l.id !== lok.id);
           onUpdateLokasi(sisaLokasi);
-          const fallbackId = sisaLokasi?.id || '';
+          const fallbackId = sisaLokasi[0]?.id || '';
           const kryUpdated = daftarKaryawan.map((k) =>
             k.lokasiId === lok.id ? { ...k, lokasiId: fallbackId } : k
           );
@@ -149,7 +149,7 @@ export default function AdminScreen({
       return;
     }
     const targetLokasiId =
-      daftarLokasi.some((l) => l.id === lokasiKryId) ? lokasiKryId : daftarLokasi?.id || '';
+      daftarLokasi.some((l) => l.id === lokasiKryId) ? lokasiKryId : daftarLokasi[0]?.id || '';
     const baru = {
       id: `KRY-${Date.now()}`,
       nama: namaKry.trim(),
