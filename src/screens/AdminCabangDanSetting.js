@@ -69,7 +69,7 @@ export function TabMonitoringCabang({
   };
 
   if (cabangDipilih) {
-    const lok = daftarLokasi.find((l) => l.id === cabangDipilih) || daftarLokasi;
+    const lok = daftarLokasi.find((l) => l.id === cabangDipilih) || daftarLokasi[0];
     const status = cekStatusCabang(lok);
     const kryCabang = daftarKaryawan.filter((k) => k.lokasiId === lok.id && k.status !== 'RESIGN');
     const logCabang = riwayatAbsen
