@@ -10,6 +10,8 @@ export const DEFAULT_LOKASI = [
     longitude: 106.7745,
     radiusMeter: 50,
     jumlahShift: 1,
+    jamBuka: '10:00',
+    jamTutup: '22:00',
     jamBuka1: '10:00',
     jamTutup1: '22:00',
     jamBuka2: '10:00',
@@ -26,6 +28,8 @@ export const DEFAULT_LOKASI = [
       longitude: 106.7745 + idx * 0.001,
       radiusMeter: 50,
       jumlahShift: 1,
+      jamBuka: jamBukaDefault,
+      jamTutup: '22:00',
       jamBuka1: jamBukaDefault,
       jamTutup1: '22:00',
       jamBuka2: jamBukaDefault,
@@ -52,3 +56,6 @@ export const DEFAULT_KARYAWAN = [
     };
   })
 ];
+
+export const LOKASI_AWAL = DEFAULT_LOKASI;
+export const KARYAWAN_AWAL = DEFAULT_KARYAWAN;
