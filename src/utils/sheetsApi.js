@@ -2,14 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImageManipulator from 'expo-image-manipulator';
 
 const DEFAULT_URL_SHEETS = 'https://google.com';
-const KEY_URL_SHEETS = '@url_sheets_aura_v2';
+const KEY_URL_SHEETS = '@url_sheets_aura_v3';
 const KEY_ANTREAN_OFFLINE = '@antrean_offline_aura_v2';
 
 export async function ambilUrlSheets() {
-  try {
-    const tersimpan = await AsyncStorage.getItem(KEY_URL_SHEETS);
-    if (tersimpan && tersimpan.trim().startsWith('http')) return tersimpan.trim();
-  } catch (e) {}
   return DEFAULT_URL_SHEETS;
 }
 
@@ -17,17 +13,14 @@ export async function simpanUrlSheets(urlBaru) {
   try {
     const bersih = String(urlBaru || '').trim();
     await AsyncStorage.setItem(KEY_URL_SHEETS, bersih);
-    return bersih;
+    return DEFAULT_URL_SHEETS;
   } catch (e) {
-    return '';
+    return DEFAULT_URL_SHEETS;
   }
 }
 
 export async function postKeSheets(payload) {
   const urlAktif = await ambilUrlSheets();
-  if (!urlAktif || !urlAktif.startsWith('http')) {
-    return { ok: false, error: 'URL Google Apps Script belum diatur' };
-  }
   const res = await fetch(urlAktif, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -37,7 +30,7 @@ export async function postKeSheets(payload) {
   try {
     return JSON.parse(teks);
   } catch (e) {
-    return { ok: false, error: 'Respon server tidak valid' };
+    return { ok: false, error: 'Respon tidak valid' };
   }
 }
 
@@ -56,7 +49,7 @@ export async function kompresDanUploadFoto(uriLokal, namaFile) {
     namaFile: namaFile || `absen_${Date.now()}.jpg`,
   });
   if (res && res.ok && res.url) return res.url;
-  throw new Error('Gagal upload foto');
+  throw new Error('Gagal kirim foto');
 }
 
 export async function simpanKeAntreanOffline(itemAntrean) {
@@ -99,7 +92,7 @@ export async function kirimLogAbsenDenganAntrean(logBaru) {
     if (res && res.ok) {
       return { sukses: true, log: res.log || logSiapKirim };
     }
-    throw new Error('Gagal simpan log ke server');
+    throw new Error('Gagal simpan catatan');
   } catch (e) {
     const logTertunda = { ...logBaru, statusSync: 'MENUNGGU_SINYAL' };
     await simpanKeAntreanOffline(logTertunda);
@@ -176,7 +169,6 @@ export async function simpanPengaturanAdminKeSheets(pinAdmin, recoveryCode) {
 export async function tarikDataDariSheets() {
   try {
     const urlAktif = await ambilUrlSheets();
-    if (!urlAktif || !urlAktif.startsWith('http')) return null;
     await prosesAntreanOffline();
     const res = await fetch(`${urlAktif}?t=${Date.now()}`, { method: 'GET' });
     const teks = await res.text();
