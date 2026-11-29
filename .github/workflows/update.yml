@@ -1,0 +1,30 @@
+name: Auto Update Aplikasi HP
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  update:
+    name: Kirim EAS Update ke HP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cek Kode Terbaru
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Siapkan Expo EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Instal Paket & Kirim Update Otomatis
+        run: |
+          npm install
+          npx eas-cli@latest update --channel production --message "${{ github.event.head_commit.message }}" --non-interactive
