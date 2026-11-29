@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, Text, View, TextInput, TouchableOpacity,
   ScrollView, Alert, ActivityIndicator, SafeAreaView, Modal, Platform, StatusBar
@@ -7,6 +7,7 @@ import * as Location from 'expo-location';
 import AdminRaporDanExcel from './AdminRaporDanExcel';
 import { PanelCabangAdmin, PanelKoreksiPerTanggal } from './AdminCabangDanSetting';
 import NotifikasiModal from '../components/NotifikasiModal';
+import { ambilUrlSheets, simpanUrlSheets, kirimSemuaKeSheets } from '../utils/sheetsApi';
 
 const DAFTAR_JAM_PRAKTIS = [
   '07:00', '07:30', '08:00', '08:30', '09:00', '09:30',
@@ -44,8 +45,12 @@ export default function AdminScreen({
   onTutupAdmin
 }) {
   const [tab, setTab] = useState('CABANG');
-  const [subSetting, setSubSetting] = useState('KOREKSI');
+  const [modeSetting, setModeSetting] = useState(false);
+  const [subSetting, setSubSetting] = useState('LOKASI');
   const [modalNotif, setModalNotif] = useState(false);
+  const [pesanBanner, setPesanBanner] = useState('');
+  const [sedangUpload, setSedangUpload] = useState(false);
+  const [urlSheetsInput, setUrlSheetsInput] = useState('');
 
   const [loadingGps, setLoadingGps] = useState(false);
   const [namaTokoBaru, setNamaTokoBaru] = useState('');
@@ -61,13 +66,51 @@ export default function AdminScreen({
   const opsiKuotaLibur = new Array(3, 4);
   const opsiShiftAdmin = new Array(1, 2);
 
+  useEffect(() => {
+    ambilUrlSheets().then((u) => setUrlSheetsInput(u || ''));
+  }, []);
+
+  const tampilkanInfo = (judul, isi) => {
+    setPesanBanner(`${judul}: ${isi}`);
+    setTimeout(() => setPesanBanner(''), 5000);
+    if (Platform.OS !== 'web') {
+      Alert.alert(judul, isi);
+    }
+  };
+  const jalankanSaveDanUpload = async () => {
+    setSedangUpload(true);
+    try {
+      if (onSimpanSemuaAdmin) {
+        await onSimpanSemuaAdmin();
+      }
+      const suksesCloud = await kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur);
+      setSedangUpload(false);
+      if (suksesCloud) {
+        tampilkanInfo('Berhasil Upload Online', 'Semua data lokasi, karyawan & jadwal berhasil diupload ke Google Sheets!');
+      } else {
+        tampilkanInfo('Tersimpan Lokal', 'Data tersimpan di perangkat. Pastikan URL Google Apps Script sudah diisi di Setting > Server & Excel.');
+      }
+    } catch (e) {
+      setSedangUpload(false);
+      tampilkanInfo('Gagal Upload', 'Terjadi kendala jaringan, data tetap aman tersimpan lokal.');
+    }
+  };
+
+  const simpanLinkServer = async () => {
+    if (!urlSheetsInput.trim().startsWith('http')) {
+      return tampilkanInfo('URL Tidak Valid', 'Masukkan link Web App Google Apps Script yang diawali https://google.com...');
+    }
+    await simpanUrlSheets(urlSheetsInput.trim());
+    tampilkanInfo('Link Server Tersimpan', 'URL Google Apps Script berhasil disimpan. Sekarang tekan tombol Simpan & Upload.');
+  };
+
   const eksekusiKunciGps = async (idLok) => {
     setLoadingGps(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         setLoadingGps(false);
-        return Alert.alert('Izin GPS', 'Aktifkan izin lokasi terlebih dahulu.');
+        return tampilkanInfo('Izin GPS', 'Aktifkan izin lokasi terlebih dahulu.');
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const updated = daftarLokasi.map((l) =>
@@ -75,25 +118,32 @@ export default function AdminScreen({
       );
       onUpdateLokasi(updated);
       setLoadingGps(false);
-      Alert.alert('GPS Terkunci', `Koordinat baru disimpan:\n${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`);
+      tampilkanInfo('GPS Terkunci', `Koordinat baru: ${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`);
     } catch (e) {
       setLoadingGps(false);
-      Alert.alert('Gagal GPS', 'Pastikan GPS HP aktif di lokasi.');
+      tampilkanInfo('Gagal GPS', 'Pastikan GPS perangkat aktif di lokasi.');
     }
   };
 
   const konfirmasiKunciGps = (lok) => {
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Yakin ingin mengubah titik GPS "${lok.nama}" ke posisi perangkat ini?`)) {
+        eksekusiKunciGps(lok.id);
+      }
+      return;
+    }
     Alert.alert(
       'Konfirmasi Kunci GPS',
-      `Yakin ingin mengubah titik GPS "${lok.nama}" ke posisi HP Anda saat ini?\n\n(Jangan tekan jika Anda sedang di rumah/luar toko)`,
+      `Yakin ingin mengubah titik GPS "${lok.nama}" ke posisi HP Anda saat ini?`,
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Ya, Kunci Sekarang', onPress: () => eksekusiKunciGps(lok.id) }
       ]
     );
   };
+
   const tambahLokasiBaru = () => {
-    if (!namaTokoBaru.trim()) return Alert.alert('Info', 'Isi nama lokasi/toko baru.');
+    if (!namaTokoBaru.trim()) return tampilkanInfo('Info', 'Isi nama lokasi/toko baru.');
     const baru = {
       id: 'TOKO-' + Date.now(),
       nama: namaTokoBaru.trim(),
@@ -109,14 +159,13 @@ export default function AdminScreen({
     };
     onUpdateLokasi([...daftarLokasi, baru]);
     setNamaTokoBaru('');
-    Alert.alert('Berhasil', `${baru.nama} berhasil ditambahkan.`);
+    tampilkanInfo('Berhasil', `${baru.nama} berhasil ditambahkan.`);
   };
-
   const simpanEditLokasi = () => {
-    if (!editLok.nama.trim()) return Alert.alert('Info', 'Nama lokasi tidak boleh kosong.');
+    if (!editLok.nama.trim()) return tampilkanInfo('Info', 'Nama lokasi tidak boleh kosong.');
     const hasilGps = parseKoordinatMaps(editLok.koordinatGabungan);
     if (!hasilGps) {
-      return Alert.alert('Format GPS Salah', 'Tempel koordinat dari Google Maps, contoh:\n-6,2643967, 106,7758015');
+      return tampilkanInfo('Format GPS Salah', 'Tempel koordinat dari Google Maps, contoh: -6,2643967, 106,7758015');
     }
     const lokFinal = {
       ...editLok,
@@ -127,30 +176,32 @@ export default function AdminScreen({
     delete lokFinal.koordinatGabungan;
     onUpdateLokasi(daftarLokasi.map((l) => (l.id === lokFinal.id ? lokFinal : l)));
     setEditLok(null);
-    Alert.alert('Tersimpan', `Lokasi & titik GPS (${hasilGps.lat.toFixed(6)}, ${hasilGps.lng.toFixed(6)}) diperbarui.`);
+    tampilkanInfo('Tersimpan', `Lokasi & titik GPS (${hasilGps.lat.toFixed(6)}, ${hasilGps.lng.toFixed(6)}) diperbarui.`);
   };
 
   const hapusLokasi = (idLok, namaLok) => {
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Yakin ingin menghapus "${namaLok}" secara permanen?`)) {
+        onUpdateLokasi(daftarLokasi.filter((l) => l.id !== idLok));
+      }
+      return;
+    }
     Alert.alert(
       'Konfirmasi Hapus Cabang',
       `Yakin ingin menghapus "${namaLok}" secara permanen dari daftar lokasi?`,
       [
         { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Ya, Hapus',
-          style: 'destructive',
-          onPress: () => onUpdateLokasi(daftarLokasi.filter((l) => l.id !== idLok))
-        }
+        { text: 'Ya, Hapus', style: 'destructive', onPress: () => onUpdateLokasi(daftarLokasi.filter((l) => l.id !== idLok)) }
       ]
     );
   };
 
   const tambahKaryawanBaru = () => {
     if (!namaKry.trim() || pinKry.trim().length < 4) {
-      return Alert.alert('Data Kurang', 'Isi nama karyawan dan PIN minimal 4 angka.');
+      return tampilkanInfo('Data Kurang', 'Isi nama karyawan dan PIN minimal 4 angka.');
     }
     if (daftarKaryawan.some((k) => String(k.pin) === pinKry.trim())) {
-      return Alert.alert('PIN Sudah Dipakai', 'Gunakan angka PIN lain yang unik agar tidak tertukar.');
+      return tampilkanInfo('PIN Sudah Dipakai', 'Gunakan angka PIN lain yang unik agar tidak tertukar.');
     }
     const lokTerpilih = daftarLokasi.find((l) => l.id === lokasiKryId);
     const baru = {
@@ -165,18 +216,18 @@ export default function AdminScreen({
     onUpdateKaryawan([...daftarKaryawan, baru]);
     setNamaKry('');
     setPinKry('');
-    Alert.alert('Berhasil', `${baru.nama} (PIN: ${baru.pin}, Libur: ${baru.kuotaLibur} hari) disimpan.`);
+    tampilkanInfo('Berhasil', `${baru.nama} (PIN: ${baru.pin}, Libur: ${baru.kuotaLibur} hari) disimpan.`);
   };
 
   const simpanEditKaryawan = () => {
     if (!editKry.nama.trim() || String(editKry.pin).trim().length < 4) {
-      return Alert.alert('Data Kurang', 'Nama dan PIN minimal 4 angka.');
+      return tampilkanInfo('Data Kurang', 'Nama dan PIN minimal 4 angka.');
     }
     const pinKembar = daftarKaryawan.some(
       (k) => k.id !== editKry.id && String(k.pin) === String(editKry.pin).trim()
     );
     if (pinKembar) {
-      return Alert.alert('PIN Sudah Dipakai', 'Gunakan angka PIN unik yang lain.');
+      return tampilkanInfo('PIN Sudah Dipakai', 'Gunakan angka PIN unik yang lain.');
     }
     const lokBaru = daftarLokasi.find((l) => l.id === editKry.lokasiId);
     const updated = daftarKaryawan.map((k) =>
@@ -191,9 +242,15 @@ export default function AdminScreen({
     );
     onUpdateKaryawan(updated);
     setEditKry(null);
-    Alert.alert('Tersimpan', 'Data nama, PIN & penempatan karyawan diperbarui.');
+    tampilkanInfo('Tersimpan', 'Data nama, PIN & penempatan karyawan diperbarui.');
   };
   const hapusKaryawan = (idKry, nama) => {
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Yakin menghapus ${nama}?`)) {
+        onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry));
+      }
+      return;
+    }
     Alert.alert('Hapus Karyawan', `Yakin menghapus ${nama}?`, [
       { text: 'Batal', style: 'cancel' },
       { text: 'Hapus', style: 'destructive', onPress: () => onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry)) }
@@ -202,41 +259,91 @@ export default function AdminScreen({
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.topTitle}>⚙️ ADMIN PANEL</Text>
-          <Text style={styles.topSub}>Kendali 20 Lokasi & Operasional</Text>
-        </View>
-        <TouchableOpacity style={styles.btnNotifHeader} onPress={() => setModalNotif(true)}>
-          <Text style={styles.btnText}>🔔</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.btnSimpanHeader} onPress={onSimpanSemuaAdmin}>
-          <Text style={styles.btnText}>💾 Simpan</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.btnKeluar} onPress={onTutupAdmin}>
-          <Text style={styles.btnText}>Tutup</Text>
-        </TouchableOpacity>
-      </View>
+      {/* KEPALA HALAMAN DI-FREEZE DI ATAS */}
+      <View style={styles.frozenHeader}>
+        {!modeSetting ? (
+          <View>
+            <View style={styles.topBar}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.topTitle}>⚙️ ADMIN PANEL</Text>
+                <Text style={styles.topSub}>Kendali 20 Lokasi & Operasional</Text>
+              </View>
+              <TouchableOpacity style={styles.btnNotifHeader} onPress={() => setModalNotif(true)}>
+                <Text style={styles.btnText}>🔔</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.btnSimpanHeader} onPress={jalankanSaveDanUpload} disabled={sedangUpload}>
+                <Text style={styles.btnText}>{sedangUpload ? '⏳...' : '💾 Save & Upload'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.btnKeluar} onPress={onTutupAdmin}>
+                <Text style={styles.btnText}>Keluar</Text>
+              </TouchableOpacity>
+            </View>
 
-      <View style={styles.navWrapper}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navBar}>
-          {[
-            { key: 'CABANG', label: '🏪 Cabang' },
-            { key: 'LOKASI', label: '📍 Lokasi' },
-            { key: 'KARYAWAN', label: '👤 Karyawan' },
-            { key: 'LIBUR', label: '📅 Libur' },
-            { key: 'RAPOR', label: '📊 Rapor' },
-            { key: 'SETTING', label: '⚙️ Setting' }
-          ].map((t) => (
-            <TouchableOpacity key={t.key} style={[styles.navBtn, tab === t.key && styles.navActive]} onPress={() => setTab(t.key)}>
-              <Text style={[styles.navText, tab === t.key && styles.navTextActive]}>{t.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+            <View style={styles.navBar}>
+              {[
+                { key: 'CABANG', label: '🏪 Cabang' },
+                { key: 'LIBUR', label: '📅 Libur' },
+                { key: 'RAPOR', label: '📊 Rapor' },
+                { key: 'SETTING', label: '⚙️ Setting' }
+              ].map((t) => (
+                <TouchableOpacity
+                  key={t.key}
+                  style={[styles.navBtn, tab === t.key && styles.navActive]}
+                  onPress={() => {
+                    if (t.key === 'SETTING') {
+                      setModeSetting(true);
+                    } else {
+                      setTab(t.key);
+                    }
+                  }}
+                >
+                  <Text style={[styles.navText, tab === t.key && styles.navTextActive]}>{t.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <View>
+            <View style={[styles.topBar, { backgroundColor: '#2c2520' }]}>
+              <TouchableOpacity style={styles.btnKembaliJelas} onPress={() => setModeSetting(false)}>
+                <Text style={styles.btnKembaliText}>← Kembali</Text>
+              </TouchableOpacity>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={styles.topTitle}>MODE SETTING</Text>
+                <Text style={styles.topSub}>Master Lokasi, Karyawan & Server</Text>
+              </View>
+              <TouchableOpacity style={styles.btnSimpanHeader} onPress={jalankanSaveDanUpload} disabled={sedangUpload}>
+                <Text style={styles.btnText}>{sedangUpload ? '⏳...' : '💾 Save & Upload'}</Text>
+              </TouchableOpacity>
+            </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        {tab === 'CABANG' && (
+            <View style={styles.navBar}>
+              {[
+                { key: 'LOKASI', label: '📍 Lokasi' },
+                { key: 'KARYAWAN', label: '👤 Karyawan' },
+                { key: 'KOREKSI', label: '🔄 Koreksi' },
+                { key: 'EXCEL_AMAN', label: '📊 Server & Excel' }
+              ].map((s) => (
+                <TouchableOpacity
+                  key={s.key}
+                  style={[styles.navBtn, subSetting === s.key && styles.navActive]}
+                  onPress={() => setSubSetting(s.key)}
+                >
+                  <Text style={[styles.navText, subSetting === s.key && styles.navTextActive]}>{s.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {!!pesanBanner && (
+          <View style={styles.bannerInfo}>
+            <Text style={styles.bannerInfoText}>{pesanBanner}</Text>
+          </View>
+        )}
+      </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        {!modeSetting && tab === 'CABANG' && (
           <PanelCabangAdmin
             daftarLokasi={daftarLokasi}
             daftarKaryawan={daftarKaryawan}
@@ -249,7 +356,24 @@ export default function AdminScreen({
           />
         )}
 
-        {tab === 'LOKASI' && (
+        {!modeSetting && (tab === 'LIBUR' || tab === 'RAPOR') && (
+          <AdminRaporDanExcel
+            modeTab={tab}
+            daftarLokasi={daftarLokasi}
+            daftarKaryawan={daftarKaryawan}
+            riwayatAbsen={riwayatAbsen}
+            daftarLibur={daftarLibur}
+            pinAdmin={pinAdmin}
+            waktuSekarang={waktuSekarang}
+            onResponLibur={onResponLibur}
+            onResetLogAbsen={onResetLogAbsen}
+            onKoreksiTelatLog={onKoreksiTelatLog}
+            onImportMassal={(lokBaru, kryBaru) => { onUpdateLokasi(lokBaru); onUpdateKaryawan(kryBaru); }}
+            onGantiPinAdmin={onGantiPinAdmin}
+          />
+        )}
+
+        {modeSetting && subSetting === 'LOKASI' && (
           <View>
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>Tambah Toko / Lokasi Baru</Text>
@@ -295,7 +419,7 @@ export default function AdminScreen({
             ))}
           </View>
         )}
-        {tab === 'KARYAWAN' && (
+        {modeSetting && subSetting === 'KARYAWAN' && (
           <View>
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>Tambah Karyawan & PIN Unik</Text>
@@ -347,68 +471,48 @@ export default function AdminScreen({
           </View>
         )}
 
-        {(tab === 'LIBUR' || tab === 'RAPOR') && (
-          <AdminRaporDanExcel
-            modeTab={tab}
+        {modeSetting && subSetting === 'KOREKSI' && (
+          <PanelKoreksiPerTanggal
             daftarLokasi={daftarLokasi}
-            daftarKaryawan={daftarKaryawan}
             riwayatAbsen={riwayatAbsen}
-            daftarLibur={daftarLibur}
-            pinAdmin={pinAdmin}
             waktuSekarang={waktuSekarang}
-            onResponLibur={onResponLibur}
-            onResetLogAbsen={onResetLogAbsen}
-            onKoreksiTelatLog={onKoreksiTelatLog}
-            onImportMassal={(lokBaru, kryBaru) => { onUpdateLokasi(lokBaru); onUpdateKaryawan(kryBaru); }}
-            onGantiPinAdmin={onGantiPinAdmin}
+            onKoreksiTepatWaktu={onKoreksiTelatLog}
+            onResetAbsenLog={(idLog) => onResetLogAbsen(idLog, 'Karyawan')}
+            onTandaiTokoBukaNormal={onTandaiTokoBukaNormal}
           />
         )}
-        {tab === 'SETTING' && (
+
+        {modeSetting && subSetting === 'EXCEL_AMAN' && (
           <View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
-              {[
-                { key: 'KOREKSI', label: '🔄 Koreksi/Reset Absen' },
-                { key: 'EXCEL_AMAN', label: '📊 Excel & PIN Admin' }
-              ].map((s) => (
-                <TouchableOpacity
-                  key={s.key}
-                  style={[styles.subChip, subSetting === s.key && { backgroundColor: '#8c6239' }]}
-                  onPress={() => setSubSetting(s.key)}
-                >
-                  <Text style={{ color: subSetting === s.key ? '#fff' : '#333', fontWeight: 'bold', fontSize: 12 }}>
-                    {s.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {subSetting === 'KOREKSI' && (
-              <PanelKoreksiPerTanggal
-                daftarLokasi={daftarLokasi}
-                riwayatAbsen={riwayatAbsen}
-                waktuSekarang={waktuSekarang}
-                onKoreksiTepatWaktu={onKoreksiTelatLog}
-                onResetAbsenLog={(idLog) => onResetLogAbsen(idLog, 'Karyawan')}
-                onTandaiTokoBukaNormal={onTandaiTokoBukaNormal}
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>🌐 Link Server Google Apps Script (Online Sync)</Text>
+              <Text style={[styles.descSmall, { marginBottom: 8 }]}>
+                Tempel URL Web App Google Apps Script (https://google.com) agar Save & Upload serta foto karyawan langsung masuk ke Google Sheets & Drive:
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="https://google.com"
+                value={urlSheetsInput}
+                onChangeText={setUrlSheetsInput}
               />
-            )}
-
-            {subSetting === 'EXCEL_AMAN' && (
-              <AdminRaporDanExcel
-                modeTab="EXCEL_AMAN"
-                daftarLokasi={daftarLokasi}
-                daftarKaryawan={daftarKaryawan}
-                riwayatAbsen={riwayatAbsen}
-                daftarLibur={daftarLibur}
-                pinAdmin={pinAdmin}
-                waktuSekarang={waktuSekarang}
-                onResponLibur={onResponLibur}
-                onResetLogAbsen={onResetLogAbsen}
-                onKoreksiTelatLog={onKoreksiTelatLog}
-                onImportMassal={(lokBaru, kryBaru) => { onUpdateLokasi(lokBaru); onUpdateKaryawan(kryBaru); }}
-                onGantiPinAdmin={onGantiPinAdmin}
-              />
-            )}
+              <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: '#2980b9' }]} onPress={simpanLinkServer}>
+                <Text style={styles.btnText}>🔗 SIMPAN LINK GOOGLE APPS SCRIPT</Text>
+              </TouchableOpacity>
+            </View>
+            <AdminRaporDanExcel
+              modeTab="EXCEL_AMAN"
+              daftarLokasi={daftarLokasi}
+              daftarKaryawan={daftarKaryawan}
+              riwayatAbsen={riwayatAbsen}
+              daftarLibur={daftarLibur}
+              pinAdmin={pinAdmin}
+              waktuSekarang={waktuSekarang}
+              onResponLibur={onResponLibur}
+              onResetLogAbsen={onResetLogAbsen}
+              onKoreksiTelatLog={onKoreksiTelatLog}
+              onImportMassal={(lokBaru, kryBaru) => { onUpdateLokasi(lokBaru); onUpdateKaryawan(kryBaru); }}
+              onGantiPinAdmin={onGantiPinAdmin}
+            />
           </View>
         )}
       </ScrollView>
@@ -554,23 +658,26 @@ export default function AdminScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#faf8f5' },
+  frozenHeader: { backgroundColor: '#fff', elevation: 6, zIndex: 10, borderBottomWidth: 1, borderColor: '#e5dcd2' },
   topBar: {
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 12 : 16,
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingBottom: 12,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 10 : 14,
     backgroundColor: '#8c6239'
   },
-  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
   topSub: { color: '#f3e5d8', fontSize: 11 },
   btnNotifHeader: { backgroundColor: '#2c2520', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, marginRight: 6 },
   btnSimpanHeader: { backgroundColor: '#27ae60', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, marginRight: 6 },
-  btnKeluar: { backgroundColor: '#6d4b2a', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  navWrapper: { backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#eee' },
-  navBar: { flexDirection: 'row', paddingHorizontal: 8 },
-  navBtn: { paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
-  navActive: { borderBottomWidth: 3, borderColor: '#8c6239' },
+  btnKeluar: { backgroundColor: '#6d4b2a', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
+  btnKembaliJelas: { backgroundColor: '#f5d08a', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  btnKembaliText: { color: '#2c2520', fontWeight: 'bold', fontSize: 12 },
+  navBar: { flexDirection: 'row', backgroundColor: '#fff' },
+  navBtn: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  navActive: { borderBottomWidth: 3, borderColor: '#8c6239', backgroundColor: '#faf6f0' },
   navText: { fontWeight: 'bold', fontSize: 12, color: '#777' },
   navTextActive: { color: '#8c6239' },
-  subChip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, backgroundColor: '#e9dfd4', marginRight: 8 },
+  bannerInfo: { backgroundColor: '#27ae60', paddingVertical: 8, paddingHorizontal: 14 },
+  bannerInfoText: { color: '#fff', fontSize: 12, fontWeight: 'bold', textAlign: 'center' },
   card: { backgroundColor: '#fff', padding: 16, borderRadius: 12, marginBottom: 16, elevation: 2 },
   sectionTitle: { fontSize: 15, fontWeight: 'bold', color: '#2c2520', marginBottom: 8 },
   labelSmall: { fontSize: 11, color: '#8c6239', fontWeight: 'bold', marginBottom: 4 },
