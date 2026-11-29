@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImageManipulator from 'expo-image-manipulator';
 
-const DEFAULT_URL_SHEETS = 'https://script.google.com/macros/s/AKfycbzQHdRqNMWp6VJNZBrpiliwocZFoZwuSA2wv8ql1hVDxzkZCIj-zP-dGI-A7U-6Euo/exec';
+const DEFAULT_URL_SHEETS = 'https://google.com';
 const KEY_URL_SHEETS = '@url_sheets_aura_v2';
 const KEY_ANTREAN_OFFLINE = '@antrean_offline_aura_v2';
 
@@ -83,11 +83,11 @@ export async function kirimLogAbsenDenganAntrean(logBaru) {
   try {
     const urlToko = await kompresDanUploadFoto(
       logBaru.fotoTokoUri || logBaru.fotoUri,
-      `toko_${logBaru.lokasiId}_${logBaru.karyawanId}_${Date.now()}.jpg`
+      `toko_${logBaru.lokasiId}_${logBaru.karyawanId || 'KRY'}_${Date.now()}.jpg`
     );
     const urlWajah = await kompresDanUploadFoto(
       logBaru.fotoWajahUri,
-      `wajah_${logBaru.lokasiId}_${logBaru.karyawanId}_${Date.now()}.jpg`
+      `wajah_${logBaru.lokasiId}_${logBaru.karyawanId || 'KRY'}_${Date.now()}.jpg`
     );
     const logSiapKirim = {
       ...logBaru,
@@ -155,6 +155,11 @@ export async function syncMasterKeSheets({ lokasi, karyawan, libur }) {
 }
 
 export async function kirimSemuaKeSheets(lokasi, karyawan, absen, libur) {
+  const logTerbaru = Array.isArray(absen) && absen.length > 0 ? absen.at(0) : null;
+  if (logTerbaru && logTerbaru.statusSync !== 'TERKIRIM') {
+    await kirimLogAbsenDenganAntrean(logTerbaru);
+  }
+  await prosesAntreanOffline();
   return await syncMasterKeSheets({ lokasi, karyawan, libur });
 }
 
@@ -172,6 +177,7 @@ export async function tarikDataDariSheets() {
   try {
     const urlAktif = await ambilUrlSheets();
     if (!urlAktif || !urlAktif.startsWith('http')) return null;
+    await prosesAntreanOffline();
     const res = await fetch(`${urlAktif}?t=${Date.now()}`, { method: 'GET' });
     const teks = await res.text();
     const json = JSON.parse(teks);
