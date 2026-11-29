@@ -19,6 +19,14 @@
         "android.permission.ACCESS_COARSE_LOCATION"
       ]
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./logo.jpeg"
+    },
+    "experiments": {
+      "baseUrl": "/absensi-aura-perfume"
+    },
     "plugins": [
       [
         "expo-camera",
