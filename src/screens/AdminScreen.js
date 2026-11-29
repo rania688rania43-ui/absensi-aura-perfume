@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, Text, View, TextInput, TouchableOpacity,
-  ScrollView, Alert, ActivityIndicator, SafeAreaView, Modal, Platform, StatusBar
+  ScrollView, Alert, ActivityIndicator, SafeAreaView, Modal, Platform, StatusBar, BackHandler
 } from 'react-native';
 import * as Location from 'expo-location';
 import AdminRaporDanExcel from './AdminRaporDanExcel';
 import { PanelCabangAdmin, PanelKoreksiPerTanggal } from './AdminCabangDanSetting';
 import NotifikasiModal from '../components/NotifikasiModal';
-import { ambilUrlSheets, simpanUrlSheets, kirimSemuaKeSheets } from '../utils/sheetsApi';
+import { kirimSemuaKeSheets } from '../utils/sheetsApi';
 
 const DAFTAR_JAM_PRAKTIS = [
   '07:00', '07:30', '08:00', '08:30', '09:00', '09:30',
@@ -50,7 +50,6 @@ export default function AdminScreen({
   const [modalNotif, setModalNotif] = useState(false);
   const [pesanBanner, setPesanBanner] = useState('');
   const [sedangUpload, setSedangUpload] = useState(false);
-  const [urlSheetsInput, setUrlSheetsInput] = useState('');
 
   const [loadingGps, setLoadingGps] = useState(false);
   const [namaTokoBaru, setNamaTokoBaru] = useState('');
@@ -67,8 +66,18 @@ export default function AdminScreen({
   const opsiShiftAdmin = new Array(1, 2);
 
   useEffect(() => {
-    ambilUrlSheets().then((u) => setUrlSheetsInput(u || ''));
-  }, []);
+    const aksiKembaliHp = () => {
+      if (fieldJamAktif) { setFieldJamAktif(null); return true; }
+      if (editLok) { setEditLok(null); return true; }
+      if (editKry) { setEditKry(null); return true; }
+      if (modalNotif) { setModalNotif(false); return true; }
+      if (modeSetting) { setModeSetting(false); return true; }
+      onTutupAdmin();
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', aksiKembaliHp);
+    return () => sub.remove();
+  }, [fieldJamAktif, editLok, editKry, modalNotif, modeSetting, onTutupAdmin]);
 
   const tampilkanInfo = (judul, isi) => {
     setPesanBanner(`${judul}: ${isi}`);
@@ -86,22 +95,14 @@ export default function AdminScreen({
       const suksesCloud = await kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur);
       setSedangUpload(false);
       if (suksesCloud) {
-        tampilkanInfo('Berhasil Upload Online', 'Semua data lokasi, karyawan & jadwal berhasil diupload ke Google Sheets!');
+        tampilkanInfo('Berhasil Tersimpan', 'Semua data cabang, karyawan & jadwal berhasil dikirim ke catatan Google!');
       } else {
-        tampilkanInfo('Tersimpan Lokal', 'Data tersimpan di perangkat. Pastikan URL Google Apps Script sudah diisi di Setting > Server & Excel.');
+        tampilkanInfo('Tersimpan di Perangkat', 'Data tersimpan lokal. Akan otomatis terkirim saat sinyal internet lancar.');
       }
     } catch (e) {
       setSedangUpload(false);
-      tampilkanInfo('Gagal Upload', 'Terjadi kendala jaringan, data tetap aman tersimpan lokal.');
+      tampilkanInfo('Tersimpan di Perangkat', 'Kendala jaringan, data tetap aman tersimpan di perangkat.');
     }
-  };
-
-  const simpanLinkServer = async () => {
-    if (!urlSheetsInput.trim().startsWith('http')) {
-      return tampilkanInfo('URL Tidak Valid', 'Masukkan link Web App Google Apps Script yang diawali https://google.com...');
-    }
-    await simpanUrlSheets(urlSheetsInput.trim());
-    tampilkanInfo('Link Server Tersimpan', 'URL Google Apps Script berhasil disimpan. Sekarang tekan tombol Simpan & Upload.');
   };
 
   const eksekusiKunciGps = async (idLok) => {
@@ -110,7 +111,7 @@ export default function AdminScreen({
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         setLoadingGps(false);
-        return tampilkanInfo('Izin GPS', 'Aktifkan izin lokasi terlebih dahulu.');
+        return tampilkanInfo('Izin Lokasi', 'Aktifkan izin lokasi terlebih dahulu.');
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const updated = daftarLokasi.map((l) =>
@@ -118,23 +119,23 @@ export default function AdminScreen({
       );
       onUpdateLokasi(updated);
       setLoadingGps(false);
-      tampilkanInfo('GPS Terkunci', `Koordinat baru: ${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`);
+      tampilkanInfo('Titik Terkunci', `Koordinat baru: ${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`);
     } catch (e) {
       setLoadingGps(false);
-      tampilkanInfo('Gagal GPS', 'Pastikan GPS perangkat aktif di lokasi.');
+      tampilkanInfo('Gagal Lokasi', 'Pastikan GPS perangkat aktif di lokasi.');
     }
   };
 
   const konfirmasiKunciGps = (lok) => {
     if (Platform.OS === 'web') {
-      if (window.confirm(`Yakin ingin mengubah titik GPS "${lok.nama}" ke posisi perangkat ini?`)) {
+      if (window.confirm(`Yakin ingin mengubah titik lokasi "${lok.nama}" ke posisi perangkat ini?`)) {
         eksekusiKunciGps(lok.id);
       }
       return;
     }
     Alert.alert(
-      'Konfirmasi Kunci GPS',
-      `Yakin ingin mengubah titik GPS "${lok.nama}" ke posisi HP Anda saat ini?`,
+      'Konfirmasi Kunci Lokasi',
+      `Yakin ingin mengubah titik lokasi "${lok.nama}" ke posisi HP Anda saat ini?`,
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Ya, Kunci Sekarang', onPress: () => eksekusiKunciGps(lok.id) }
@@ -165,7 +166,7 @@ export default function AdminScreen({
     if (!editLok.nama.trim()) return tampilkanInfo('Info', 'Nama lokasi tidak boleh kosong.');
     const hasilGps = parseKoordinatMaps(editLok.koordinatGabungan);
     if (!hasilGps) {
-      return tampilkanInfo('Format GPS Salah', 'Tempel koordinat dari Google Maps, contoh: -6,2643967, 106,7758015');
+      return tampilkanInfo('Format Koordinat Salah', 'Tempel koordinat dari Google Maps, contoh: -6,2643967, 106,7758015');
     }
     const lokFinal = {
       ...editLok,
@@ -176,7 +177,7 @@ export default function AdminScreen({
     delete lokFinal.koordinatGabungan;
     onUpdateLokasi(daftarLokasi.map((l) => (l.id === lokFinal.id ? lokFinal : l)));
     setEditLok(null);
-    tampilkanInfo('Tersimpan', `Lokasi & titik GPS (${hasilGps.lat.toFixed(6)}, ${hasilGps.lng.toFixed(6)}) diperbarui.`);
+    tampilkanInfo('Tersimpan', `Lokasi & titik peta (${hasilGps.lat.toFixed(6)}, ${hasilGps.lng.toFixed(6)}) diperbarui.`);
   };
 
   const hapusLokasi = (idLok, namaLok) => {
@@ -198,10 +199,10 @@ export default function AdminScreen({
 
   const tambahKaryawanBaru = () => {
     if (!namaKry.trim() || pinKry.trim().length < 4) {
-      return tampilkanInfo('Data Kurang', 'Isi nama karyawan dan PIN minimal 4 angka.');
+      return tampilkanInfo('Data Kurang', 'Isi nama karyawan dan PIN 4 angka.');
     }
     if (daftarKaryawan.some((k) => String(k.pin) === pinKry.trim())) {
-      return tampilkanInfo('PIN Sudah Dipakai', 'Gunakan angka PIN lain yang unik agar tidak tertukar.');
+      return tampilkanInfo('PIN Sudah Dipakai', 'Gunakan 4 angka PIN lain yang unik agar tidak tertukar.');
     }
     const lokTerpilih = daftarLokasi.find((l) => l.id === lokasiKryId);
     const baru = {
@@ -221,7 +222,7 @@ export default function AdminScreen({
 
   const simpanEditKaryawan = () => {
     if (!editKry.nama.trim() || String(editKry.pin).trim().length < 4) {
-      return tampilkanInfo('Data Kurang', 'Nama dan PIN minimal 4 angka.');
+      return tampilkanInfo('Data Kurang', 'Nama dan PIN 4 angka wajib diisi.');
     }
     const pinKembar = daftarKaryawan.some(
       (k) => k.id !== editKry.id && String(k.pin) === String(editKry.pin).trim()
@@ -259,20 +260,19 @@ export default function AdminScreen({
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* KEPALA HALAMAN DI-FREEZE DI ATAS */}
       <View style={styles.frozenHeader}>
         {!modeSetting ? (
           <View>
             <View style={styles.topBar}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.topTitle}>⚙️ ADMIN PANEL</Text>
+                <Text style={styles.topTitle}>⚙️ PANEL PENGURUS</Text>
                 <Text style={styles.topSub}>Kendali 20 Lokasi & Operasional</Text>
               </View>
               <TouchableOpacity style={styles.btnNotifHeader} onPress={() => setModalNotif(true)}>
                 <Text style={styles.btnText}>🔔</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.btnSimpanHeader} onPress={jalankanSaveDanUpload} disabled={sedangUpload}>
-                <Text style={styles.btnText}>{sedangUpload ? '⏳...' : '💾 Save & Upload'}</Text>
+                <Text style={styles.btnText}>{sedangUpload ? '⏳...' : '💾 Simpan & Kirim'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.btnKeluar} onPress={onTutupAdmin}>
                 <Text style={styles.btnText}>Keluar</Text>
@@ -284,7 +284,7 @@ export default function AdminScreen({
                 { key: 'CABANG', label: '🏪 Cabang' },
                 { key: 'LIBUR', label: '📅 Libur' },
                 { key: 'RAPOR', label: '📊 Rapor' },
-                { key: 'SETTING', label: '⚙️ Setting' }
+                { key: 'SETTING', label: '⚙️ Pengaturan' }
               ].map((t) => (
                 <TouchableOpacity
                   key={t.key}
@@ -309,11 +309,11 @@ export default function AdminScreen({
                 <Text style={styles.btnKembaliText}>← Kembali</Text>
               </TouchableOpacity>
               <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={styles.topTitle}>MODE SETTING</Text>
-                <Text style={styles.topSub}>Master Lokasi, Karyawan & Server</Text>
+                <Text style={styles.topTitle}>PENGATURAN</Text>
+                <Text style={styles.topSub}>Lokasi, Karyawan, Koreksi & Excel</Text>
               </View>
               <TouchableOpacity style={styles.btnSimpanHeader} onPress={jalankanSaveDanUpload} disabled={sedangUpload}>
-                <Text style={styles.btnText}>{sedangUpload ? '⏳...' : '💾 Save & Upload'}</Text>
+                <Text style={styles.btnText}>{sedangUpload ? '⏳...' : '💾 Simpan & Kirim'}</Text>
               </TouchableOpacity>
             </View>
 
@@ -322,7 +322,7 @@ export default function AdminScreen({
                 { key: 'LOKASI', label: '📍 Lokasi' },
                 { key: 'KARYAWAN', label: '👤 Karyawan' },
                 { key: 'KOREKSI', label: '🔄 Koreksi' },
-                { key: 'EXCEL_AMAN', label: '📊 Server & Excel' }
+                { key: 'EXCEL_AMAN', label: '📊 Excel & PIN' }
               ].map((s) => (
                 <TouchableOpacity
                   key={s.key}
@@ -389,12 +389,12 @@ export default function AdminScreen({
               <View key={l.id} style={styles.logCard}>
                 <Text style={styles.valueBold}>{l.nama} ({l.jumlahShift} Shift)</Text>
                 <Text style={styles.descSmall}>
-                  Jam: {l.jamBuka1}-{l.jamTutup1} {l.jumlahShift === 2 ? `| Shift 2: ${l.jamBuka2}-${l.jamTutup2}` : ''} | Radius: {l.radiusMeter}m
+                  Jam: {l.jamBuka1}-{l.jamTutup1} {l.jumlahShift === 2 ? `| Shift 2: ${l.jamBuka2}-${l.jamTutup2}` : ''} | Jarak: {l.radiusMeter}m
                 </Text>
-                <Text style={styles.descSmall}>GPS: {Number(l.latitude).toFixed(6)}, {Number(l.longitude).toFixed(6)}</Text>
+                <Text style={styles.descSmall}>Koordinat: {Number(l.latitude).toFixed(6)}, {Number(l.longitude).toFixed(6)}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                   <TouchableOpacity style={[styles.chip, { backgroundColor: '#8c6239' }]} onPress={() => konfirmasiKunciGps(l)}>
-                    <Text style={styles.chipTextWhite}>📍 Kunci GPS HP Ini</Text>
+                    <Text style={styles.chipTextWhite}>📍 Kunci Lokasi HP Ini</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.chip, { backgroundColor: '#2980b9' }]}
@@ -404,7 +404,7 @@ export default function AdminScreen({
                       radiusMeter: String(l.radiusMeter)
                     })}
                   >
-                    <Text style={styles.chipTextWhite}>⚙️ Atur Jam, Shift & GPS</Text>
+                    <Text style={styles.chipTextWhite}>⚙️ Atur Jam, Shift & Peta</Text>
                   </TouchableOpacity>
                   {l.tipe !== 'KANTOR' && (
                     <TouchableOpacity
@@ -422,9 +422,9 @@ export default function AdminScreen({
         {modeSetting && subSetting === 'KARYAWAN' && (
           <View>
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Tambah Karyawan & PIN Unik</Text>
+              <Text style={styles.sectionTitle}>Tambah Karyawan & PIN 4 Angka</Text>
               <TextInput style={styles.input} placeholder="Nama Karyawan..." value={namaKry} onChangeText={setNamaKry} />
-              <TextInput style={styles.input} placeholder="PIN Unik (4-6 angka)" keyboardType="numeric" maxLength={6} value={pinKry} onChangeText={setPinKry} />
+              <TextInput style={styles.input} placeholder="PIN Unik (4 angka)" keyboardType="numeric" maxLength={4} value={pinKry} onChangeText={setPinKry} />
               <Text style={styles.labelSmall}>JATAH LIBUR PER BULAN:</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                 {opsiKuotaLibur.map((jml) => (
@@ -453,13 +453,13 @@ export default function AdminScreen({
                 <View key={k.id} style={[styles.logCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.valueBold}>
-                      {k.nama} (PIN: {k.pin}) {k.status === 'RESIGN' ? '🚫 [RESIGN]' : ''}
+                      {k.nama} (PIN: {k.pin}) {k.status === 'RESIGN' ? '🚫 [BERHENTI]' : ''}
                     </Text>
                     <Text style={styles.descSmall}>{lok?.nama || '-'} | Jatah Libur: {k.kuotaLibur} hari</Text>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <TouchableOpacity onPress={() => setEditKry({ ...k })}>
-                      <Text style={{ color: '#2980b9', fontWeight: 'bold', fontSize: 12 }}>✏️ Edit</Text>
+                      <Text style={{ color: '#2980b9', fontWeight: 'bold', fontSize: 12 }}>✏️ Ubah</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => hapusKaryawan(k.id, k.nama)}>
                       <Text style={{ color: '#c0392b', fontWeight: 'bold', fontSize: 12 }}>Hapus</Text>
@@ -483,40 +483,22 @@ export default function AdminScreen({
         )}
 
         {modeSetting && subSetting === 'EXCEL_AMAN' && (
-          <View>
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>🌐 Link Server Google Apps Script (Online Sync)</Text>
-              <Text style={[styles.descSmall, { marginBottom: 8 }]}>
-                Tempel URL Web App Google Apps Script (https://google.com) agar Save & Upload serta foto karyawan langsung masuk ke Google Sheets & Drive:
-              </Text>
-              <TextInput
-                style={styles.input}
-                placeholder="https://google.com"
-                value={urlSheetsInput}
-                onChangeText={setUrlSheetsInput}
-              />
-              <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: '#2980b9' }]} onPress={simpanLinkServer}>
-                <Text style={styles.btnText}>🔗 SIMPAN LINK GOOGLE APPS SCRIPT</Text>
-              </TouchableOpacity>
-            </View>
-            <AdminRaporDanExcel
-              modeTab="EXCEL_AMAN"
-              daftarLokasi={daftarLokasi}
-              daftarKaryawan={daftarKaryawan}
-              riwayatAbsen={riwayatAbsen}
-              daftarLibur={daftarLibur}
-              pinAdmin={pinAdmin}
-              waktuSekarang={waktuSekarang}
-              onResponLibur={onResponLibur}
-              onResetLogAbsen={onResetLogAbsen}
-              onKoreksiTelatLog={onKoreksiTelatLog}
-              onImportMassal={(lokBaru, kryBaru) => { onUpdateLokasi(lokBaru); onUpdateKaryawan(kryBaru); }}
-              onGantiPinAdmin={onGantiPinAdmin}
-            />
-          </View>
+          <AdminRaporDanExcel
+            modeTab="EXCEL_AMAN"
+            daftarLokasi={daftarLokasi}
+            daftarKaryawan={daftarKaryawan}
+            riwayatAbsen={riwayatAbsen}
+            daftarLibur={daftarLibur}
+            pinAdmin={pinAdmin}
+            waktuSekarang={waktuSekarang}
+            onResponLibur={onResponLibur}
+            onResetLogAbsen={onResetLogAbsen}
+            onKoreksiTelatLog={onKoreksiTelatLog}
+            onImportMassal={(lokBaru, kryBaru) => { onUpdateLokasi(lokBaru); onUpdateKaryawan(kryBaru); }}
+            onGantiPinAdmin={onGantiPinAdmin}
+          />
         )}
       </ScrollView>
-
       <NotifikasiModal
         visible={modalNotif}
         modeAdmin={true}
@@ -530,7 +512,7 @@ export default function AdminScreen({
       <Modal visible={!!editLok} transparent animationType="fade">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
-            <Text style={styles.sectionTitle}>Atur Lokasi, GPS & Shift</Text>
+            <Text style={styles.sectionTitle}>Atur Lokasi, Peta & Shift</Text>
             <TextInput style={styles.input} value={editLok?.nama} onChangeText={(v) => setEditLok({ ...editLok, nama: v })} placeholder="Nama Lokasi" />
             <Text style={styles.labelSmall}>TEMPEL KOORDINAT GOOGLE MAPS (1 KOTAK):</Text>
             <TextInput
@@ -539,7 +521,7 @@ export default function AdminScreen({
               onChangeText={(v) => setEditLok({ ...editLok, koordinatGabungan: v })}
               placeholder="Contoh: -6,2643967, 106,7758015"
             />
-            <Text style={styles.labelSmall}>RADIUS ABSEN (METER):</Text>
+            <Text style={styles.labelSmall}>JARAK BATAS ABSEN (METER):</Text>
             <TextInput
               style={styles.input}
               value={editLok?.radiusMeter}
@@ -583,7 +565,6 @@ export default function AdminScreen({
           </View>
         </View>
       </Modal>
-
       <Modal visible={!!fieldJamAktif} transparent animationType="fade">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
@@ -615,14 +596,15 @@ export default function AdminScreen({
           </View>
         </View>
       </Modal>
+
       <Modal visible={!!editKry} transparent animationType="fade">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
-            <Text style={styles.sectionTitle}>✏️ Edit Karyawan & PIN</Text>
+            <Text style={styles.sectionTitle}>✏️ Ubah Karyawan & PIN</Text>
             <Text style={styles.labelSmall}>NAMA KARYAWAN:</Text>
             <TextInput style={styles.input} value={editKry?.nama} onChangeText={(v) => setEditKry({ ...editKry, nama: v })} placeholder="Nama Karyawan" />
-            <Text style={styles.labelSmall}>PIN PRIBADI (UNIK):</Text>
-            <TextInput style={styles.input} value={String(editKry?.pin || '')} onChangeText={(v) => setEditKry({ ...editKry, pin: v })} keyboardType="numeric" maxLength={6} placeholder="PIN 4-6 Angka" />
+            <Text style={styles.labelSmall}>PIN PRIBADI (4 ANGKA):</Text>
+            <TextInput style={styles.input} value={String(editKry?.pin || '')} onChangeText={(v) => setEditKry({ ...editKry, pin: v })} keyboardType="numeric" maxLength={4} placeholder="PIN 4 Angka" />
             <Text style={styles.labelSmall}>JATAH LIBUR & STATUS:</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
               {opsiKuotaLibur.map((jml) => (
@@ -634,7 +616,7 @@ export default function AdminScreen({
                 style={[styles.chip, { backgroundColor: editKry?.status === 'RESIGN' ? '#c0392b' : '#27ae60' }]}
                 onPress={() => setEditKry({ ...editKry, status: editKry?.status === 'RESIGN' ? 'AKTIF' : 'RESIGN' })}
               >
-                <Text style={styles.chipTextWhite}>{editKry?.status === 'RESIGN' ? 'RESIGN' : 'AKTIF'}</Text>
+                <Text style={styles.chipTextWhite}>{editKry?.status === 'RESIGN' ? 'BERHENTI' : 'AKTIF'}</Text>
               </TouchableOpacity>
             </View>
             <Text style={styles.labelSmall}>PINDAH CABANG / PENEMPATAN:</Text>
@@ -655,7 +637,6 @@ export default function AdminScreen({
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#faf8f5' },
   frozenHeader: { backgroundColor: '#fff', elevation: 6, zIndex: 10, borderBottomWidth: 1, borderColor: '#e5dcd2' },
