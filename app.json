@@ -5,11 +5,11 @@
     "owner": "faridcanoe2s-team",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./png.png",
+    "icon": "./logo.jpeg",
     "userInterfaceStyle": "light",
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./png.png",
+        "foregroundImage": "./logo.jpeg",
         "backgroundColor": "#ffffff"
       },
       "package": "com.auraperfume.absensi",
