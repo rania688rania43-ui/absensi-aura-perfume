@@ -87,7 +87,7 @@ export async function exportDataKeExcel({
 
   const wbout = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
   const uri = FileSystem.cacheDirectory + namaFile;
-  await FileSystem.writeAsStringAsync(uri, wbout, { encoding: FileSystem.EncodingType.Base64 });
+  await FileSystem.writeAsStringAsync(uri, wbout, { encoding: 'base64' });
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, {
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -114,7 +114,7 @@ export async function importDataDariExcel(daftarLokasiLama, daftarKaryawanLama) 
     wb = XLSX.read(arrayBuf, { type: 'array' });
   } else {
     const base64 = await FileSystem.readAsStringAsync(asset.uri, {
-      encoding: FileSystem.EncodingType.Base64,
+      encoding: 'base64',
     });
     wb = XLSX.read(base64, { type: 'base64' });
   }
