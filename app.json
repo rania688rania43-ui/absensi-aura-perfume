@@ -5,11 +5,11 @@
     "owner": "faridcanoe2s-team",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./logo.jpeg",
+    "icon": "./png.png",
     "userInterfaceStyle": "light",
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./logo.jpeg",
+        "foregroundImage": "./png.png",
         "backgroundColor": "#ffffff"
       },
       "package": "com.auraperfume.absensi",
@@ -22,7 +22,7 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./logo.jpeg"
+      "favicon": "./png.png"
     },
     "experiments": {
       "baseUrl": "/absensi-aura-perfume"
