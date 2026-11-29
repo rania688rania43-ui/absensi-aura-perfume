@@ -1,11 +1,34 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImageManipulator from 'expo-image-manipulator';
 
-const URL_SHEETS = 'https://google.com';
+const DEFAULT_URL_SHEETS = '';
+const KEY_URL_SHEETS = '@url_sheets_aura_v2';
 const KEY_ANTREAN_OFFLINE = '@antrean_offline_aura_v2';
 
+export async function ambilUrlSheets() {
+  try {
+    const tersimpan = await AsyncStorage.getItem(KEY_URL_SHEETS);
+    if (tersimpan && tersimpan.trim().startsWith('http')) return tersimpan.trim();
+  } catch (e) {}
+  return DEFAULT_URL_SHEETS;
+}
+
+export async function simpanUrlSheets(urlBaru) {
+  try {
+    const bersih = String(urlBaru || '').trim();
+    await AsyncStorage.setItem(KEY_URL_SHEETS, bersih);
+    return bersih;
+  } catch (e) {
+    return '';
+  }
+}
+
 export async function postKeSheets(payload) {
-  const res = await fetch(URL_SHEETS, {
+  const urlAktif = await ambilUrlSheets();
+  if (!urlAktif || !urlAktif.startsWith('http')) {
+    return { ok: false, error: 'URL Google Apps Script belum diatur' };
+  }
+  const res = await fetch(urlAktif, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload),
@@ -14,7 +37,7 @@ export async function postKeSheets(payload) {
   try {
     return JSON.parse(teks);
   } catch (e) {
-    return { ok: false, error: 'Respon tidak valid' };
+    return { ok: false, error: 'Respon server tidak valid' };
   }
 }
 
@@ -56,11 +79,10 @@ export async function ambilJumlahAntreanOffline() {
     return 0;
   }
 }
-
 export async function kirimLogAbsenDenganAntrean(logBaru) {
   try {
     const urlToko = await kompresDanUploadFoto(
-      logBaru.fotoTokoUri,
+      logBaru.fotoTokoUri || logBaru.fotoUri,
       `toko_${logBaru.lokasiId}_${logBaru.karyawanId}_${Date.now()}.jpg`
     );
     const urlWajah = await kompresDanUploadFoto(
@@ -69,7 +91,7 @@ export async function kirimLogAbsenDenganAntrean(logBaru) {
     );
     const logSiapKirim = {
       ...logBaru,
-      fotoTokoUri: urlToko || logBaru.fotoTokoUri || '',
+      fotoTokoUri: urlToko || logBaru.fotoTokoUri || logBaru.fotoUri || '',
       fotoWajahUri: urlWajah || logBaru.fotoWajahUri || '',
       statusSync: 'TERKIRIM',
     };
@@ -84,6 +106,7 @@ export async function kirimLogAbsenDenganAntrean(logBaru) {
     return { sukses: false, log: logTertunda };
   }
 }
+
 export async function prosesAntreanOffline() {
   try {
     const lama = await AsyncStorage.getItem(KEY_ANTREAN_OFFLINE);
@@ -124,8 +147,15 @@ export async function syncMasterKeSheets({ lokasi, karyawan, libur }) {
     if (lokasi) tugas.push(postKeSheets({ action: 'SYNC_LOKASI', data: lokasi }));
     if (karyawan) tugas.push(postKeSheets({ action: 'SYNC_KARYAWAN', data: karyawan }));
     if (libur) tugas.push(postKeSheets({ action: 'SYNC_LIBUR', data: libur }));
-    await Promise.all(tugas);
-  } catch (e) {}
+    const hasil = await Promise.all(tugas);
+    return hasil.length > 0 && hasil.every((h) => h && h.ok);
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function kirimSemuaKeSheets(lokasi, karyawan, absen, libur) {
+  return await syncMasterKeSheets({ lokasi, karyawan, libur });
 }
 
 export async function simpanPengaturanAdminKeSheets(pinAdmin, recoveryCode) {
@@ -140,7 +170,9 @@ export async function simpanPengaturanAdminKeSheets(pinAdmin, recoveryCode) {
 
 export async function tarikDataDariSheets() {
   try {
-    const res = await fetch(`${URL_SHEETS}?t=${Date.now()}`, { method: 'GET' });
+    const urlAktif = await ambilUrlSheets();
+    if (!urlAktif || !urlAktif.startsWith('http')) return null;
+    const res = await fetch(`${urlAktif}?t=${Date.now()}`, { method: 'GET' });
     const teks = await res.text();
     const json = JSON.parse(teks);
     if (!json || typeof json !== 'object') return null;
