@@ -1,304 +1,202 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  Alert,
-  Image,
-  Modal,
-} from 'react-native';
-import {
-  formatTanggalBaku,
-  formatTanggalTampil,
-  normalisasiTanggalStr,
-  hitungRaporKaryawan,
-} from '../utils/absenHelper';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { hitungRaporKaryawan } from '../utils/absenHelper';
+import { exportDataKeExcel, importDataDariExcel } from '../utils/excelHelper';
+import KalenderLibur from '../components/KalenderLibur';
 
-export function TabLogDanKoreksi({
+export default function AdminRaporDanExcel({
+  modeTab,
   daftarLokasi,
+  daftarKaryawan,
   riwayatAbsen,
+  daftarLibur,
+  pinAdmin,
   waktuSekarang,
-  onKoreksiTelat,
+  onResponLibur,
   onResetLogAbsen,
-  onTandaiBukaNormal,
+  onKoreksiTelatLog,
+  onImportMassal,
+  onGantiPinAdmin
 }) {
-  const [tanggalDipilih, setTanggalDipilih] = useState(formatTanggalBaku(waktuSekarang));
-  const [fotoModal, setFotoModal] = useState(null);
+  const [pinLama, setPinLama] = useState('');
+  const [pinBaru, setPinBaru] = useState('');
 
-  const geserTanggal = (selisihHari) => {
-    const d = new Date(`${tanggalDipilih}T00:00:00`);
-    d.setDate(d.getDate() + selisihHari);
-    setTanggalDipilih(formatTanggalBaku(d));
+  const bulanTahunStr = waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  const tglHariIni = waktuSekarang.toLocaleDateString('id-ID');
+
+  if (modeTab === 'LIBUR') {
+    const antrean = daftarLibur.filter((l) => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS');
+    return (
+      <View>
+        <KalenderLibur
+          daftarLibur={daftarLibur}
+          daftarKaryawan={daftarKaryawan}
+          daftarLokasi={daftarLokasi}
+          waktuSekarang={waktuSekarang}
+          tampilkanDaftarKaryawan={true}
+          onHapusLibur={(idLibur) => onResponLibur(idLibur, 'HAPUS_PERMANEN')}
+        />
+        <Text style={styles.sectionTitle}>Permintaan Masuk ({antrean.length})</Text>
+        {antrean.length === 0 ? (
+          <Text style={styles.descSmall}>Tidak ada pengajuan libur atau pembatalan baru.</Text>
+        ) : (
+          antrean.map((item) => (
+            <View key={item.id} style={styles.logCard}>
+              <Text style={styles.valueBold}>
+                {item.namaKaryawan} ({item.namaLokasiAsal}) — [{item.status}]
+              </Text>
+              <Text style={styles.descSmall}>Tanggal: {item.tanggalDiminta} | Alasan: {item.alasan}</Text>
+              {item.status === 'AJUKAN HAPUS' ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResponLibur(item.id, 'HAPUS_PERMANEN')}>
+                    <Text style={styles.chipTextWhite}>🗑️ Setujui Hapus Jadwal</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#7f8c8d' }]} onPress={() => onResponLibur(item.id, 'DISETUJUI')}>
+                    <Text style={styles.chipTextWhite}>✕ Tolak Hapus</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#27ae60' }]} onPress={() => onResponLibur(item.id, 'DISETUJUI')}>
+                    <Text style={styles.chipTextWhite}>✓ Setujui</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResponLibur(item.id, 'DITOLAK')}>
+                    <Text style={styles.chipTextWhite}>✕ Tolak</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          ))
+        )}
+      </View>
+    );
+  }
+
+  if (modeTab === 'RAPOR') {
+    const daftarLogTerbaru = riwayatAbsen.slice(0, 30);
+    return (
+      <View>
+        <Text style={styles.sectionTitle}>Rapor Kinerja ({bulanTahunStr})</Text>
+        {daftarKaryawan.map((k) => {
+          const r = hitungRaporKaryawan(k, riwayatAbsen, daftarLibur, bulanTahunStr);
+          return (
+            <View key={k.id} style={styles.logCard}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={styles.valueBold}>{k.nama}</Text>
+                <Text style={{ fontWeight: 'bold', color: r.skorDisiplin >= 90 ? '#27ae60' : '#c0392b' }}>
+                  Skor: {r.skorDisiplin}%
+                </Text>
+              </View>
+              <Text style={styles.descSmall}>
+                Hadir: {r.totalHadir}x | Tepat: {r.jumlahTepatWaktu}x | Telat: {r.jumlahTerlambat}x ({r.totalMenitTelat} mnt)
+              </Text>
+              <Text style={styles.descSmall}>
+                Libur Terpakai: {r.liburTerpakai} dari {r.kuotaLibur} hari (Sisa: {r.sisaLibur} hari)
+              </Text>
+            </View>
+          );
+        })}
+
+        <Text style={[styles.sectionTitle, { marginTop: 16 }]}>
+          Log Foto & Reset Absen Karyawan ({daftarLogTerbaru.length})
+        </Text>
+        <Text style={[styles.descSmall, { marginBottom: 8 }]}>
+          Gunakan tombol Reset di bawah jika karyawan salah ambil foto agar bisa mengulang absen.
+        </Text>
+        {daftarLogTerbaru.length === 0 ? (
+          <Text style={styles.descSmall}>Belum ada riwayat absensi foto yang tercatat.</Text>
+        ) : (
+          daftarLogTerbaru.map((log) => (
+            <View key={log.id} style={styles.logCard}>
+              <Text style={styles.valueBold}>{log.karyawan} — {log.jenis}</Text>
+              <Text style={styles.descSmall}>
+                {log.namaLokasi} | Tgl {log.tanggal} Jam {log.jam}
+              </Text>
+              <Text style={styles.descSmall}>
+                Status: {log.statusTelat} {log.dikoreksiAdmin ? '[Dikoreksi Admin]' : ''}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <TouchableOpacity style={[styles.chip, { backgroundColor: '#2980b9' }]} onPress={() => onKoreksiTelatLog(log.id)}>
+                  <Text style={styles.chipTextWhite}>✏️ Hapus Telat</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResetLogAbsen(log.id, log.karyawan)}>
+                  <Text style={styles.chipTextWhite}>🔄 Reset / Hapus Foto</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+    );
+  }
+
+  const jalankanImport = async () => {
+    try {
+      const hasil = await importDataDariExcel(daftarLokasi, daftarKaryawan);
+      if (hasil) {
+        onImportMassal(hasil.lokasiBaru, hasil.karyawanBaru);
+        Alert.alert('Import Berhasil', 'Master data lokasi & karyawan berhasil diperbarui dari Excel.');
+      }
+    } catch (e) {
+      Alert.alert('Gagal Import', 'Pastikan format sheet Excel sesuai hasil Export aplikasi.');
+    }
   };
 
-  const logTanggalIni = riwayatAbsen.filter(
-    (r) => normalisasiTanggalStr(r.tanggal) === tanggalDipilih
-  );
-
-  const tokoBelumBuka = daftarLokasi.filter((lok) => {
-    if (lok.tipe === 'KANTOR') return false;
-    return !logTanggalIni.some(
-      (r) => r.lokasiId === lok.id && (r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR')
-    );
-  });
+  const simpanPinBaru = () => {
+    if (pinLama.trim() !== pinAdmin) return Alert.alert('PIN Salah', 'PIN Admin lama tidak sesuai.');
+    if (pinBaru.trim().length < 4) return Alert.alert('PIN Pendek', 'PIN baru minimal 4 angka.');
+    onGantiPinAdmin(pinBaru.trim());
+    setPinLama('');
+    setPinBaru('');
+    Alert.alert('Tersimpan', 'PIN Setup Admin berhasil diubah.');
+  };
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll}>
-      <View style={styles.dateBar}>
-        <TouchableOpacity style={styles.dateBtn} onPress={() => geserTanggal(-1)}>
-          <Text style={styles.dateBtnText}>◀ Kemarin</Text>
+    <View>
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>📊 Export & Import Massal Excel (.xlsx)</Text>
+        <Text style={[styles.descSmall, { marginBottom: 12 }]}>
+          Unduh Excel untuk melihat Rapor Kinerja atau mengedit data 20 lokasi & karyawan secara massal, lalu Import kembali.
+        </Text>
+        <TouchableOpacity
+          style={[styles.btnPrimary, { marginBottom: 10 }]}
+          onPress={async () => {
+            try {
+              await exportDataKeExcel({ daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur, bulanFilter: bulanTahunStr });
+            } catch (e) {
+              Alert.alert('Gagal Export', String(e?.message || e));
+            }
+          }}
+        >
+          <Text style={styles.btnText}>📤 EXPORT LAPORAN & MASTER (.XLSX)</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setTanggalDipilih(formatTanggalBaku(waktuSekarang))}>
-          <Text style={styles.dateTitle}>📅 {formatTanggalTampil(tanggalDipilih)}</Text>
-          <Text style={styles.dateSub}>Ketuk untuk ke Hari Ini</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.dateBtn} onPress={() => geserTanggal(1)}>
-          <Text style={styles.dateBtnText}>Besok ▶</Text>
+        <TouchableOpacity style={styles.btnDark} onPress={jalankanImport}>
+          <Text style={styles.btnText}>📥 IMPORT MASTER DATA (.XLSX)</Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.secTitle}>📋 Log Absensi & Bukti Foto ({logTanggalIni.length})</Text>
-      {logTanggalIni.length === 0 ? (
-        <View style={styles.card}>
-          <Text style={styles.emptyText}>Belum ada catatan absen pada tanggal ini.</Text>
-        </View>
-      ) : (
-        logTanggalIni.map((item) => {
-          const isTelat =
-            (Number(item.telatMenit) || 0) > 0 ||
-            String(item.statusTelat || '').toUpperCase().includes('TERLAMBAT');
-          return (
-            <View key={item.id} style={styles.card}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.cardTitle}>{item.lokasiNama}</Text>
-                <Text style={styles.jamBadge}>{item.jamServer || item.jam}</Text>
-              </View>
-              <Text style={styles.subText}>
-                {item.karyawanNama} • {item.jenis} (Shift {item.shift || 1})
-              </Text>
-              <Text style={[styles.statusText, { color: isTelat ? '#d97706' : '#15803d' }]}>
-                Status: {item.statusTelat || 'OK'}
-              </Text>
-
-              <View style={styles.btnRow}>
-                <TouchableOpacity
-                  style={[styles.aksiBtn, { backgroundColor: '#eff6ff', borderColor: '#bfdbfe' }]}
-                  onPress={() => setFotoModal(item)}
-                >
-                  <Text style={[styles.aksiBtnText, { color: '#1d4ed8' }]}>🖼️ Lihat Foto</Text>
-                </TouchableOpacity>
-
-                {isTelat && (
-                  <TouchableOpacity
-                    style={[styles.aksiBtn, { backgroundColor: '#dcfce7', borderColor: '#86efac' }]}
-                    onPress={() =>
-                      Alert.alert('Koreksi Telat', 'Ubah status menjadi Tepat Waktu?', [
-                        { text: 'Batal', style: 'cancel' },
-                        { text: 'Ya, Ubah', onPress: () => onKoreksiTelat(item.id) },
-                      ])
-                    }
-                  >
-                    <Text style={[styles.aksiBtnText, { color: '#15803d' }]}>✓ Tepat Waktu</Text>
-                  </TouchableOpacity>
-                )}
-
-                <TouchableOpacity
-                  style={[styles.aksiBtn, { backgroundColor: '#fee2e2', borderColor: '#fecaca' }]}
-                  onPress={() =>
-                    Alert.alert('Reset Absen', 'Hapus log & foto ini agar karyawan bisa absen ulang?', [
-                      { text: 'Batal', style: 'cancel' },
-                      { text: 'Reset', style: 'destructive', onPress: () => onResetLogAbsen(item.id) },
-                    ])
-                  }
-                >
-                  <Text style={[styles.aksiBtnText, { color: '#dc2626' }]}>↺ Reset</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          );
-        })
-      )}
-      {tokoBelumBuka.length > 0 && (
-        <View style={{ marginTop: 8 }}>
-          <Text style={styles.secTitle}>🏪 Toko Belum Ada Absen Buka ({tokoBelumBuka.length})</Text>
-          {tokoBelumBuka.map((lok) => (
-            <View key={lok.id} style={[styles.card, styles.rowBetween]}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{lok.nama}</Text>
-                <Text style={styles.subText}>Jadwal Buka: {lok.jamBuka}</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.btnNormal}
-                onPress={() =>
-                  Alert.alert(
-                    'Tandai Buka Normal',
-                    `Tandai ${lok.nama} buka normal pada ${formatTanggalTampil(tanggalDipilih)}?`,
-                    [
-                      { text: 'Batal', style: 'cancel' },
-                      { text: 'Tandai Normal', onPress: () => onTandaiBukaNormal(lok, tanggalDipilih) },
-                    ]
-                  )
-                }
-              >
-                <Text style={styles.btnNormalText}>✓ Buka Normal</Text>
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
-      )}
-
-      <Modal visible={!!fotoModal} transparent animationType="fade" onRequestClose={() => setFotoModal(null)}>
-        <View style={styles.modalBg}>
-          <View style={styles.modalCard}>
-            <Text style={styles.cardTitle}>Bukti Foto: {fotoModal?.karyawanNama}</Text>
-            <Text style={styles.subText}>{fotoModal?.lokasiNama} • {fotoModal?.jamServer || fotoModal?.jam}</Text>
-            <Text style={styles.labelFoto}>1. Foto Kondisi Toko:</Text>
-            {String(fotoModal?.fotoTokoUri || '').startsWith('http') ? (
-              <Image source={{ uri: fotoModal.fotoTokoUri }} style={styles.imgPreview} resizeMode="cover" />
-            ) : (
-              <Text style={styles.emptyText}>Foto belum tersedia di Google Drive</Text>
-            )}
-            <Text style={styles.labelFoto}>2. Foto Selfie Karyawan:</Text>
-            {String(fotoModal?.fotoWajahUri || '').startsWith('http') ? (
-              <Image source={{ uri: fotoModal.fotoWajahUri }} style={styles.imgPreview} resizeMode="cover" />
-            ) : (
-              <Text style={styles.emptyText}>Foto belum tersedia di Google Drive</Text>
-            )}
-            <TouchableOpacity style={styles.btnTutup} onPress={() => setFotoModal(null)}>
-              <Text style={styles.btnTutupText}>Tutup Pratinjau</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-    </ScrollView>
-  );
-}
-
-export function TabManajemenLibur({ daftarLibur, onResponLibur }) {
-  return (
-    <ScrollView contentContainerStyle={styles.scroll}>
-      <Text style={styles.secTitle}>📅 Pengajuan & Jadwal Libur Karyawan ({daftarLibur.length})</Text>
-      {daftarLibur.length === 0 ? (
-        <View style={styles.card}>
-          <Text style={styles.emptyText}>Belum ada pengajuan libur dari karyawan.</Text>
-        </View>
-      ) : (
-        daftarLibur.map((l) => (
-          <View key={l.id} style={styles.card}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>{l.karyawanNama}</Text>
-              <Text style={styles.jamBadge}>{l.status}</Text>
-            </View>
-            <Text style={styles.subText}>
-              {l.lokasiNama} • Tanggal: {formatTanggalTampil(l.tanggal)}
-            </Text>
-            <Text style={styles.subText}>Keterangan: {l.alasan || '-'}</Text>
-
-            {l.status === 'MENUNGGU' && (
-              <View style={styles.btnRow}>
-                <TouchableOpacity
-                  style={[styles.aksiBtn, { backgroundColor: '#dcfce7', borderColor: '#86efac' }]}
-                  onPress={() => onResponLibur(l.id, 'DISETUJUI')}
-                >
-                  <Text style={[styles.aksiBtnText, { color: '#15803d' }]}>✓ Setujui</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.aksiBtn, { backgroundColor: '#fee2e2', borderColor: '#fecaca' }]}
-                  onPress={() => onResponLibur(l.id, 'DITOLAK')}
-                >
-                  <Text style={[styles.aksiBtnText, { color: '#dc2626' }]}>✕ Tolak</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {l.status === 'AJUKAN HAPUS' && (
-              <View style={styles.btnRow}>
-                <TouchableOpacity
-                  style={[styles.aksiBtn, { backgroundColor: '#fee2e2', borderColor: '#fecaca' }]}
-                  onPress={() => onResponLibur(l.id, 'HAPUS_PERMANEN')}
-                >
-                  <Text style={[styles.aksiBtnText, { color: '#dc2626' }]}>✓ Setujui Batal Libur</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.aksiBtn, { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' }]}
-                  onPress={() => onResponLibur(l.id, 'DISETUJUI')}
-                >
-                  <Text style={[styles.aksiBtnText, { color: '#334155' }]}>Tolak Batal</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        ))
-      )}
-    </ScrollView>
-  );
-}
-export function TabRaporDisiplin({ daftarKaryawan, daftarLokasi, riwayatAbsen, daftarLibur }) {
-  const aktifKry = daftarKaryawan.filter((k) => k.status !== 'RESIGN');
-
-  return (
-    <ScrollView contentContainerStyle={styles.scroll}>
-      <Text style={styles.secTitle}>📊 Rapor Disiplin & Kehadiran ({aktifKry.length} Karyawan)</Text>
-      {aktifKry.map((k) => {
-        const lok = daftarLokasi.find((l) => l.id === k.lokasiId);
-        const r = hitungRaporKaryawan(k, riwayatAbsen, daftarLibur);
-        const warnaSkor = r.skorDisiplin >= 90 ? '#15803d' : r.skorDisiplin >= 75 ? '#d97706' : '#dc2626';
-
-        return (
-          <View key={k.id} style={styles.card}>
-            <View style={styles.rowBetween}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{k.nama}</Text>
-                <Text style={styles.subText}>📍 {lok ? lok.nama : '-'}</Text>
-              </View>
-              <View style={[styles.skorBox, { borderColor: warnaSkor }]}>
-                <Text style={[styles.skorText, { color: warnaSkor }]}>{r.skorDisiplin}%</Text>
-              </View>
-            </View>
-
-            <View style={styles.statRow}>
-              <Text style={styles.statItem}>Hadir: <Text style={styles.bold}>{r.hariHadir} hr</Text></Text>
-              <Text style={styles.statItem}>Telat: <Text style={styles.bold}>{r.kaliTelat}x ({r.totalTelatMenit}m)</Text></Text>
-              <Text style={styles.statItem}>Sisa Libur: <Text style={styles.bold}>{r.sisaLibur} hr</Text></Text>
-            </View>
-          </View>
-        );
-      })}
-    </ScrollView>
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>🔐 Ubah PIN Setup Admin</Text>
+        <TextInput style={styles.input} placeholder="PIN Admin Lama" keyboardType="numeric" secureTextEntry value={pinLama} onChangeText={setPinLama} />
+        <TextInput style={styles.input} placeholder="PIN Admin Baru (min 4 angka)" keyboardType="numeric" secureTextEntry value={pinBaru} onChangeText={setPinBaru} />
+        <TouchableOpacity style={styles.btnPrimary} onPress={simpanPinBaru}>
+          <Text style={styles.btnText}>SIMPAN PIN ADMIN BARU</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { padding: 16, paddingBottom: 40 },
-  dateBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: 12, borderRadius: 14, marginBottom: 14, elevation: 2 },
-  dateBtn: { backgroundColor: '#eff6ff', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 },
-  dateBtnText: { color: '#1e3a8a', fontWeight: '800', fontSize: 12 },
-  dateTitle: { fontSize: 15, fontWeight: '900', color: '#0f172a', textAlign: 'center' },
-  dateSub: { fontSize: 10, color: '#64748b', textAlign: 'center', marginTop: 2 },
-  secTitle: { fontSize: 15, fontWeight: '800', color: '#0f172a', marginBottom: 10 },
-  card: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10, elevation: 2 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { fontSize: 15, fontWeight: '800', color: '#0f172a' },
-  jamBadge: { fontSize: 12, fontWeight: '800', color: '#1e3a8a', backgroundColor: '#dbeafe', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  subText: { fontSize: 12, color: '#64748b', marginTop: 3 },
-  statusText: { fontSize: 12, fontWeight: '800', marginTop: 4 },
-  btnRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  aksiBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', borderWidth: 1 },
-  aksiBtnText: { fontSize: 11, fontWeight: '800' },
-  btnNormal: { backgroundColor: '#15803d', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 },
-  btnNormalText: { color: '#fff', fontWeight: '800', fontSize: 12 },
-  emptyText: { fontSize: 12, color: '#94a3b8', fontStyle: 'italic' },
-  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', padding: 16 },
-  modalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16 },
-  labelFoto: { fontSize: 12, fontWeight: '800', color: '#334155', marginTop: 10, marginBottom: 4 },
-  imgPreview: { width: '100%', height: 170, borderRadius: 10, backgroundColor: '#e2e8f0' },
-  btnTutup: { backgroundColor: '#1e3a8a', padding: 12, borderRadius: 10, alignItems: 'center', marginTop: 14 },
-  btnTutupText: { color: '#fff', fontWeight: '800' },
-  skorBox: { borderWidth: 2, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
-  skorText: { fontSize: 14, fontWeight: '900' },
-  statRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
-  statItem: { fontSize: 11, color: '#475569' },
-  bold: { fontWeight: '800', color: '#0f172a' },
+  card: { backgroundColor: '#fff', padding: 16, borderRadius: 12, marginBottom: 16, elevation: 2 },
+  sectionTitle: { fontSize: 15, fontWeight: 'bold', color: '#2c2520', marginBottom: 8 },
+  logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239', elevation: 1 },
+  valueBold: { fontSize: 13, fontWeight: 'bold', color: '#222' },
+  descSmall: { fontSize: 12, color: '#555', marginTop: 2 },
+  chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 6 },
+  chipTextWhite: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
+  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, marginBottom: 10 },
+  btnPrimary: { backgroundColor: '#8c6239', padding: 14, borderRadius: 8, alignItems: 'center' },
+  btnDark: { backgroundColor: '#333', padding: 14, borderRadius: 8, alignItems: 'center' },
+  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 12 }
 });
