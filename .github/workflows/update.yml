@@ -1,12 +1,15 @@
-name: Auto Update Aplikasi HP
+name: Auto Update HP & Deploy Web
 on:
   push:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   update:
-    name: Kirim EAS Update ke HP
+    name: Update HP & Build Web GitHub Pages
     runs-on: ubuntu-latest
     steps:
       - name: Cek Kode Terbaru
@@ -25,7 +28,16 @@ jobs:
           eas-cache: false
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Instal Paket & Kirim Update Otomatis
+      - name: Instal Paket & Kirim Update HP
         run: |
           npm install --legacy-peer-deps
           npx eas-cli@latest update --channel production --message "${{ github.event.head_commit.message }}" --non-interactive
+
+      - name: Build Aplikasi Versi Web
+        run: npx expo export -p web
+
+      - name: Deploy ke GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
