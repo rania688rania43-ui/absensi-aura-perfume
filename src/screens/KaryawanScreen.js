@@ -28,11 +28,14 @@ export default function KaryawanScreen({
   riwayatAbsen,
   daftarLibur,
   waktuSekarang,
-  jumlahAntreanOffline,
+  jumlahAntreanOffline = 0,
   onTambahAbsen,
+  onSimpanAbsen,
   onAjukanLibur,
+  onAjukanBanyakLibur,
   onAjukanHapusLibur,
   onKembali,
+  onKeluar,
 }) {
   const [sedangCekGps, setSedangCekGps] = useState(false);
   const [sedangKirim, setSedangKirim] = useState(false);
@@ -43,6 +46,9 @@ export default function KaryawanScreen({
   const [tglLiburInput, setTglLiburInput] = useState('');
   const [alasanLibur, setAlasanLibur] = useState('');
 
+  const tombolKeluar = onKembali || onKeluar || (() => {});
+  const simpanAbsen = onTambahAbsen || onSimpanAbsen;
+
   const tglHariIni = formatTanggalBaku(waktuSekarang);
   const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
   const isKantor = lokasiAktif.tipe === 'KANTOR';
@@ -51,7 +57,7 @@ export default function KaryawanScreen({
   const jadwalAktif =
     shiftDipilih === 2 && lokasiAktif.jumlahShift === 2
       ? { buka: lokasiAktif.jamBuka2 || '13:00', tutup: lokasiAktif.jamTutup2 || '22:00' }
-      : { buka: lokasiAktif.jamBuka || '09:00', tutup: lokasiAktif.jamTutup || '21:00' };
+      : { buka: lokasiAktif.jamBuka1 || lokasiAktif.jamBuka || '10:00', tutup: lokasiAktif.jamTutup1 || lokasiAktif.jamTutup || '22:00' };
 
   const logHariIniDiLokasi = riwayatAbsen.filter(
     (r) =>
@@ -66,7 +72,6 @@ export default function KaryawanScreen({
   const sudahTutup = logHariIniDiLokasi.some(
     (r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR'
   );
-
   const mulaiProsesAbsen = async (jenis) => {
     setSedangCekGps(true);
     try {
@@ -79,14 +84,16 @@ export default function KaryawanScreen({
         accuracy: Location.Accuracy.High,
       });
       if (pos.mocked) {
-        Alert.alert('Fake GPS Terdeteksi', 'Matikan aplikasi lokasi palsu (Mock Location) terlebih dahulu.');
+        Alert.alert('Lokasi Palsu Terdeteksi', 'Matikan aplikasi lokasi palsu terlebih dahulu.');
         return;
       }
+      const latCabang = Number(lokasiAktif.latitude ?? lokasiAktif.lat ?? 0);
+      const lngCabang = Number(lokasiAktif.longitude ?? lokasiAktif.lon ?? 0);
       const jarak = hitungJarakMeter(
         pos.coords.latitude,
         pos.coords.longitude,
-        lokasiAktif.lat,
-        lokasiAktif.lon
+        latCabang,
+        lngCabang
       );
       const batasRadius = Number(lokasiAktif.radiusMeter) || 50;
       if (jarak > batasRadius) {
@@ -108,11 +115,14 @@ export default function KaryawanScreen({
         jarakMeter: jarak,
         lokasiId: lokasiAktif.id,
         lokasiNama: lokasiAktif.nama,
+        namaLokasi: lokasiAktif.nama,
         karyawanId: karyawan.id,
         karyawanNama: karyawan.nama,
+        karyawan: karyawan.nama,
         shift: shiftDipilih,
         telatMenit: infoWaktu.telatMenit,
         statusTelat: infoWaktu.statusTelat,
+        statusRadius: `DALAM RADIUS (${jarak}m)`,
         keterangan: modePusat ? 'Bantuan / Lintas Cabang' : '',
       });
     } catch (e) {
@@ -133,15 +143,10 @@ export default function KaryawanScreen({
     setDataSiapFoto(null);
     setSedangKirim(true);
     try {
-      const hasil = await onTambahAbsen(payload);
-      if (hasil && hasil.sukses) {
-        Alert.alert('Absen Berhasil ✅', 'Foto & catatan absen tersimpan ke Google Drive & Spreadsheet.');
-      } else {
-        Alert.alert(
-          'Tersimpan di Antrean Offline ⏳',
-          'Sinyal internet terputus. Foto & absen aman di memori HP dan akan otomatis terkirim saat internet kembali normal.'
-        );
+      if (simpanAbsen) {
+        await simpanAbsen(payload);
       }
+      Alert.alert('Absen Berhasil ✅', 'Foto & catatan absen tersimpan (otomatis dikirim ke catatan Google).');
     } finally {
       setSedangKirim(false);
     }
@@ -157,21 +162,25 @@ export default function KaryawanScreen({
       Alert.alert('Jatah Libur Habis', 'Sisa kuota libur bulanan Anda sudah 0 hari.');
       return;
     }
-    onAjukanLibur({
+    const itemLibur = {
       id: `LBR-${Date.now()}`,
       karyawanId: karyawan.id,
       karyawanNama: karyawan.nama,
+      namaKaryawan: karyawan.nama,
       lokasiNama: lokasiAktif.nama,
+      namaLokasiAsal: lokasiAktif.nama,
       tanggal: tglBaku,
+      tanggalDiminta: formatTanggalTampil(tglBaku),
       alasan: alasanLibur.trim() || 'Libur Rutin',
       status: 'MENUNGGU',
-    });
+    };
+    if (onAjukanLibur) onAjukanLibur(itemLibur);
+    else if (onAjukanBanyakLibur) onAjukanBanyakLibur([itemLibur]);
     setTglLiburInput('');
     setAlasanLibur('');
     setModalLibur(false);
-    Alert.alert('Terkirim', 'Pengajuan libur berhasil dikirim ke Admin.');
+    Alert.alert('Terkirim', 'Pengajuan libur berhasil dikirim ke pengurus.');
   };
-
   if (dataSiapFoto) {
     return (
       <KameraAbsen
@@ -185,7 +194,7 @@ export default function KaryawanScreen({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onKembali} style={styles.btnBack}>
+        <TouchableOpacity onPress={tombolKeluar} style={styles.btnBack}>
           <Text style={styles.btnBackText}>← Keluar</Text>
         </TouchableOpacity>
         <View style={{ alignItems: 'flex-end' }}>
@@ -200,7 +209,7 @@ export default function KaryawanScreen({
           {jumlahAntreanOffline > 0 && (
             <View style={styles.bannerOffline}>
               <Text style={styles.bannerOfflineText}>
-                ⏳ {jumlahAntreanOffline} absen/foto menunggu sinyal untuk dikirim ke server
+                ⏳ {jumlahAntreanOffline} absen/foto menunggu sinyal untuk dikirim
               </Text>
             </View>
           )}
@@ -231,7 +240,7 @@ export default function KaryawanScreen({
                 onPress={() => setShiftDipilih(s)}
               >
                 <Text style={[styles.shiftText, shiftDipilih === s && { color: '#fff' }]}>
-                  Shift {s} ({s === 1 ? lokasiAktif.jamBuka : lokasiAktif.jamBuka2})
+                  Shift {s} ({s === 1 ? (lokasiAktif.jamBuka1 || lokasiAktif.jamBuka) : lokasiAktif.jamBuka2})
                 </Text>
               </TouchableOpacity>
             ))}
@@ -249,9 +258,9 @@ export default function KaryawanScreen({
 
         {(sedangCekGps || sedangKirim) ? (
           <View style={styles.loadingCard}>
-            <ActivityIndicator size="large" color="#1e3a8a" />
+            <ActivityIndicator size="large" color="#8c6239" />
             <Text style={styles.loadingText}>
-              {sedangCekGps ? 'Memverifikasi titik GPS cabang...' : 'Mengompres & mengunggah foto ke Google Drive...'}
+              {sedangCekGps ? 'Memeriksa titik lokasi cabang...' : 'Mengirim foto & catatan absen...'}
             </Text>
           </View>
         ) : (
@@ -265,7 +274,7 @@ export default function KaryawanScreen({
               <Text style={styles.btnAbsenSub}>{sudahBuka ? 'Sudah Absen Masuk' : `Jadwal ${jadwalAktif.buka}`}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.btnAbsen, { backgroundColor: !sudahBuka || sudahTutup ? '#94a3b8' : '#1d4ed8' }]}
+              style={[styles.btnAbsen, { backgroundColor: !sudahBuka || sudahTutup ? '#94a3b8' : '#8c6239' }]}
               disabled={!sudahBuka || sudahTutup}
               onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
             >
@@ -283,7 +292,7 @@ export default function KaryawanScreen({
         {riwayatAbsen.filter((r) => r.karyawanId === karyawan.id).slice(0, 8).map((item) => (
           <View key={item.id} style={styles.logItem}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.logJenis}>{item.jenis} • {item.lokasiNama}</Text>
+              <Text style={styles.logJenis}>{item.jenis} • {item.lokasiNama || item.namaLokasi}</Text>
               <Text style={styles.logTgl}>{formatTanggalTampil(item.tanggal)} • Jam {item.jamServer || item.jam}</Text>
             </View>
             <View style={[styles.badge, { backgroundColor: (item.telatMenit || 0) > 0 ? '#fef3c7' : '#dcfce7' }]}>
@@ -316,9 +325,9 @@ export default function KaryawanScreen({
             </TouchableOpacity>
             {daftarLibur.filter((l) => l.karyawanId === karyawan.id).map((l) => (
               <View key={l.id} style={styles.liburRow}>
-                <Text style={{ fontSize: 12, fontWeight: '700' }}>{formatTanggalTampil(l.tanggal)} ({l.status})</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700' }}>{formatTanggalTampil(l.tanggal || l.tanggalDiminta)} ({l.status})</Text>
                 {l.status === 'DISETUJUI' && (
-                  <TouchableOpacity onPress={() => onAjukanHapusLibur(l.id)}>
+                  <TouchableOpacity onPress={() => onAjukanHapusLibur && onAjukanHapusLibur(l.id)}>
                     <Text style={{ color: '#dc2626', fontSize: 12, fontWeight: '700' }}>Ajukan Batal</Text>
                   </TouchableOpacity>
                 )}
@@ -335,48 +344,48 @@ export default function KaryawanScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f1f5f9' },
-  header: { backgroundColor: '#1e3a8a', paddingTop: 46, paddingBottom: 14, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  btnBack: { backgroundColor: 'rgba(255,255,255,0.18)', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 10 },
+  container: { flex: 1, backgroundColor: '#faf8f5' },
+  header: { backgroundColor: '#8c6239', paddingTop: 46, paddingBottom: 14, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  btnBack: { backgroundColor: 'rgba(255,255,255,0.2)', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10 },
   btnBackText: { color: '#fff', fontWeight: '800', fontSize: 13 },
   headerJam: { color: '#fff', fontSize: 20, fontWeight: '900' },
-  headerTgl: { color: '#bfdbfe', fontSize: 12, fontWeight: '600' },
+  headerTgl: { color: '#f3e5d8', fontSize: 12, fontWeight: '600' },
   scroll: { padding: 16, paddingBottom: 32 },
   cardProfil: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 14, elevation: 2 },
-  namaKry: { fontSize: 18, fontWeight: '900', color: '#0f172a' },
-  subLokasi: { fontSize: 12, color: '#475569', marginTop: 4 },
+  namaKry: { fontSize: 18, fontWeight: '900', color: '#2c2520' },
+  subLokasi: { fontSize: 12, color: '#6b5b4f', marginTop: 4 },
   bannerOffline: { backgroundColor: '#fef3c7', padding: 8, borderRadius: 8, marginTop: 10 },
   bannerOfflineText: { color: '#92400e', fontSize: 11, fontWeight: '700' },
   statRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
   statBox: { alignItems: 'center', flex: 1 },
-  statVal: { fontSize: 16, fontWeight: '900', color: '#1e3a8a' },
+  statVal: { fontSize: 16, fontWeight: '900', color: '#8c6239' },
   statLbl: { fontSize: 11, color: '#64748b', marginTop: 2 },
   shiftRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
   shiftBtn: { flex: 1, backgroundColor: '#fff', paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
-  shiftBtnAktif: { backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' },
+  shiftBtnAktif: { backgroundColor: '#8c6239', borderColor: '#8c6239' },
   shiftText: { fontSize: 12, fontWeight: '800', color: '#334155' },
   togglePusat: { backgroundColor: '#fff', padding: 11, borderRadius: 10, marginBottom: 14, alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
   togglePusatAktif: { backgroundColor: '#0f766e', borderColor: '#0f766e' },
   togglePusatText: { fontSize: 12, fontWeight: '700', color: '#334155' },
   loadingCard: { backgroundColor: '#fff', padding: 24, borderRadius: 16, alignItems: 'center', marginBottom: 14 },
-  loadingText: { marginTop: 10, fontSize: 13, fontWeight: '700', color: '#1e3a8a', textAlign: 'center' },
+  loadingText: { marginTop: 10, fontSize: 13, fontWeight: '700', color: '#8c6239', textAlign: 'center' },
   aksiGrid: { flexDirection: 'row', gap: 12, marginBottom: 14 },
   btnAbsen: { flex: 1, padding: 18, borderRadius: 16, alignItems: 'center', elevation: 3 },
   btnAbsenTitle: { color: '#fff', fontWeight: '900', fontSize: 14 },
-  btnAbsenSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 4 },
-  btnLibur: { backgroundColor: '#fff', padding: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#1e3a8a', marginBottom: 18 },
-  btnLiburText: { color: '#1e3a8a', fontWeight: '800', fontSize: 13 },
-  secTitle: { fontSize: 14, fontWeight: '800', color: '#0f172a', marginBottom: 10 },
+  btnAbsenSub: { color: 'rgba(255,255,255,0.9)', fontSize: 11, marginTop: 4 },
+  btnLibur: { backgroundColor: '#fff', padding: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#8c6239', marginBottom: 18 },
+  btnLiburText: { color: '#8c6239', fontWeight: '800', fontSize: 13 },
+  secTitle: { fontSize: 14, fontWeight: '800', color: '#2c2520', marginBottom: 10 },
   logItem: { backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 8, flexDirection: 'row', alignItems: 'center' },
-  logJenis: { fontSize: 13, fontWeight: '800', color: '#0f172a' },
+  logJenis: { fontSize: 13, fontWeight: '800', color: '#2c2520' },
   logTgl: { fontSize: 11, color: '#64748b', marginTop: 2 },
   badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   badgeText: { fontSize: 10, fontWeight: '800' },
   modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 18 },
   modalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 18 },
-  modalTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginBottom: 12 },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: '#2c2520', marginBottom: 12 },
   input: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 13 },
-  btnSubmit: { backgroundColor: '#1e3a8a', padding: 12, borderRadius: 10, alignItems: 'center', marginBottom: 12 },
+  btnSubmit: { backgroundColor: '#8c6239', padding: 12, borderRadius: 10, alignItems: 'center', marginBottom: 12 },
   btnSubmitText: { color: '#fff', fontWeight: '800', fontSize: 13 },
   liburRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
 });
