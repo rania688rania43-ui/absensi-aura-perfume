@@ -168,7 +168,7 @@ export default function App() {
     const updated = daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: 'AJUKAN HAPUS' } : l));
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
-    Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke pengurus.');
+    Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke Admin.');
   };
   const resetLogAbsenAdmin = (idLog, namaKry) => {
     Alert.alert('Reset Kunci Absen', `Hapus catatan ini agar ${namaKry} bisa foto ulang?`, [
@@ -191,7 +191,7 @@ export default function App() {
     );
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    Alert.alert('Terkoreksi', 'Status keterlambatan dihapus dengan catatan [Dikoreksi Pengurus].');
+    Alert.alert('Terkoreksi', 'Status keterlambatan dihapus dengan catatan [Dikoreksi Admin].');
   };
 
   const tandaiTokoBukaNormal = async (toko, tanggalStr) => {
@@ -209,9 +209,9 @@ export default function App() {
       bulanTahun: waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
       jam: toko.jamBuka1 || '10:00',
       telatMenit: 0,
-      statusTelat: 'TEPAT WAKTU (INPUT PENGURUS)',
-      statusRadius: 'INPUT MANUAL PENGURUS',
-      alamat: 'Diinput Pengurus (Kendala HP Toko)',
+      statusTelat: 'TEPAT WAKTU (INPUT Admin)',
+      statusRadius: 'INPUT MANUAL Admin',
+      alamat: 'Diinput Admin (Kendala HP Toko)',
       dikoreksiAdmin: true
     };
     const updated = [logManual, ...riwayatAbsen];
@@ -239,7 +239,7 @@ export default function App() {
   };
     const verifikasiPinAdmin = (pinMasuk) => {
     if (String(pinMasuk).trim() !== String(pinAdmin)) {
-      Alert.alert('PIN Salah', 'PIN pengurus tidak sesuai.');
+      Alert.alert('PIN Salah', 'PIN Admin tidak sesuai.');
       return false;
     }
     setModalAdmin(false);
@@ -311,7 +311,7 @@ export default function App() {
           <Text style={styles.btnUpdateHeaderText}>{sedangCekUpdate ? '⏳' : '🔄 Perbarui'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnAdminHeader} onPress={() => setModalAdmin(true)}>
-          <Text style={styles.btnAdminHeaderText}>⚙️ Pengurus</Text>
+          <Text style={styles.btnAdminHeaderText}>⚙️ Admin</Text>
         </TouchableOpacity>
       </View>
 
@@ -343,7 +343,7 @@ export default function App() {
 
       <PinPadModal
         visible={modalAdmin}
-        judul="⚙️ MASUK PENGURUS"
+        judul="⚙️ MASUK Admin"
         subjudul="Ketuk 4 angka PIN rahasia pemilik"
         isAdminMode={true}
         onClose={() => setModalAdmin(false)}
