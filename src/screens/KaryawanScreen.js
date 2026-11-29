@@ -1,14 +1,25 @@
 import React, { useState } from 'react';
 import {
-  StyleSheet, Text, View, TouchableOpacity, ScrollView,
-  Alert, ActivityIndicator, SafeAreaView
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  Modal,
+  TextInput,
 } from 'react-native';
 import * as Location from 'expo-location';
-import { useCameraPermissions } from 'expo-camera';
+import {
+  hitungJarakMeter,
+  evaluasiWaktuAbsen,
+  hitungRaporKaryawan,
+  formatTanggalBaku,
+  formatTanggalTampil,
+  normalisasiTanggalStr,
+} from '../utils/absenHelper';
 import KameraAbsen from '../components/KameraAbsen';
-import TabLiburKaryawan from './TabLiburKaryawan';
-import NotifikasiModal from '../components/NotifikasiModal';
-import { hitungJarakMeter, evaluasiWaktuAbsen, cekStatusAbsenHariIni } from '../utils/absenHelper';
 
 export default function KaryawanScreen({
   karyawan,
@@ -17,322 +28,355 @@ export default function KaryawanScreen({
   riwayatAbsen,
   daftarLibur,
   waktuSekarang,
-  onSimpanAbsen,
-  onAjukanBanyakLibur,
+  jumlahAntreanOffline,
+  onTambahAbsen,
+  onAjukanLibur,
   onAjukanHapusLibur,
-  onKeluar
+  onKembali,
 }) {
-  const [tab, setTab] = useState('ABSEN');
+  const [sedangCekGps, setSedangCekGps] = useState(false);
+  const [sedangKirim, setSedangKirim] = useState(false);
+  const [dataSiapFoto, setDataSiapFoto] = useState(null);
   const [shiftDipilih, setShiftDipilih] = useState(1);
-  const [modeKantor, setModeKantor] = useState('KANTOR');
-  const [tokoRenovasiId, setTokoRenovasiId] = useState('TOKO-01');
-  const [loadingGps, setLoadingGps] = useState(false);
-  const [dataKamera, setDataKamera] = useState(null);
-  const [modalNotif, setModalNotif] = useState(false);
-  const [permissionKamera, requestPermissionKamera] = useCameraPermissions();
+  const [modePusat, setModePusat] = useState(false);
+  const [modalLibur, setModalLibur] = useState(false);
+  const [tglLiburInput, setTglLiburInput] = useState('');
+  const [alasanLibur, setAlasanLibur] = useState('');
 
-  const opsiShift = new Array(1, 2);
-  const tglStr = waktuSekarang.toLocaleDateString('id-ID');
+  const tglHariIni = formatTanggalBaku(waktuSekarang);
+  const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
   const isKantor = lokasiAktif.tipe === 'KANTOR';
-  const targetLokasiId = isKantor && modeKantor === 'RENOVASI' ? tokoRenovasiId : lokasiAktif.id;
-  const statusHariIni = cekStatusAbsenHariIni(
-    riwayatAbsen, karyawan.id, tglStr, targetLokasiId, isKantor ? modeKantor : 'TOKO'
+  const rapor = hitungRaporKaryawan(karyawan, riwayatAbsen, daftarLibur);
+
+  const jadwalAktif =
+    shiftDipilih === 2 && lokasiAktif.jumlahShift === 2
+      ? { buka: lokasiAktif.jamBuka2 || '13:00', tutup: lokasiAktif.jamTutup2 || '22:00' }
+      : { buka: lokasiAktif.jamBuka || '09:00', tutup: lokasiAktif.jamTutup || '21:00' };
+
+  const logHariIniDiLokasi = riwayatAbsen.filter(
+    (r) =>
+      normalisasiTanggalStr(r.tanggal) === tglHariIni &&
+      r.lokasiId === lokasiAktif.id &&
+      (r.shift || 1) === shiftDipilih
   );
 
-  const bukaKameraSetelahValidasi = async (jenisAksi, targetLok, jarak, alamatStr, infoWaktu) => {
-    if (!permissionKamera?.granted) {
-      const res = await requestPermissionKamera();
-      if (!res.granted) return Alert.alert('Izin Kamera', 'Kamera wajib diizinkan.');
-    }
-    setDataKamera({ jenisAksi, targetLok, jarak, alamatStr, infoTelat: infoWaktu });
-  };
+  const sudahBuka = logHariIniDiLokasi.some(
+    (r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR'
+  );
+  const sudahTutup = logHariIniDiLokasi.some(
+    (r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR'
+  );
 
-  const mulaiProsesAbsen = async (jenisAksi) => {
-    setLoadingGps(true);
+  const mulaiProsesAbsen = async (jenis) => {
+    setSedangCekGps(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setLoadingGps(false);
-        return Alert.alert('Izin GPS', 'Aktifkan izin lokasi terlebih dahulu.');
+        Alert.alert('Izin GPS Ditolak', 'Aktifkan izin lokasi untuk melakukan absensi.');
+        return;
       }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
       if (pos.mocked) {
-        setLoadingGps(false);
-        return Alert.alert('Fake GPS Terdeteksi', 'Matikan aplikasi lokasi palsu!');
+        Alert.alert('Fake GPS Terdeteksi', 'Matikan aplikasi lokasi palsu (Mock Location) terlebih dahulu.');
+        return;
       }
-
-      const targetLok = daftarLokasi.find((l) => l.id === targetLokasiId) || lokasiAktif;
-      const jarak = hitungJarakMeter(pos.coords.latitude, pos.coords.longitude, targetLok.latitude, targetLok.longitude);
-      if (jarak > (targetLok.radiusMeter || 50)) {
-        setLoadingGps(false);
-        return Alert.alert('Di Luar Radius', `Jarak Anda ${jarak}m dari ${targetLok.nama} (maks ${targetLok.radiusMeter}m).`);
-      }
-
-      const alamatList = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      const firstAlamat = alamatList && alamatList.length > 0 ? alamatList.at(0) : null;
-      const alamatStr = firstAlamat ? `${firstAlamat.street || ''}, ${firstAlamat.district || ''}` : `${jarak}m dari titik`;
-
-      const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
-      const jamBukaJadwal = shiftDipilih === 2 ? targetLok.jamBuka2 : targetLok.jamBuka1;
-      const jamTutupJadwal = shiftDipilih === 2 ? targetLok.jamTutup2 : targetLok.jamTutup1;
-      const infoWaktu = evaluasiWaktuAbsen(jenisAksi, jamSekarang, jamBukaJadwal, jamTutupJadwal);
-
-      setLoadingGps(false);
-
-      if (infoWaktu.diLuarJam) {
+      const jarak = hitungJarakMeter(
+        pos.coords.latitude,
+        pos.coords.longitude,
+        lokasiAktif.lat,
+        lokasiAktif.lon
+      );
+      const batasRadius = Number(lokasiAktif.radiusMeter) || 50;
+      if (jarak > batasRadius) {
         Alert.alert(
-          '⚠️ Di Luar Jam Operasional',
-          `Saat ini pukul ${jamSekarang}, di luar jam jadwal (${jamBukaJadwal} - ${jamTutupJadwal}). Tetap lanjutkan absen?`,
-          [
-            { text: 'Batal', style: 'cancel' },
-            { text: 'Ya, Lanjutkan', onPress: () => bukaKameraSetelahValidasi(jenisAksi, targetLok, jarak, alamatStr, infoWaktu) }
-          ]
+          'Di Luar Radius Cabang',
+          `Jarak Anda ${jarak} meter dari ${lokasiAktif.nama} (maksimal ${batasRadius}m). Mendekatlah ke area toko lalu coba lagi.`
         );
         return;
       }
+      const jamSaatIni = new Date().toTimeString().slice(0, 5);
+      const infoWaktu = evaluasiWaktuAbsen(jenis, jamSaatIni, jadwalAktif.buka, jadwalAktif.tutup);
 
-      bukaKameraSetelahValidasi(jenisAksi, targetLok, jarak, alamatStr, infoWaktu);
+      setDataSiapFoto({
+        jenis,
+        tanggal: formatTanggalBaku(new Date()),
+        jam: jamSaatIni,
+        jamJadwalBuka: jadwalAktif.buka,
+        jamJadwalTutup: jadwalAktif.tutup,
+        jarakMeter: jarak,
+        lokasiId: lokasiAktif.id,
+        lokasiNama: lokasiAktif.nama,
+        karyawanId: karyawan.id,
+        karyawanNama: karyawan.nama,
+        shift: shiftDipilih,
+        telatMenit: infoWaktu.telatMenit,
+        statusTelat: infoWaktu.statusTelat,
+        keterangan: modePusat ? 'Bantuan / Lintas Cabang' : '',
+      });
     } catch (e) {
-      setLoadingGps(false);
-      Alert.alert('Gagal GPS', 'Pastikan GPS HP Anda aktif.');
+      Alert.alert('GPS Tidak Terbaca', 'Pastikan GPS HP aktif dan berada di area terbuka.');
+    } finally {
+      setSedangCekGps(false);
     }
   };
 
-  const handleSelesaiFoto = (fotoTokoUri, fotoWajahUri) => {
-    const jamStr = waktuSekarang.toTimeString().slice(0, 5);
-    const bulanTahun = waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-    onSimpanAbsen({
-      id: 'LOG-' + Date.now(),
-      karyawanId: karyawan.id,
-      karyawan: karyawan.nama,
-      roleKaryawan: karyawan.role,
-      lokasiId: dataKamera.targetLok.id,
-      namaLokasi: dataKamera.targetLok.nama,
-      jenis: dataKamera.jenisAksi,
-      shift: isKantor ? modeKantor : `Shift ${shiftDipilih}`,
-      tanggal: tglStr,
-      bulanTahun,
-      jam: jamStr,
-      telatMenit: dataKamera.infoTelat.telatMenit,
-      statusTelat: dataKamera.infoTelat.status,
-      statusRadius: `DALAM RADIUS (${dataKamera.jarak}m)`,
-      alamat: dataKamera.alamatStr,
-      fotoUri: fotoTokoUri,
+  const handleSelesaiFoto = async ({ fotoTokoUri, fotoWajahUri }) => {
+    if (!dataSiapFoto) return;
+    const payload = {
+      ...dataSiapFoto,
+      id: `ABS-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      fotoTokoUri,
       fotoWajahUri,
-      dikoreksiAdmin: false
-    });
-    setDataKamera(null);
-    Alert.alert('Berhasil', `${dataKamera.jenisAksi} tercatat jam ${jamStr}\nStatus: ${dataKamera.infoTelat.status}`);
+    };
+    setDataSiapFoto(null);
+    setSedangKirim(true);
+    try {
+      const hasil = await onTambahAbsen(payload);
+      if (hasil && hasil.sukses) {
+        Alert.alert('Absen Berhasil ✅', 'Foto & catatan absen tersimpan ke Google Drive & Spreadsheet.');
+      } else {
+        Alert.alert(
+          'Tersimpan di Antrean Offline ⏳',
+          'Sinyal internet terputus. Foto & absen aman di memori HP dan akan otomatis terkirim saat internet kembali normal.'
+        );
+      }
+    } finally {
+      setSedangKirim(false);
+    }
   };
-  if (dataKamera) {
+
+  const kirimPengajuanLibur = () => {
+    const tglBaku = normalisasiTanggalStr(tglLiburInput);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tglBaku)) {
+      Alert.alert('Format Tanggal Salah', 'Gunakan format DD/MM/YYYY (contoh: 05/12/2026).');
+      return;
+    }
+    if (rapor.sisaLibur <= 0) {
+      Alert.alert('Jatah Libur Habis', 'Sisa kuota libur bulanan Anda sudah 0 hari.');
+      return;
+    }
+    onAjukanLibur({
+      id: `LBR-${Date.now()}`,
+      karyawanId: karyawan.id,
+      karyawanNama: karyawan.nama,
+      lokasiNama: lokasiAktif.nama,
+      tanggal: tglBaku,
+      alasan: alasanLibur.trim() || 'Libur Rutin',
+      status: 'MENUNGGU',
+    });
+    setTglLiburInput('');
+    setAlasanLibur('');
+    setModalLibur(false);
+    Alert.alert('Terkirim', 'Pengajuan libur berhasil dikirim ke Admin.');
+  };
+
+  if (dataSiapFoto) {
     return (
       <KameraAbsen
-        judulJenis={dataKamera.jenisAksi}
-        namaLokasi={dataKamera.targetLok.nama}
-        namaKaryawan={karyawan.nama}
-        waktuSekarang={waktuSekarang}
-        alamatLokasi={dataKamera.alamatStr}
-        statusTelat={dataKamera.infoTelat.status}
-        onBatal={() => setDataKamera(null)}
-        onSelesaiFoto={handleSelesaiFoto}
+        infoAbsen={dataSiapFoto}
+        onSelesai={handleSelesaiFoto}
+        onBatal={() => setDataSiapFoto(null)}
       />
     );
   }
 
-  const riwayatSaya = riwayatAbsen.filter((r) => r.karyawanId === karyawan.id);
-
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.topTitle}>
-            {String(karyawan.nama).replace(/\s*\(Jaga dari Pusat\)/gi, '')}
-          </Text>
-          <Text style={styles.topSub}>Jadwal: {lokasiAktif.jamBuka1} - {lokasiAktif.jamTutup1}</Text>
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={onKembali} style={styles.btnBack}>
+          <Text style={styles.btnBackText}>← Keluar</Text>
+        </TouchableOpacity>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={styles.headerJam}>{jamSekarang}</Text>
+          <Text style={styles.headerTgl}>{formatTanggalTampil(tglHariIni)}</Text>
         </View>
-        <TouchableOpacity style={styles.btnNotif} onPress={() => setModalNotif(true)}>
-          <Text style={styles.btnText}>🔔</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.btnKeluar} onPress={onKeluar}>
-          <Text style={styles.btnText}>Keluar</Text>
-        </TouchableOpacity>
       </View>
-
-      <View style={styles.navBar}>
-        {['ABSEN', 'LIBUR', 'RIWAYAT'].map((t) => (
-          <TouchableOpacity key={t} style={[styles.navBtn, tab === t && styles.navActive]} onPress={() => setTab(t)}>
-            <Text style={[styles.navText, tab === t && styles.navTextActive]}>
-              {t === 'ABSEN' ? 'Halaman Absen' : t === 'LIBUR' ? 'Jadwal & Libur' : 'Riwayat'}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        {tab === 'ABSEN' && (
-          <View style={styles.card}>
-            <View style={styles.storeBanner}>
-              <Text style={styles.storeBannerLabel}>LOKASI BERTUGAS SAAT INI</Text>
-              <Text style={styles.storeBannerTitle}>{lokasiAktif.nama}</Text>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.cardProfil}>
+          <Text style={styles.namaKry}>{karyawan.nama}</Text>
+          <Text style={styles.subLokasi}>📍 {lokasiAktif.nama} • Jadwal {jadwalAktif.buka} - {jadwalAktif.tutup}</Text>
+          {jumlahAntreanOffline > 0 && (
+            <View style={styles.bannerOffline}>
+              <Text style={styles.bannerOfflineText}>
+                ⏳ {jumlahAntreanOffline} absen/foto menunggu sinyal untuk dikirim ke server
+              </Text>
             </View>
+          )}
+          <View style={styles.statRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>{rapor.hariHadir} hr</Text>
+              <Text style={styles.statLbl}>Hadir</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={[styles.statVal, { color: rapor.kaliTelat > 0 ? '#d97706' : '#15803d' }]}>
+                {rapor.kaliTelat}x
+              </Text>
+              <Text style={styles.statLbl}>Telat</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>{rapor.sisaLibur} hr</Text>
+              <Text style={styles.statLbl}>Sisa Libur</Text>
+            </View>
+          </View>
+        </View>
 
-            <Text style={styles.clockBig}>{waktuSekarang.toLocaleTimeString('id-ID')}</Text>
-            <Text style={styles.dateSub}>{tglStr}</Text>
-
-            {!isKantor && lokasiAktif.jumlahShift === 2 && (
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-                {opsiShift.map((s) => (
-                  <TouchableOpacity key={s} style={[styles.chip, shiftDipilih === s && styles.chipActive]} onPress={() => setShiftDipilih(s)}>
-                    <Text style={{ color: shiftDipilih === s ? '#fff' : '#333', fontWeight: 'bold', fontSize: 13 }}>
-                      Shift {s} ({s === 1 ? `${lokasiAktif.jamBuka1}-${lokasiAktif.jamTutup1}` : `${lokasiAktif.jamBuka2}-${lokasiAktif.jamTutup2}`})
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            {isKantor && (
-              <View style={{ marginBottom: 14 }}>
-                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                  {['KANTOR', 'RENOVASI'].map((m) => (
-                    <TouchableOpacity key={m} style={[styles.chip, modeKantor === m && styles.chipActive]} onPress={() => setModeKantor(m)}>
-                      <Text style={{ color: modeKantor === m ? '#fff' : '#333', fontWeight: 'bold', fontSize: 13 }}>
-                        {m === 'KANTOR' ? '🏢 Standby Pusat' : '🛠️ Renovasi Toko'}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                {modeKantor === 'RENOVASI' && (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    {daftarLokasi.filter((l) => l.tipe === 'TOKO').map((t) => (
-                      <TouchableOpacity key={t.id} style={[styles.chip, { marginRight: 6 }, tokoRenovasiId === t.id && styles.chipActive]} onPress={() => setTokoRenovasiId(t.id)}>
-                        <Text style={{ color: tokoRenovasiId === t.id ? '#fff' : '#333', fontSize: 12 }}>{t.nama}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                )}
-              </View>
-            )}
-
-            {loadingGps && <ActivityIndicator size="large" color="#8c6239" style={{ marginVertical: 10 }} />}
-
-            {isKantor && modeKantor === 'RENOVASI' ? (
+        {lokasiAktif.jumlahShift === 2 && (
+          <View style={styles.shiftRow}>
+            {[1, 2].map((s) => (
               <TouchableOpacity
-                style={[styles.btnPrimary, statusHariIni.sudahMasuk && styles.btnDisabled]}
-                disabled={statusHariIni.sudahMasuk}
-                onPress={() => mulaiProsesAbsen('RENOVASI TOKO')}
+                key={s}
+                style={[styles.shiftBtn, shiftDipilih === s && styles.shiftBtnAktif]}
+                onPress={() => setShiftDipilih(s)}
               >
-                <Text style={styles.btnText}>
-                  {statusHariIni.sudahMasuk ? '✅ SUDAH ABSEN RENOVASI TOKO INI' : '📷 FOTO PROGRES RENOVASI'}
+                <Text style={[styles.shiftText, shiftDipilih === s && { color: '#fff' }]}>
+                  Shift {s} ({s === 1 ? lokasiAktif.jamBuka : lokasiAktif.jamBuka2})
                 </Text>
               </TouchableOpacity>
-            ) : (
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <TouchableOpacity
-                  style={[styles.btnPrimary, { flex: 1 }, statusHariIni.sudahMasuk && styles.btnDisabled]}
-                  disabled={statusHariIni.sudahMasuk}
-                  onPress={() => mulaiProsesAbsen(isKantor ? 'MASUK KANTOR' : 'BUKA TOKO')}
-                >
-                  <Text style={styles.btnText}>
-                    {statusHariIni.sudahMasuk ? `✅ MASUK (${statusHariIni.logMasuk?.jam})` : isKantor ? '📷 MASUK PUSAT' : '📷 BUKA TOKO'}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.btnDark, { flex: 1 }, (!statusHariIni.sudahMasuk || statusHariIni.sudahPulang) && styles.btnDisabled]}
-                  disabled={!statusHariIni.sudahMasuk || statusHariIni.sudahPulang}
-                  onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
-                >
-                  <Text style={styles.btnText}>
-                    {statusHariIni.sudahPulang ? '✅ SUDAH CLOSING' : isKantor ? '📷 PULANG PUSAT' : '📷 CLOSING'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {karyawan.role === 'PENGGANTI' && (
-              <View style={styles.bannerPengganti}>
-                <Text style={styles.bannerPenggantiTitle}>ℹ️ Status: Jaga dari Pusat / Pengganti</Text>
-                <Text style={styles.bannerPenggantiText}>
-                  Pastikan Anda sudah memilih toko yang Anda jaga sekarang sebelum menekan tombol absen.
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {tab === 'LIBUR' && (
-          <TabLiburKaryawan
-            karyawan={karyawan}
-            lokasiAktif={lokasiAktif}
-            daftarLibur={daftarLibur}
-            waktuSekarang={waktuSekarang}
-            onAjukanBanyakLibur={onAjukanBanyakLibur}
-            onAjukanHapusLibur={onAjukanHapusLibur}
-          />
-        )}
-
-        {tab === 'RIWAYAT' && (
-          <View>
-            {riwayatSaya.length === 0 ? <Text style={styles.dateSub}>Belum ada riwayat absensi.</Text> : riwayatSaya.map((item) => (
-              <View key={item.id} style={styles.logCard}>
-                <Text style={{ fontWeight: 'bold', color: '#222', fontSize: 14 }}>{item.jenis} — {item.namaLokasi}</Text>
-                <Text style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{item.tanggal} | Jam {item.jam} | {item.statusTelat}</Text>
-              </View>
             ))}
           </View>
         )}
+
+        <TouchableOpacity
+          style={[styles.togglePusat, modePusat && styles.togglePusatAktif]}
+          onPress={() => setModePusat(!modePusat)}
+        >
+          <Text style={[styles.togglePusatText, modePusat && { color: '#fff' }]}>
+            {modePusat ? '✓ Mode Bantuan / Lintas Cabang Aktif' : '🏢 Sedang Bantuan dari Pusat / Cabang Lain?'}
+          </Text>
+        </TouchableOpacity>
+
+        {(sedangCekGps || sedangKirim) ? (
+          <View style={styles.loadingCard}>
+            <ActivityIndicator size="large" color="#1e3a8a" />
+            <Text style={styles.loadingText}>
+              {sedangCekGps ? 'Memverifikasi titik GPS cabang...' : 'Mengompres & mengunggah foto ke Google Drive...'}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.aksiGrid}>
+            <TouchableOpacity
+              style={[styles.btnAbsen, { backgroundColor: sudahBuka ? '#94a3b8' : '#15803d' }]}
+              disabled={sudahBuka}
+              onPress={() => mulaiProsesAbsen(isKantor ? 'MASUK KANTOR' : 'BUKA TOKO')}
+            >
+              <Text style={styles.btnAbsenTitle}>{isKantor ? '🏢 MASUK KANTOR' : '🔓 BUKA TOKO'}</Text>
+              <Text style={styles.btnAbsenSub}>{sudahBuka ? 'Sudah Absen Masuk' : `Jadwal ${jadwalAktif.buka}`}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.btnAbsen, { backgroundColor: !sudahBuka || sudahTutup ? '#94a3b8' : '#1d4ed8' }]}
+              disabled={!sudahBuka || sudahTutup}
+              onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
+            >
+              <Text style={styles.btnAbsenTitle}>{isKantor ? '🏠 PULANG KANTOR' : '🔒 CLOSING TOKO'}</Text>
+              <Text style={styles.btnAbsenSub}>{sudahTutup ? 'Sudah Closing' : `Jadwal ${jadwalAktif.tutup}`}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <TouchableOpacity style={styles.btnLibur} onPress={() => setModalLibur(true)}>
+          <Text style={styles.btnLiburText}>📅 Ajukan / Kelola Jadwal Libur ({rapor.sisaLibur} Sisa)</Text>
+        </TouchableOpacity>
+
+        <Text style={styles.secTitle}>Riwayat Absen Anda</Text>
+        {riwayatAbsen.filter((r) => r.karyawanId === karyawan.id).slice(0, 8).map((item) => (
+          <View key={item.id} style={styles.logItem}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.logJenis}>{item.jenis} • {item.lokasiNama}</Text>
+              <Text style={styles.logTgl}>{formatTanggalTampil(item.tanggal)} • Jam {item.jamServer || item.jam}</Text>
+            </View>
+            <View style={[styles.badge, { backgroundColor: (item.telatMenit || 0) > 0 ? '#fef3c7' : '#dcfce7' }]}>
+              <Text style={[styles.badgeText, { color: (item.telatMenit || 0) > 0 ? '#b45309' : '#15803d' }]}>
+                {item.statusTelat || 'OK'}
+              </Text>
+            </View>
+          </View>
+        ))}
       </ScrollView>
 
-      <NotifikasiModal
-        visible={modalNotif}
-        modeAdmin={false}
-        karyawanId={karyawan.id}
-        daftarLokasi={daftarLokasi}
-        riwayatAbsen={riwayatAbsen}
-        daftarLibur={daftarLibur}
-        waktuSekarang={waktuSekarang}
-        onTutup={() => setModalNotif(false)}
-      />
-    </SafeAreaView>
+      <Modal visible={modalLibur} transparent animationType="slide" onRequestClose={() => setModalLibur(false)}>
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>📅 Pengajuan Libur Karyawan</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Tanggal Libur (DD/MM/YYYY, misal 05/12/2026)"
+              value={tglLiburInput}
+              onChangeText={setTglLiburInput}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Keterangan / Alasan Libur"
+              value={alasanLibur}
+              onChangeText={setAlasanLibur}
+            />
+            <TouchableOpacity style={styles.btnSubmit} onPress={kirimPengajuanLibur}>
+              <Text style={styles.btnSubmitText}>Kirim Pengajuan Libur</Text>
+            </TouchableOpacity>
+            {daftarLibur.filter((l) => l.karyawanId === karyawan.id).map((l) => (
+              <View key={l.id} style={styles.liburRow}>
+                <Text style={{ fontSize: 12, fontWeight: '700' }}>{formatTanggalTampil(l.tanggal)} ({l.status})</Text>
+                {l.status === 'DISETUJUI' && (
+                  <TouchableOpacity onPress={() => onAjukanHapusLibur(l.id)}>
+                    <Text style={{ color: '#dc2626', fontSize: 12, fontWeight: '700' }}>Ajukan Batal</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ))}
+            <TouchableOpacity style={{ marginTop: 12, alignItems: 'center' }} onPress={() => setModalLibur(false)}>
+              <Text style={{ color: '#64748b', fontWeight: '700' }}>Tutup</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#faf8f5' },
-  topBar: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingTop: 40, backgroundColor: '#8c6239' },
-  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 22, lineHeight: 28, paddingRight: 8 },
-  topSub: { color: '#f3e5d8', fontSize: 13, marginTop: 2 },
-  bannerPengganti: {
-    marginTop: 14,
-    backgroundColor: '#fdf6ee',
-    borderWidth: 1,
-    borderColor: '#e0c3a1',
-    borderLeftWidth: 4,
-    borderLeftColor: '#8c6239',
-    borderRadius: 8,
-    padding: 10
-  },
-  bannerPenggantiTitle: { fontSize: 12, fontWeight: 'bold', color: '#8c6239', marginBottom: 2 },
-  bannerPenggantiText: { fontSize: 12, color: '#4a3b2c', lineHeight: 17 },
-  btnNotif: { backgroundColor: '#2c2520', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginRight: 8 },
-  btnKeluar: { backgroundColor: '#6d4b2a', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
-  navBar: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#eee' },
-  navBtn: { flex: 1, paddingVertical: 13, alignItems: 'center' },
-  navActive: { borderBottomWidth: 3, borderColor: '#8c6239' },
-  navText: { fontWeight: 'bold', fontSize: 13, color: '#777' },
-  navTextActive: { color: '#8c6239' },
-  card: { backgroundColor: '#fff', padding: 16, borderRadius: 12, elevation: 2 },
-  storeBanner: { backgroundColor: '#f3e5d8', padding: 14, borderRadius: 10, alignItems: 'center', marginBottom: 14, borderWidth: 1, borderColor: '#d4b48c' },
-  storeBannerLabel: { fontSize: 11, fontWeight: 'bold', color: '#8c6239', letterSpacing: 1 },
-  storeBannerTitle: { fontSize: 22, fontWeight: 'bold', color: '#2c2520', marginTop: 2, textAlign: 'center' },
-  clockBig: { fontSize: 34, fontWeight: 'bold', textAlign: 'center', color: '#2c2520' },
-  dateSub: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 14 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, backgroundColor: '#eee' },
-  chipActive: { backgroundColor: '#8c6239' },
-  btnPrimary: { backgroundColor: '#8c6239', padding: 15, borderRadius: 10, alignItems: 'center' },
-  btnDark: { backgroundColor: '#333', padding: 15, borderRadius: 10, alignItems: 'center' },
-  btnDisabled: { backgroundColor: '#aaa' },
-  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
-  logCard: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderLeftWidth: 3, borderColor: '#8c6239' }
+  container: { flex: 1, backgroundColor: '#f1f5f9' },
+  header: { backgroundColor: '#1e3a8a', paddingTop: 46, paddingBottom: 14, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  btnBack: { backgroundColor: 'rgba(255,255,255,0.18)', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 10 },
+  btnBackText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  headerJam: { color: '#fff', fontSize: 20, fontWeight: '900' },
+  headerTgl: { color: '#bfdbfe', fontSize: 12, fontWeight: '600' },
+  scroll: { padding: 16, paddingBottom: 32 },
+  cardProfil: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 14, elevation: 2 },
+  namaKry: { fontSize: 18, fontWeight: '900', color: '#0f172a' },
+  subLokasi: { fontSize: 12, color: '#475569', marginTop: 4 },
+  bannerOffline: { backgroundColor: '#fef3c7', padding: 8, borderRadius: 8, marginTop: 10 },
+  bannerOfflineText: { color: '#92400e', fontSize: 11, fontWeight: '700' },
+  statRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  statBox: { alignItems: 'center', flex: 1 },
+  statVal: { fontSize: 16, fontWeight: '900', color: '#1e3a8a' },
+  statLbl: { fontSize: 11, color: '#64748b', marginTop: 2 },
+  shiftRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  shiftBtn: { flex: 1, backgroundColor: '#fff', paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
+  shiftBtnAktif: { backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' },
+  shiftText: { fontSize: 12, fontWeight: '800', color: '#334155' },
+  togglePusat: { backgroundColor: '#fff', padding: 11, borderRadius: 10, marginBottom: 14, alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
+  togglePusatAktif: { backgroundColor: '#0f766e', borderColor: '#0f766e' },
+  togglePusatText: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  loadingCard: { backgroundColor: '#fff', padding: 24, borderRadius: 16, alignItems: 'center', marginBottom: 14 },
+  loadingText: { marginTop: 10, fontSize: 13, fontWeight: '700', color: '#1e3a8a', textAlign: 'center' },
+  aksiGrid: { flexDirection: 'row', gap: 12, marginBottom: 14 },
+  btnAbsen: { flex: 1, padding: 18, borderRadius: 16, alignItems: 'center', elevation: 3 },
+  btnAbsenTitle: { color: '#fff', fontWeight: '900', fontSize: 14 },
+  btnAbsenSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 4 },
+  btnLibur: { backgroundColor: '#fff', padding: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#1e3a8a', marginBottom: 18 },
+  btnLiburText: { color: '#1e3a8a', fontWeight: '800', fontSize: 13 },
+  secTitle: { fontSize: 14, fontWeight: '800', color: '#0f172a', marginBottom: 10 },
+  logItem: { backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 8, flexDirection: 'row', alignItems: 'center' },
+  logJenis: { fontSize: 13, fontWeight: '800', color: '#0f172a' },
+  logTgl: { fontSize: 11, color: '#64748b', marginTop: 2 },
+  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  badgeText: { fontSize: 10, fontWeight: '800' },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 18 },
+  modalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 18 },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginBottom: 12 },
+  input: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 13 },
+  btnSubmit: { backgroundColor: '#1e3a8a', padding: 12, borderRadius: 10, alignItems: 'center', marginBottom: 12 },
+  btnSubmitText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  liburRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
 });
