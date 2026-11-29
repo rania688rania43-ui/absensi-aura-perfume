@@ -1,47 +1,159 @@
-import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImageManipulator from 'expo-image-manipulator';
 
-const PROTOCOL = String.fromCharCode(104, 116, 116, 112, 115, 58, 47, 47);
-const DOMAIN = ['script', 'google', 'com'].join('.');
-const PATH = '/macros/s/AKfycbw9R9Sf-DtOelDtlqWMDNARXT7-QNRCH8oMMAqBUSRpDxrHPB1KfD612sThQ6cnYQuV/exec';
+const URL_SHEETS = 'https://google.com';
+const KEY_ANTREAN_OFFLINE = '@antrean_offline_aura_v2';
 
-export const SHEETS_WEB_APP_URL = PROTOCOL + DOMAIN + PATH;
-
-const isUrlValid = () =>
-  SHEETS_WEB_APP_URL && SHEETS_WEB_APP_URL.startsWith(PROTOCOL + DOMAIN);
-
-export const tarikDataDariSheets = async () => {
-  if (!isUrlValid()) return null;
+export async function postKeSheets(payload) {
+  const res = await fetch(URL_SHEETS, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+  });
+  const teks = await res.text();
   try {
-    const res = await fetch(`${SHEETS_WEB_APP_URL}?app=absensi`);
-    return await res.json();
+    return JSON.parse(teks);
+  } catch (e) {
+    return { ok: false, error: 'Respon tidak valid' };
+  }
+}
+
+export async function kompresDanUploadFoto(uriLokal, namaFile) {
+  if (!uriLokal) return '';
+  if (String(uriLokal).startsWith('http')) return uriLokal;
+  const hasilKompres = await ImageManipulator.manipulateAsync(
+    uriLokal,
+    [{ resize: { width: 720 } }],
+    { compress: 0.55, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+  );
+  if (!hasilKompres.base64) return '';
+  const res = await postKeSheets({
+    action: 'UPLOAD_FOTO',
+    base64: hasilKompres.base64,
+    namaFile: namaFile || `absen_${Date.now()}.jpg`,
+  });
+  if (res && res.ok && res.url) return res.url;
+  throw new Error('Gagal upload foto');
+}
+
+export async function simpanKeAntreanOffline(itemAntrean) {
+  try {
+    const lama = await AsyncStorage.getItem(KEY_ANTREAN_OFFLINE);
+    const list = lama ? JSON.parse(lama) : [];
+    const idx = list.findIndex((x) => x.id === itemAntrean.id);
+    if (idx !== -1) list[idx] = itemAntrean;
+    else list.push(itemAntrean);
+    await AsyncStorage.setItem(KEY_ANTREAN_OFFLINE, JSON.stringify(list));
+  } catch (e) {}
+}
+
+export async function ambilJumlahAntreanOffline() {
+  try {
+    const lama = await AsyncStorage.getItem(KEY_ANTREAN_OFFLINE);
+    const list = lama ? JSON.parse(lama) : [];
+    return Array.isArray(list) ? list.length : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+export async function kirimLogAbsenDenganAntrean(logBaru) {
+  try {
+    const urlToko = await kompresDanUploadFoto(
+      logBaru.fotoTokoUri,
+      `toko_${logBaru.lokasiId}_${logBaru.karyawanId}_${Date.now()}.jpg`
+    );
+    const urlWajah = await kompresDanUploadFoto(
+      logBaru.fotoWajahUri,
+      `wajah_${logBaru.lokasiId}_${logBaru.karyawanId}_${Date.now()}.jpg`
+    );
+    const logSiapKirim = {
+      ...logBaru,
+      fotoTokoUri: urlToko || logBaru.fotoTokoUri || '',
+      fotoWajahUri: urlWajah || logBaru.fotoWajahUri || '',
+      statusSync: 'TERKIRIM',
+    };
+    const res = await postKeSheets({ action: 'TAMBAH_LOG_ABSEN', data: logSiapKirim });
+    if (res && res.ok) {
+      return { sukses: true, log: res.log || logSiapKirim };
+    }
+    throw new Error('Gagal simpan log ke server');
+  } catch (e) {
+    const logTertunda = { ...logBaru, statusSync: 'MENUNGGU_SINYAL' };
+    await simpanKeAntreanOffline(logTertunda);
+    return { sukses: false, log: logTertunda };
+  }
+}
+export async function prosesAntreanOffline() {
+  try {
+    const lama = await AsyncStorage.getItem(KEY_ANTREAN_OFFLINE);
+    const list = lama ? JSON.parse(lama) : [];
+    if (!Array.isArray(list) || list.length === 0) return [];
+    const sisaGagal = [];
+    const berhasilTerkirim = [];
+    for (const item of list) {
+      const hasil = await kirimLogAbsenDenganAntrean(item);
+      if (hasil.sukses) {
+        berhasilTerkirim.push(hasil.log);
+      } else {
+        sisaGagal.push(item);
+      }
+    }
+    await AsyncStorage.setItem(KEY_ANTREAN_OFFLINE, JSON.stringify(sisaGagal));
+    return berhasilTerkirim;
+  } catch (e) {
+    return [];
+  }
+}
+
+export async function updateLogSingleKeSheets(logItem) {
+  try {
+    await postKeSheets({ action: 'UPDATE_LOG_SINGLE', data: logItem });
+  } catch (e) {}
+}
+
+export async function hapusLogSingleKeSheets(logId) {
+  try {
+    await postKeSheets({ action: 'HAPUS_LOG_SINGLE', id: logId });
+  } catch (e) {}
+}
+
+export async function syncMasterKeSheets({ lokasi, karyawan, libur }) {
+  try {
+    const tugas = [];
+    if (lokasi) tugas.push(postKeSheets({ action: 'SYNC_LOKASI', data: lokasi }));
+    if (karyawan) tugas.push(postKeSheets({ action: 'SYNC_KARYAWAN', data: karyawan }));
+    if (libur) tugas.push(postKeSheets({ action: 'SYNC_LIBUR', data: libur }));
+    await Promise.all(tugas);
+  } catch (e) {}
+}
+
+export async function simpanPengaturanAdminKeSheets(pinAdmin, recoveryCode) {
+  try {
+    await postKeSheets({
+      action: 'UPDATE_PENGATURAN_ADMIN',
+      pinAdmin: pinAdmin ? String(pinAdmin) : undefined,
+      recoveryCode: recoveryCode ? String(recoveryCode) : undefined,
+    });
+  } catch (e) {}
+}
+
+export async function tarikDataDariSheets() {
+  try {
+    const res = await fetch(`${URL_SHEETS}?t=${Date.now()}`, { method: 'GET' });
+    const teks = await res.text();
+    const json = JSON.parse(teks);
+    if (!json || typeof json !== 'object') return null;
+    if (Array.isArray(json.absen)) {
+      json.absen = json.absen.map((item) => ({
+        ...item,
+        telatMenit: Number(item.telatMenit) || 0,
+        jarakMeter: Number(item.jarakMeter) || 0,
+        shift: Number(item.shift) || 1,
+      }));
+    }
+    return json;
   } catch (e) {
     return null;
   }
-};
-
-const postKeSheets = async (type, data) => {
-  const payloadStr = JSON.stringify(data || []);
-  if (payloadStr.length < 6000) {
-    const urlGet = `${SHEETS_WEB_APP_URL}?action=sync&type=${encodeURIComponent(type)}&data=${encodeURIComponent(payloadStr)}`;
-    await fetch(urlGet);
-    return;
-  }
-  await fetch(SHEETS_WEB_APP_URL, {
-    method: 'POST',
-    mode: Platform.OS === 'web' ? 'no-cors' : undefined,
-    body: JSON.stringify({ app: 'absensi', type, data })
-  });
-};
-
-export const kirimSemuaKeSheets = async (daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur) => {
-  if (!isUrlValid()) return false;
-  try {
-    await postKeSheets('ABSEN_SYNC_LOKASI', daftarLokasi);
-    await postKeSheets('ABSEN_SYNC_KARYAWAN', daftarKaryawan);
-    await postKeSheets('ABSEN_SYNC_LOG', riwayatAbsen);
-    await postKeSheets('ABSEN_SYNC_LIBUR', daftarLibur);
-    return true;
-  } catch (e) {
-    return false;
-  }
-};
+}
