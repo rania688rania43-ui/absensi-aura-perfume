@@ -33,8 +33,14 @@
         }
       ]
     ],
-    "experiments": {
-      "baseUrl": "/absensi-aura-perfume"
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://expo.dev",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 3000
     },
     "extra": {
       "eas": {
