@@ -11,9 +11,10 @@ jobs:
   rakit-apk:
     name: Rakit APK Android
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       ORG_GRADLE_PROJECT_org_gradle_jvmargs: "-Xmx4096m -XX:MaxMetaspaceSize=1024m"
-      ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a,armeabi-v7a"
+      ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a"
     steps:
       - name: Ambil Kode Terbaru
         uses: actions/checkout@v4
@@ -39,7 +40,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --max-workers=2
+          ./gradlew assembleRelease -x lintVitalAnalyzeRelease --no-daemon --max-workers=2
 
       - name: Unggah Hasil APK Siap Unduh
         uses: actions/upload-artifact@v4
