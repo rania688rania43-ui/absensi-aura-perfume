@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
-  StyleSheet, Text, View, TouchableOpacity,
-  ScrollView, Alert, SafeAreaView, StatusBar, Platform
+  StyleSheet, Text, View, TouchableOpacity, Image,
+  ScrollView, Alert, SafeAreaView, StatusBar, Platform, BackHandler
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
@@ -32,6 +32,28 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const tanganiTombolKembaliHp = () => {
+      if (layarAdminAktif) return false;
+      if (modalAdmin) {
+        setModalAdmin(false);
+        return true;
+      }
+      if (karyawanAktif) {
+        setKaryawanAktif(null);
+        setLokasiDipilih(null);
+        return true;
+      }
+      if (lokasiDipilih) {
+        setLokasiDipilih(null);
+        return true;
+      }
+      return false;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', tanganiTombolKembaliHp);
+    return () => sub.remove();
+  }, [layarAdminAktif, modalAdmin, karyawanAktif, lokasiDipilih]);
+
   const jalankanUnduhDanRestart = async () => {
     try {
       setSedangCekUpdate(true);
@@ -40,15 +62,13 @@ export default function App() {
       await Updates.reloadAsync();
     } catch (e) {
       setSedangCekUpdate(false);
-      Alert.alert('Gagal Update', 'Pastikan koneksi internet stabil lalu coba lagi.');
+      Alert.alert('Gagal Pembaruan', 'Pastikan sambungan internet stabil lalu coba lagi.');
     }
   };
 
   const cekUpdateOtomatis = async (modeDiam = false) => {
     if (Platform.OS === 'web') {
-      if (!modeDiam) {
-        window.location.reload(true);
-      }
+      if (!modeDiam) window.location.reload(true);
       return;
     }
     try {
@@ -58,19 +78,19 @@ export default function App() {
       if (cek.isAvailable) {
         Alert.alert(
           '🔔 Pembaruan Aplikasi Tersedia',
-          'Versi terbaru sistem absensi sudah siap. Tekan Update Sekarang untuk memperbarui otomatis.',
+          'Versi terbaru sistem absensi sudah siap. Ketuk Perbarui Sekarang untuk memperbarui otomatis.',
           [
             { text: 'Nanti', style: 'cancel' },
-            { text: '🔄 Update Sekarang', onPress: jalankanUnduhDanRestart }
+            { text: '🔄 Perbarui Sekarang', onPress: jalankanUnduhDanRestart }
           ]
         );
       } else if (!modeDiam) {
-        Alert.alert('Sudah Terbaru', 'Aplikasi di HP Anda sudah menggunakan versi paling baru.');
+        Alert.alert('Sudah Terbaru', 'Aplikasi di HP Anda sudah memakai versi paling baru.');
       }
     } catch (e) {
       setSedangCekUpdate(false);
       if (!modeDiam) {
-        Alert.alert('Info Update', 'Tidak dapat memeriksa pembaruan saat ini. Pastikan internet aktif.');
+        Alert.alert('Info Pembaruan', 'Tidak dapat memeriksa pembaruan saat ini. Pastikan internet aktif.');
       }
     }
   };
@@ -148,13 +168,13 @@ export default function App() {
     const updated = daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: 'AJUKAN HAPUS' } : l));
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
-    Alert.alert('Terkirim', 'Permintaan pembatalan/hapus jadwal libur telah dikirim ke Admin.');
+    Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke pengurus.');
   };
   const resetLogAbsenAdmin = (idLog, namaKry) => {
-    Alert.alert('Reset Kunci Absen', `Hapus log ini agar ${namaKry} bisa foto ulang?`, [
+    Alert.alert('Reset Kunci Absen', `Hapus catatan ini agar ${namaKry} bisa foto ulang?`, [
       { text: 'Batal', style: 'cancel' },
       {
-        text: 'Reset',
+        text: 'Hapus',
         style: 'destructive',
         onPress: async () => {
           const updated = riwayatAbsen.filter((r) => r.id !== idLog);
@@ -171,7 +191,7 @@ export default function App() {
     );
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    Alert.alert('Terkoreksi', 'Status keterlambatan dihapus dengan catatan [Dikoreksi Admin].');
+    Alert.alert('Terkoreksi', 'Status keterlambatan dihapus dengan catatan [Dikoreksi Pengurus].');
   };
 
   const tandaiTokoBukaNormal = async (toko, tanggalStr) => {
@@ -189,9 +209,9 @@ export default function App() {
       bulanTahun: waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
       jam: toko.jamBuka1 || '10:00',
       telatMenit: 0,
-      statusTelat: 'TEPAT WAKTU (INPUT ADMIN)',
-      statusRadius: 'INPUT MANUAL ADMIN',
-      alamat: 'Diinput Admin (Kendala HP Toko)',
+      statusTelat: 'TEPAT WAKTU (INPUT PENGURUS)',
+      statusRadius: 'INPUT MANUAL PENGURUS',
+      alamat: 'Diinput Pengurus (Kendala HP Toko)',
       dikoreksiAdmin: true
     };
     const updated = [logManual, ...riwayatAbsen];
@@ -202,10 +222,12 @@ export default function App() {
   const verifikasiPinKaryawan = (pinMasuk) => {
     const cocok = daftarKaryawan.find((k) => String(k.pin) === String(pinMasuk).trim());
     if (!cocok) {
-      return Alert.alert('PIN Tidak Dikenal', 'Pastikan Anda memasukkan 4 angka PIN pribadi.');
+      Alert.alert('PIN Tidak Dikenal', 'Pastikan Anda memasukkan 4 angka PIN pribadi.');
+      return false;
     }
     if (cocok.status === 'RESIGN') {
-      return Alert.alert('Akses Ditolak', 'Akun karyawan ini sudah dinonaktifkan (Resign).');
+      Alert.alert('Akses Ditolak', 'Akun karyawan ini sudah dinonaktifkan.');
+      return false;
     }
     const sedangLintasToko = cocok.lokasiId !== lokasiDipilih.id;
     const asalLok = daftarLokasi.find((l) => l.id === cocok.lokasiId);
@@ -213,23 +235,16 @@ export default function App() {
       ...cocok,
       nama: sedangLintasToko ? `${cocok.nama} (Jaga dari ${asalLok?.nama || 'Pusat'})` : cocok.nama
     });
+    return true;
   };
-
-  const masukModeBantuan = (namaManual) => {
-    if (!namaManual.trim()) return Alert.alert('Nama Kosong', 'Ketik nama staf pusat yang bertugas.');
-    setKaryawanAktif({
-      id: 'BANTUAN-' + Date.now(),
-      nama: `${namaManual.trim()} (Bantuan Pusat)`,
-      role: 'BANTUAN_PUSAT',
-      kuotaLibur: 0
-    });
-  };
-  const verifikasiPinAdmin = (pinMasuk) => {
+    const verifikasiPinAdmin = (pinMasuk) => {
     if (String(pinMasuk).trim() !== String(pinAdmin)) {
-      return Alert.alert('PIN Salah', 'PIN Setup Admin tidak sesuai.');
+      Alert.alert('PIN Salah', 'PIN pengurus tidak sesuai.');
+      return false;
     }
     setModalAdmin(false);
     setLayarAdminAktif(true);
+    return true;
   };
 
   const simpanDanUpdateSemua = async () => {
@@ -271,10 +286,10 @@ export default function App() {
         riwayatAbsen={riwayatAbsen}
         daftarLibur={daftarLibur}
         waktuSekarang={waktuSekarang}
-        onSimpanAbsen={tambahLogAbsen}
+        onTambahAbsen={tambahLogAbsen}
         onAjukanBanyakLibur={ajukanBanyakLiburBaru}
         onAjukanHapusLibur={ajukanHapusLiburKaryawan}
-        onKeluar={() => { setKaryawanAktif(null); setLokasiDipilih(null); }}
+        onKembali={() => { setKaryawanAktif(null); setLokasiDipilih(null); }}
       />
     );
   }
@@ -283,6 +298,7 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8c6239" />
       <View style={styles.topBar}>
+        <Image source={require('./png.png')} style={styles.logoHeader} />
         <View style={{ flex: 1 }}>
           <Text style={styles.topTitle}>AURA PERFUME</Text>
           <Text style={styles.topSub}>Pilih Lokasi Anda Bertugas Hari Ini</Text>
@@ -292,10 +308,10 @@ export default function App() {
           onPress={() => cekUpdateOtomatis(false)}
           disabled={sedangCekUpdate}
         >
-          <Text style={styles.btnUpdateHeaderText}>{sedangCekUpdate ? '⏳' : '🔄 Update'}</Text>
+          <Text style={styles.btnUpdateHeaderText}>{sedangCekUpdate ? '⏳' : '🔄 Perbarui'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnAdminHeader} onPress={() => setModalAdmin(true)}>
-          <Text style={styles.btnAdminHeaderText}>⚙️ Admin</Text>
+          <Text style={styles.btnAdminHeaderText}>⚙️ Pengurus</Text>
         </TouchableOpacity>
       </View>
 
@@ -320,18 +336,17 @@ export default function App() {
       <PinPadModal
         visible={!!lokasiDipilih && !karyawanAktif}
         judul={lokasiDipilih?.nama || ''}
-        subJudul="Ketuk 4 angka PIN Pribadi Anda"
-        onBatal={() => setLokasiDipilih(null)}
+        subjudul="Ketuk 4 angka PIN Pribadi Anda"
+        onClose={() => setLokasiDipilih(null)}
         onSubmitPin={verifikasiPinKaryawan}
-        onSubmitBantuan={masukModeBantuan}
       />
 
       <PinPadModal
         visible={modalAdmin}
-        judul="⚙️ SETUP ADMIN"
-        subJudul="Ketuk 4 angka PIN rahasia pemilik"
-        isAdmin={true}
-        onBatal={() => setModalAdmin(false)}
+        judul="⚙️ MASUK PENGURUS"
+        subjudul="Ketuk 4 angka PIN rahasia pemilik"
+        isAdminMode={true}
+        onClose={() => setModalAdmin(false)}
         onSubmitPin={verifikasiPinAdmin}
       />
     </SafeAreaView>
@@ -341,15 +356,16 @@ export default function App() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#faf8f5' },
   topBar: {
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingBottom: 14,
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 14,
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 12 : 16,
     backgroundColor: '#8c6239', elevation: 4
   },
-  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  topSub: { color: '#f3e5d8', fontSize: 11, marginTop: 2 },
-  btnUpdateHeader: { backgroundColor: '#27ae60', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, marginRight: 6 },
+  logoHeader: { width: 38, height: 38, borderRadius: 19, marginRight: 10, backgroundColor: '#fff' },
+  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+  topSub: { color: '#f3e5d8', fontSize: 10, marginTop: 2 },
+  btnUpdateHeader: { backgroundColor: '#27ae60', paddingHorizontal: 9, paddingVertical: 8, borderRadius: 18, marginRight: 5 },
   btnUpdateHeaderText: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
-  btnAdminHeader: { backgroundColor: '#2c2520', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: '#f5d08a' },
+  btnAdminHeader: { backgroundColor: '#2c2520', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: '#f5d08a' },
   btnAdminHeaderText: { color: '#f5d08a', fontWeight: 'bold', fontSize: 11 },
   gridContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', padding: 14, paddingBottom: 40 },
   tokoBox: { width: '48%', backgroundColor: '#fff', padding: 14, borderRadius: 10, marginBottom: 12, borderWidth: 1, borderColor: '#e5dcd2', elevation: 2 },
