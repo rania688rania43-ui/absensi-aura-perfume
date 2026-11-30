@@ -23,6 +23,7 @@ export default function AdminScreen({
   onUpdateLokasi,
   onUpdateKaryawan,
   onResponLibur,
+  onTambahLiburAdmin,
   onResetLogAbsen,
   onTolakResetLog,
   onKoreksiTelatLog,
@@ -376,10 +377,14 @@ export default function AdminScreen({
             {tab === 'LIBUR' && (
               <PanelLiburAdmin
                 daftarLibur={daftarLibur}
+                daftarKaryawan={daftarKaryawan}
+                daftarLokasi={daftarLokasi}
+                waktuSekarang={waktuSekarang}
                 onSetujuiLibur={(id) => onResponLibur(id, 'DISETUJUI')}
                 onTolakLibur={(id) => onResponLibur(id, 'DITOLAK')}
                 onSetujuiHapusLibur={(id) => onResponLibur(id, 'HAPUS_PERMANEN')}
                 onTolakHapusLibur={(id) => onResponLibur(id, 'DISETUJUI')}
+                onTambahLiburAdmin={onTambahLiburAdmin}
               />
             )}
             {tab === 'RAPOR' && (
