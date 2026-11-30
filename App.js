@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet, Text, View, TouchableOpacity, Image,
-  ScrollView, Alert, SafeAreaView, StatusBar, Platform, BackHandler
+  ScrollView, Alert, SafeAreaView, StatusBar, Platform, BackHandler, AppState
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
@@ -10,7 +10,13 @@ import KaryawanScreen from './src/screens/KaryawanScreen';
 import JadwalLiburKaryawan from './JadwalLiburKaryawan';
 import AdminScreen from './src/screens/AdminScreen';
 import PinPadModal from './src/components/PinPadModal';
-import { tarikDataDariSheets, kirimSemuaKeSheets } from './src/utils/sheetsApi';
+import {
+  tarikDataDariSheets,
+  kirimSemuaKeSheets,
+  updateLogSingleKeSheets,
+  hapusLogSingleKeSheets,
+  simpanPengaturanAdminKeSheets,
+} from './src/utils/sheetsApi';
 
 const rapikanJam = (val, fallback = '10:00') => {
   if (!val) return fallback;
@@ -32,6 +38,7 @@ export default function App() {
   const [pinAdmin, setPinAdmin] = useState(PIN_ADMIN_DEFAULT);
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
   const [sedangCekUpdate, setSedangCekUpdate] = useState(false);
+  const [sedangSyncData, setSedangSyncData] = useState(false);
 
   const [modeKaryawanAktif, setModeKaryawanAktif] = useState(false);
   const [tabKaryawan, setTabKaryawan] = useState('ABSEN');
@@ -41,12 +48,30 @@ export default function App() {
   const [karyawanLibur, setKaryawanLibur] = useState(null);
   const [modalAdmin, setModalAdmin] = useState(false);
   const [layarAdminAktif, setLayarAdminAktif] = useState(false);
+  const sedangMenulisCloud = useRef(false);
 
   useEffect(() => {
     const timer = setInterval(() => setWaktuSekarang(new Date()), 1000);
     muatDataLokal();
     cekUpdateOtomatis(true);
-    return () => clearInterval(timer);
+
+    const intervalSync = setInterval(() => {
+      if (!sedangMenulisCloud.current) {
+        segarkanDataDariCloud(true);
+      }
+    }, 15000);
+
+    const subAppState = AppState.addEventListener('change', (stateBerikut) => {
+      if (stateBerikut === 'active' && !sedangMenulisCloud.current) {
+        segarkanDataDariCloud(true);
+      }
+    });
+
+    return () => {
+      clearInterval(timer);
+      clearInterval(intervalSync);
+      subAppState.remove();
+    };
   }, []);
 
   useEffect(() => {
@@ -67,7 +92,6 @@ export default function App() {
     const sub = BackHandler.addEventListener('hardwareBackPress', tanganiTombolKembaliHp);
     return () => sub.remove();
   }, [layarAdminAktif, modalAdmin, modalPinLibur, karyawanAbsen, lokasiDipilih, modeKaryawanAktif]);
-
   const jalankanUnduhDanRestart = async () => {
     try {
       setSedangCekUpdate(true);
@@ -108,6 +132,55 @@ export default function App() {
       }
     }
   };
+
+  const terapkanDataCloud = async (cloud) => {
+    if (!cloud) return false;
+    if (Array.isArray(cloud.lokasi) && cloud.lokasi.length > 0) {
+      setDaftarLokasi(cloud.lokasi);
+      await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(cloud.lokasi));
+    }
+    if (Array.isArray(cloud.karyawan) && cloud.karyawan.length > 0) {
+      setDaftarKaryawan(cloud.karyawan);
+      await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(cloud.karyawan));
+    }
+    if (Array.isArray(cloud.absen)) {
+      setRiwayatAbsen(cloud.absen);
+      await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(cloud.absen));
+    }
+    if (Array.isArray(cloud.libur)) {
+      setDaftarLibur(cloud.libur);
+      await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(cloud.libur));
+    }
+    if (cloud.pinAdmin && /^\d{4}$/.test(String(cloud.pinAdmin).trim())) {
+      const pBaru = String(cloud.pinAdmin).trim();
+      setPinAdmin(pBaru);
+      await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', pBaru);
+    }
+    return true;
+  };
+
+  const segarkanDataDariCloud = async (modeDiam = false) => {
+    if (sedangMenulisCloud.current) return;
+    try {
+      if (!modeDiam) setSedangSyncData(true);
+      const cloud = await tarikDataDariSheets();
+      const sukses = await terapkanDataCloud(cloud);
+      if (!modeDiam) {
+        setSedangSyncData(false);
+        if (sukses) {
+          Alert.alert('Data Tersinkron ✅', 'Data cabang, karyawan, absen & jadwal libur sudah diperbarui dari catatan Google.');
+        } else {
+          Alert.alert('Gagal Sinkron', 'Periksa sambungan internet lalu coba lagi.');
+        }
+      }
+    } catch (e) {
+      if (!modeDiam) {
+        setSedangSyncData(false);
+        Alert.alert('Gagal Sinkron', 'Periksa sambungan internet lalu coba lagi.');
+      }
+    }
+  };
+
   const muatDataLokal = async () => {
     try {
       const sLok = await AsyncStorage.getItem('AURA_V3_LOKASI');
@@ -122,51 +195,44 @@ export default function App() {
       if (sPin) setPinAdmin(sPin);
 
       const cloud = await tarikDataDariSheets();
-      if (cloud) {
-        if (cloud.lokasi && cloud.lokasi.length > 0) {
-          setDaftarLokasi(cloud.lokasi);
-          await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(cloud.lokasi));
-        }
-        if (cloud.karyawan && cloud.karyawan.length > 0) {
-          setDaftarKaryawan(cloud.karyawan);
-          await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(cloud.karyawan));
-        }
-        if (cloud.absen) {
-          setRiwayatAbsen(cloud.absen);
-          await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(cloud.absen));
-        }
-        if (cloud.libur) {
-          setDaftarLibur(cloud.libur);
-          await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(cloud.libur));
-        }
-      }
+      await terapkanDataCloud(cloud);
     } catch (e) {}
+  };
+  const kirimDenganKunci = async (fnKirim) => {
+    sedangMenulisCloud.current = true;
+    try {
+      return await fnKirim();
+    } finally {
+      setTimeout(() => {
+        sedangMenulisCloud.current = false;
+      }, 2500);
+    }
   };
 
   const updateLokasi = async (list) => {
     setDaftarLokasi(list);
     await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(list));
-    kirimSemuaKeSheets(list, daftarKaryawan, riwayatAbsen, daftarLibur);
+    await kirimDenganKunci(() => kirimSemuaKeSheets(list, daftarKaryawan, riwayatAbsen, daftarLibur));
   };
 
   const updateKaryawan = async (list) => {
     setDaftarKaryawan(list);
     await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(list));
-    kirimSemuaKeSheets(daftarLokasi, list, riwayatAbsen, daftarLibur);
+    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, list, riwayatAbsen, daftarLibur));
   };
 
   const tambahLogAbsen = async (logBaru) => {
     const updated = [logBaru, ...riwayatAbsen];
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur);
+    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
   };
 
   const ajukanBanyakLiburBaru = async (listReqBaru) => {
     const updated = [...listReqBaru, ...daftarLibur];
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
-    kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated);
+    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
   };
 
   const responLiburAdmin = async (idLibur, statusBaru) => {
@@ -175,15 +241,17 @@ export default function App() {
       : daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: statusBaru } : l));
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
-    kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated);
+    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
   };
 
   const ajukanHapusLiburKaryawan = async (idLibur) => {
     const updated = daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: 'AJUKAN HAPUS' } : l));
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
+    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
     Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke Admin.');
   };
+
   const resetLogAbsenAdmin = (idLog, namaKry) => {
     Alert.alert('Reset Kunci Absen', `Hapus catatan ini agar ${namaKry} bisa foto ulang?`, [
       { text: 'Batal', style: 'cancel' },
@@ -194,20 +262,28 @@ export default function App() {
           const updated = riwayatAbsen.filter((r) => r.id !== idLog);
           setRiwayatAbsen(updated);
           await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+          await kirimDenganKunci(() => hapusLogSingleKeSheets(idLog));
         }
       }
     ]);
   };
 
   const koreksiTelatAdmin = async (idLog) => {
-    const updated = riwayatAbsen.map((r) =>
-      r.id === idLog ? { ...r, telatMenit: 0, statusTelat: 'TEPAT WAKTU', dikoreksiAdmin: true } : r
-    );
+    let itemTerkoreksi = null;
+    const updated = riwayatAbsen.map((r) => {
+      if (r.id === idLog) {
+        itemTerkoreksi = { ...r, telatMenit: 0, statusTelat: 'TEPAT WAKTU', dikoreksiAdmin: true };
+        return itemTerkoreksi;
+      }
+      return r;
+    });
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    if (itemTerkoreksi) {
+      await kirimDenganKunci(() => updateLogSingleKeSheets(itemTerkoreksi));
+    }
     Alert.alert('Terkoreksi', 'Status keterlambatan dihapus dengan catatan [Dikoreksi Admin].');
   };
-
   const tandaiTokoBukaNormal = async (toko, tanggalStr) => {
     const karyawanToko = daftarKaryawan.find((k) => k.lokasiId === toko.id && k.status !== 'RESIGN');
     const logManual = {
@@ -231,6 +307,7 @@ export default function App() {
     const updated = [logManual, ...riwayatAbsen];
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
   };
 
   const cekCocokPinKaryawan = (pinMasuk) => {
@@ -266,6 +343,7 @@ export default function App() {
     setTabKaryawan('LIBUR');
     return true;
   };
+
   const verifikasiPinAdmin = (pinMasuk) => {
     if (String(pinMasuk).trim() !== String(pinAdmin)) {
       Alert.alert('PIN Salah', 'PIN Admin tidak sesuai.');
@@ -273,6 +351,7 @@ export default function App() {
     }
     setModalAdmin(false);
     setLayarAdminAktif(true);
+    segarkanDataDariCloud(true);
     return true;
   };
 
@@ -281,9 +360,8 @@ export default function App() {
     await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(daftarKaryawan));
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(riwayatAbsen));
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(daftarLibur));
-    return await kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur);
+    return await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur));
   };
-
   if (layarAdminAktif) {
     return (
       <AdminScreen
@@ -299,7 +377,11 @@ export default function App() {
         onResetLogAbsen={resetLogAbsenAdmin}
         onKoreksiTelatLog={koreksiTelatAdmin}
         onTandaiTokoBukaNormal={tandaiTokoBukaNormal}
-        onGantiPinAdmin={async (p) => { setPinAdmin(p); await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', p); }}
+        onGantiPinAdmin={async (p) => {
+          setPinAdmin(p);
+          await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', p);
+          await kirimDenganKunci(() => simpanPengaturanAdminKeSheets(p));
+        }}
         onSimpanSemuaAdmin={simpanDanUpdateSemua}
         onTutupAdmin={() => setLayarAdminAktif(false)}
       />
@@ -327,6 +409,7 @@ export default function App() {
       />
     );
   }
+
   if (modeKaryawanAktif) {
     return (
       <SafeAreaView style={styles.container}>
@@ -342,8 +425,14 @@ export default function App() {
             <Text style={styles.topTitle}>AREA KARYAWAN</Text>
             <Text style={styles.topSub}>Pilih Absen Toko atau Jadwal Libur</Text>
           </View>
+          <TouchableOpacity
+            style={styles.btnSyncHeader}
+            onPress={() => segarkanDataDariCloud(false)}
+            disabled={sedangSyncData}
+          >
+            <Text style={styles.btnUpdateHeaderText}>{sedangSyncData ? '⏳' : '🔄 Data'}</Text>
+          </TouchableOpacity>
         </View>
-
         <View style={styles.subNavBar}>
           <TouchableOpacity
             style={[styles.subNavBtn, tabKaryawan === 'ABSEN' && styles.subNavBtnAktif]}
@@ -427,6 +516,13 @@ export default function App() {
           <Text style={styles.topSub}>Sistem Absensi & Jadwal Libur</Text>
         </View>
         <TouchableOpacity
+          style={styles.btnSyncHeader}
+          onPress={() => segarkanDataDariCloud(false)}
+          disabled={sedangSyncData}
+        >
+          <Text style={styles.btnUpdateHeaderText}>{sedangSyncData ? '⏳' : '🔄 Data'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           style={styles.btnUpdateHeader}
           onPress={() => cekUpdateOtomatis(false)}
           disabled={sedangCekUpdate}
@@ -483,7 +579,8 @@ const styles = StyleSheet.create({
   logoHeader: { width: 38, height: 38, borderRadius: 19, marginRight: 10, backgroundColor: '#fff' },
   topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
   topSub: { color: '#f3e5d8', fontSize: 11, marginTop: 2 },
-  btnUpdateHeader: { backgroundColor: '#27ae60', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18 },
+  btnSyncHeader: { backgroundColor: '#2980b9', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, marginRight: 6 },
+  btnUpdateHeader: { backgroundColor: '#27ae60', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18 },
   btnUpdateHeaderText: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
   btnBackTop: { backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   btnBackTopText: { color: '#fff', fontWeight: '800', fontSize: 12 },
