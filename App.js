@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import { DEFAULT_LOKASI, DEFAULT_KARYAWAN, PIN_ADMIN_DEFAULT } from './src/data/mockData';
 import KaryawanScreen from './src/screens/KaryawanScreen';
+import JadwalLiburKaryawan from './src/screens/JadwalLiburKaryawan';
 import AdminScreen from './src/screens/AdminScreen';
 import PinPadModal from './src/components/PinPadModal';
 import { tarikDataDariSheets, kirimSemuaKeSheets } from './src/utils/sheetsApi';
@@ -20,6 +21,8 @@ export default function App() {
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
   const [sedangCekUpdate, setSedangCekUpdate] = useState(false);
 
+  const [modeKaryawanAktif, setModeKaryawanAktif] = useState(false);
+  const [tabKaryawan, setTabKaryawan] = useState('ABSEN');
   const [lokasiDipilih, setLokasiDipilih] = useState(null);
   const [karyawanAktif, setKaryawanAktif] = useState(null);
   const [modalAdmin, setModalAdmin] = useState(false);
@@ -35,24 +38,15 @@ export default function App() {
   useEffect(() => {
     const tanganiTombolKembaliHp = () => {
       if (layarAdminAktif) return false;
-      if (modalAdmin) {
-        setModalAdmin(false);
-        return true;
-      }
-      if (karyawanAktif) {
-        setKaryawanAktif(null);
-        setLokasiDipilih(null);
-        return true;
-      }
-      if (lokasiDipilih) {
-        setLokasiDipilih(null);
-        return true;
-      }
+      if (modalAdmin) { setModalAdmin(false); return true; }
+      if (karyawanAktif) { setKaryawanAktif(null); setLokasiDipilih(null); return true; }
+      if (lokasiDipilih) { setLokasiDipilih(null); return true; }
+      if (modeKaryawanAktif) { setModeKaryawanAktif(false); setTabKaryawan('ABSEN'); return true; }
       return false;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', tanganiTombolKembaliHp);
     return () => sub.remove();
-  }, [layarAdminAktif, modalAdmin, karyawanAktif, lokasiDipilih]);
+  }, [layarAdminAktif, modalAdmin, karyawanAktif, lokasiDipilih, modeKaryawanAktif]);
 
   const jalankanUnduhDanRestart = async () => {
     try {
@@ -209,8 +203,8 @@ export default function App() {
       bulanTahun: waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
       jam: toko.jamBuka1 || '10:00',
       telatMenit: 0,
-      statusTelat: 'TEPAT WAKTU (INPUT Admin)',
-      statusRadius: 'INPUT MANUAL Admin',
+      statusTelat: 'TEPAT WAKTU (INPUT ADMIN)',
+      statusRadius: 'INPUT MANUAL ADMIN',
       alamat: 'Diinput Admin (Kendala HP Toko)',
       dikoreksiAdmin: true
     };
@@ -237,7 +231,7 @@ export default function App() {
     });
     return true;
   };
-    const verifikasiPinAdmin = (pinMasuk) => {
+  const verifikasiPinAdmin = (pinMasuk) => {
     if (String(pinMasuk).trim() !== String(pinAdmin)) {
       Alert.alert('PIN Salah', 'PIN Admin tidak sesuai.');
       return false;
@@ -287,10 +281,85 @@ export default function App() {
         daftarLibur={daftarLibur}
         waktuSekarang={waktuSekarang}
         onTambahAbsen={tambahLogAbsen}
-        onAjukanBanyakLibur={ajukanBanyakLiburBaru}
-        onAjukanHapusLibur={ajukanHapusLiburKaryawan}
         onKembali={() => { setKaryawanAktif(null); setLokasiDipilih(null); }}
       />
+    );
+  }
+
+  if (modeKaryawanAktif) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#8c6239" />
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            style={styles.btnBackTop}
+            onPress={() => { setModeKaryawanAktif(false); setTabKaryawan('ABSEN'); }}
+          >
+            <Text style={styles.btnBackTopText}>← Awal</Text>
+          </TouchableOpacity>
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <Text style={styles.topTitle}>AREA KARYAWAN</Text>
+            <Text style={styles.topSub}>Pilih Absen Toko atau Jadwal Libur</Text>
+          </View>
+        </View>
+
+        <View style={styles.subNavBar}>
+          <TouchableOpacity
+            style={[styles.subNavBtn, tabKaryawan === 'ABSEN' && styles.subNavBtnAktif]}
+            onPress={() => setTabKaryawan('ABSEN')}
+          >
+            <Text style={[styles.subNavText, tabKaryawan === 'ABSEN' && styles.subNavTextAktif]}>
+              📸 Absen
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.subNavBtn, tabKaryawan === 'LIBUR' && styles.subNavBtnAktif]}
+            onPress={() => setTabKaryawan('LIBUR')}
+          >
+            <Text style={[styles.subNavText, tabKaryawan === 'LIBUR' && styles.subNavTextAktif]}>
+              📅 Jadwal Libur
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {tabKaryawan === 'ABSEN' ? (
+          <ScrollView contentContainerStyle={styles.gridContainer}>
+            {daftarLokasi.map((lok) => {
+              const isKantor = lok.tipe === 'KANTOR';
+              return (
+                <TouchableOpacity
+                  key={lok.id}
+                  style={[styles.tokoBox, isKantor && { backgroundColor: '#f3e5d8', borderColor: '#8c6239' }]}
+                  onPress={() => setLokasiDipilih(lok)}
+                >
+                  <Text style={styles.tokoTitle}>{lok.nama}</Text>
+                  <Text style={styles.tokoSub}>
+                    {isKantor ? '🏢 Pusat & Pengganti' : `⏰ ${lok.jamBuka1}-${lok.jamTutup1} (${lok.jumlahShift} Shift)`}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        ) : (
+          <JadwalLiburKaryawan
+            daftarKaryawan={daftarKaryawan}
+            daftarLokasi={daftarLokasi}
+            riwayatAbsen={riwayatAbsen}
+            daftarLibur={daftarLibur}
+            waktuSekarang={waktuSekarang}
+            onAjukanBanyakLibur={ajukanBanyakLiburBaru}
+            onAjukanHapusLibur={ajukanHapusLiburKaryawan}
+          />
+        )}
+
+        <PinPadModal
+          visible={!!lokasiDipilih && !karyawanAktif}
+          judul={lokasiDipilih?.nama || ''}
+          subjudul="Ketuk 4 angka PIN Pribadi Anda"
+          onClose={() => setLokasiDipilih(null)}
+          onSubmitPin={verifikasiPinKaryawan}
+        />
+      </SafeAreaView>
     );
   }
 
@@ -301,7 +370,7 @@ export default function App() {
         <Image source={require('./png.png')} style={styles.logoHeader} />
         <View style={{ flex: 1 }}>
           <Text style={styles.topTitle}>AURA PERFUME</Text>
-          <Text style={styles.topSub}>Pilih Lokasi Anda Bertugas Hari Ini</Text>
+          <Text style={styles.topSub}>Sistem Absensi & Jadwal Libur</Text>
         </View>
         <TouchableOpacity
           style={styles.btnUpdateHeader}
@@ -310,41 +379,38 @@ export default function App() {
         >
           <Text style={styles.btnUpdateHeaderText}>{sedangCekUpdate ? '⏳' : '🔄 Perbarui'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.btnAdminHeader} onPress={() => setModalAdmin(true)}>
-          <Text style={styles.btnAdminHeaderText}>⚙️ Admin</Text>
-        </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.gridContainer}>
-        {daftarLokasi.map((lok) => {
-          const isKantor = lok.tipe === 'KANTOR';
-          return (
-            <TouchableOpacity
-              key={lok.id}
-              style={[styles.tokoBox, isKantor && { backgroundColor: '#f3e5d8', borderColor: '#8c6239' }]}
-              onPress={() => setLokasiDipilih(lok)}
-            >
-              <Text style={styles.tokoTitle}>{lok.nama}</Text>
-              <Text style={styles.tokoSub}>
-                {isKantor ? '🏢 Pusat & Pengganti' : `⏰ ${lok.jamBuka1}-${lok.jamTutup1} (${lok.jumlahShift} Shift)`}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.landingWrap}>
+        <Image source={require('./png.png')} style={styles.logoBesar} />
+        <Text style={styles.brandBesar}>AURA PERFUME</Text>
+        <Text style={styles.masukSebagaiLabel}>Masuk sebagai:</Text>
 
-      <PinPadModal
-        visible={!!lokasiDipilih && !karyawanAktif}
-        judul={lokasiDipilih?.nama || ''}
-        subjudul="Ketuk 4 angka PIN Pribadi Anda"
-        onClose={() => setLokasiDipilih(null)}
-        onSubmitPin={verifikasiPinKaryawan}
-      />
+        <View style={styles.roleRow}>
+          <TouchableOpacity
+            style={styles.roleBtnKaryawan}
+            onPress={() => setModeKaryawanAktif(true)}
+          >
+            <Text style={styles.roleIcon}>👤</Text>
+            <Text style={styles.roleTitle}>Karyawan</Text>
+            <Text style={styles.roleSub}>Absen & Jadwal Libur</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.roleBtnAdmin}
+            onPress={() => setModalAdmin(true)}
+          >
+            <Text style={styles.roleIcon}>⚙️</Text>
+            <Text style={styles.roleTitleAdmin}>Admin</Text>
+            <Text style={styles.roleSubAdmin}>Kendali & Laporan</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
 
       <PinPadModal
         visible={modalAdmin}
-        judul="⚙️ MASUK Admin"
-        subjudul="Ketuk 4 angka PIN rahasia pemilik"
+        judul="⚙️ MASUK ADMIN"
+        subjudul="Ketuk 4 angka PIN rahasia Admin"
         isAdminMode={true}
         onClose={() => setModalAdmin(false)}
         onSubmitPin={verifikasiPinAdmin}
@@ -356,19 +422,36 @@ export default function App() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#faf8f5' },
   topBar: {
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 14,
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingBottom: 14,
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 12 : 16,
     backgroundColor: '#8c6239', elevation: 4
   },
   logoHeader: { width: 38, height: 38, borderRadius: 19, marginRight: 10, backgroundColor: '#fff' },
-  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
-  topSub: { color: '#f3e5d8', fontSize: 10, marginTop: 2 },
-  btnUpdateHeader: { backgroundColor: '#27ae60', paddingHorizontal: 9, paddingVertical: 8, borderRadius: 18, marginRight: 5 },
+  topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  topSub: { color: '#f3e5d8', fontSize: 11, marginTop: 2 },
+  btnUpdateHeader: { backgroundColor: '#27ae60', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18 },
   btnUpdateHeaderText: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
-  btnAdminHeader: { backgroundColor: '#2c2520', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: '#f5d08a' },
-  btnAdminHeaderText: { color: '#f5d08a', fontWeight: 'bold', fontSize: 11 },
+  btnBackTop: { backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
+  btnBackTopText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  subNavBar: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#e5dcd2' },
+  subNavBtn: { flex: 1, paddingVertical: 13, alignItems: 'center' },
+  subNavBtnAktif: { borderBottomWidth: 3, borderColor: '#8c6239', backgroundColor: '#faf6f0' },
+  subNavText: { fontSize: 13, fontWeight: '800', color: '#777' },
+  subNavTextAktif: { color: '#8c6239' },
   gridContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', padding: 14, paddingBottom: 40 },
   tokoBox: { width: '48%', backgroundColor: '#fff', padding: 14, borderRadius: 10, marginBottom: 12, borderWidth: 1, borderColor: '#e5dcd2', elevation: 2 },
   tokoTitle: { fontSize: 13, fontWeight: 'bold', color: '#2c2520', marginBottom: 4 },
-  tokoSub: { fontSize: 11, color: '#8c6239' }
+  tokoSub: { fontSize: 11, color: '#8c6239' },
+  landingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  logoBesar: { width: 96, height: 96, borderRadius: 48, marginBottom: 12, backgroundColor: '#fff', elevation: 4 },
+  brandBesar: { fontSize: 22, fontWeight: '900', color: '#2c2520', letterSpacing: 1, marginBottom: 26 },
+  masukSebagaiLabel: { fontSize: 15, fontWeight: '800', color: '#5c3d1e', marginBottom: 14 },
+  roleRow: { flexDirection: 'row', gap: 14, width: '100%', maxWidth: 400 },
+  roleBtnKaryawan: { flex: 1, backgroundColor: '#8c6239', paddingVertical: 22, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', elevation: 4 },
+  roleBtnAdmin: { flex: 1, backgroundColor: '#2c2520', paddingVertical: 22, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', elevation: 4, borderWidth: 1.5, borderColor: '#f5d08a' },
+  roleIcon: { fontSize: 30, marginBottom: 8 },
+  roleTitle: { fontSize: 16, fontWeight: '900', color: '#fff' },
+  roleSub: { fontSize: 11, color: '#f3e5d8', marginTop: 4, textAlign: 'center' },
+  roleTitleAdmin: { fontSize: 16, fontWeight: '900', color: '#f5d08a' },
+  roleSubAdmin: { fontSize: 11, color: '#e5dcd2', marginTop: 4, textAlign: 'center' },
 });
