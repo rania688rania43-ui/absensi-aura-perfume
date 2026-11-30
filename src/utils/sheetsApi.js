@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImageManipulator from 'expo-image-manipulator';
 
-const DEFAULT_URL_SHEETS = 'https://' + 'script.google' + '.com/macros/s/AKfycbzQMdRqNWp6V3NZBrpi11wocZFoZwu5A2wv8Q11hVDxZkZCIj-zP-dGI-A7U-6Euo/exec';
+const DEFAULT_URL_SHEETS = 'https://' + 'script.google' + '.com/macros/s/AKfycbyfj46Enz2MkB7HxxiPO3xf-HiLfuRfTF7BZx46a-kNZDqESWkI3hAk7WS64qdTafFj/exec';
 const KEY_URL_SHEETS = '@url_sheets_aura_v3';
 const KEY_ANTREAN_OFFLINE = '@antrean_offline_aura_v2';
 
