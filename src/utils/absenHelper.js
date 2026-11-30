@@ -13,9 +13,10 @@ export function normalisasiTanggalStr(tglStr) {
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
   const cocokSlash = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
   if (cocokSlash) {
-    const hari = cocokSlash.padStart(2, '0');
-    const bulan = cocokSlash.padStart(2, '0');
-    const tahun = cocokSlash.length === 2 ? `20${cocokSlash}` : cocokSlash;
+export function keMenit(jamStr) {
+  const bagian = String(jamStr || '00:00').split(':');
+  return Number(bagian || 0) * 60 + Number(bagian || 0);
+}
     return `${tahun}-${bulan}-${hari}`;
   }
   return s;
