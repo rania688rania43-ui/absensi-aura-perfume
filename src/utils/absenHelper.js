@@ -68,7 +68,6 @@ export function keMenit(jamStr) {
   const menit = Number(bagian.at(1)) || 0;
   return jam * 60 + menit;
 }
-
 export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup, toleransiMenit = 0) {
   const mSkrg = keMenit(jamSekarang);
   const mBuka = keMenit(jamBuka);
@@ -100,31 +99,77 @@ export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup, tolera
   return { telatMenit: 0, statusTelat: 'CLOSING NORMAL', diLuarJam: false };
 }
 
-export function hitungRaporKaryawan(karyawan, daftarAbsen, daftarLibur) {
-  const absenK = (daftarAbsen || []).filter((a) => a.karyawanId === karyawan.id);
-  const liburDisetujui = (daftarLibur || []).filter(
-    (l) => l.karyawanId === karyawan.id && (l.status === 'DISETUJUI' || l.status === 'AJUKAN HAPUS')
+export function hitungRaporKaryawan(karyawan, daftarAbsen, daftarLibur, tahunBulanPrefix = null) {
+  const skr = new Date();
+  const prefixBaku =
+    tahunBulanPrefix && /^\d{4}-\d{2}$/.test(String(tahunBulanPrefix))
+      ? String(tahunBulanPrefix)
+      : `${skr.getFullYear()}-${String(skr.getMonth() + 1).padStart(2, '0')}`;
+
+  const absenBulanIni = (daftarAbsen || []).filter(
+    (a) =>
+      String(a.karyawanId) === String(karyawan.id) &&
+      normalisasiTanggalStr(a.tanggal).startsWith(prefixBaku)
   );
-  const absenMasuk = absenK.filter((a) => a.jenis === 'BUKA TOKO' || a.jenis === 'MASUK KANTOR');
-  const hariHadir = new Set(absenMasuk.map((a) => normalisasiTanggalStr(a.tanggal))).size;
-  const totalTelatMenit = absenMasuk.reduce((acc, a) => acc + (Number(a.telatMenit) || 0), 0);
-  const kaliTelat = absenMasuk.filter((a) => (Number(a.telatMenit) || 0) > 0).length;
-  const jumlahTepatWaktu = Math.max(0, absenMasuk.length - kaliTelat);
-  const kuotaLibur = Number(karyawan.kuotaLibur ?? karyawan.jatahLibur) || 3;
-  const sisaLibur = Math.max(0, kuotaLibur - liburDisetujui.length);
+  const absenMasukBulan = absenBulanIni.filter(
+    (a) => a.jenis === 'BUKA TOKO' || a.jenis === 'MASUK KANTOR'
+  );
+  const absenClosingBulan = absenBulanIni.filter(
+    (a) => a.jenis === 'CLOSING TOKO' || a.jenis === 'PULANG KANTOR'
+  );
+
+  const liburBulan = (daftarLibur || []).filter(
+    (l) =>
+      String(l.karyawanId) === String(karyawan.id) &&
+      (l.status === 'DISETUJUI' || l.status === 'AJUKAN HAPUS') &&
+      normalisasiTanggalStr(l.tanggalDiminta || l.tanggal).startsWith(prefixBaku)
+  );
+
+  const hariMasuk = new Set(absenMasukBulan.map((a) => normalisasiTanggalStr(a.tanggal))).size;
+  const hariLibur = new Set(liburBulan.map((l) => normalisasiTanggalStr(l.tanggalDiminta || l.tanggal))).size;
+
+  const [thnStr, blnStr] = prefixBaku.split('-');
+  const thnNum = Number(thnStr);
+  const blnNum = Number(blnStr);
+  const totalHariBulan = new Date(thnNum, blnNum, 0).getDate();
+  const isBulanIni = thnNum === skr.getFullYear() && blnNum === skr.getMonth() + 1;
+  const isBulanDepan = thnNum > skr.getFullYear() || (thnNum === skr.getFullYear() && blnNum > skr.getMonth() + 1);
+  const hariBerjalan = isBulanDepan ? 0 : isBulanIni ? skr.getDate() : totalHariBulan;
+
+  const tidakMasukTotal = Math.max(0, hariBerjalan - hariMasuk);
+  const alphaTanpaKeterangan = Math.max(0, tidakMasukTotal - hariLibur);
+
+  const kaliTelat = absenMasukBulan.filter((a) => (Number(a.telatMenit) || 0) > 0 && !a.dikoreksiAdmin).length;
+  const jumlahOntime = Math.max(0, absenMasukBulan.length - kaliTelat);
+  const totalTelatMenit = absenMasukBulan.reduce(
+    (acc, a) => acc + (a.dikoreksiAdmin ? 0 : Number(a.telatMenit) || 0),
+    0
+  );
+  const kaliTutupCepat = absenClosingBulan.filter(
+    (a) => !a.dikoreksiAdmin && String(a.statusTelat || '').toUpperCase().includes('PULANG AWAL')
+  ).length;
+
   const skorDisiplin =
-    absenMasuk.length === 0 ? 100 : Math.max(0, Math.round(100 - kaliTelat * 5 - totalTelatMenit * 0.2));
+    absenMasukBulan.length === 0
+      ? 100
+      : Math.max(0, Math.round(100 - kaliTelat * 5 - kaliTutupCepat * 3 - totalTelatMenit * 0.2));
 
   return {
-    hariHadir,
-    totalHadir: hariHadir,
-    jumlahTepatWaktu,
-    totalTelatMenit,
+    hariHadir: hariMasuk,
+    totalHadir: hariMasuk,
+    tidakMasukTotal,
+    liburTerpakai: hariLibur,
+    alphaTanpaKeterangan,
+    jumlahTepatWaktu: jumlahOntime,
+    jumlahOntime,
     kaliTelat,
     jumlahTerlambat: kaliTelat,
-    kuotaLibur,
-    liburTerpakai: liburDisetujui.length,
-    sisaLibur,
+    kaliTutupCepat,
+    totalTelatMenit,
+    totalMenitTelat: totalTelatMenit,
+    kuotaLibur: Number(karyawan.kuotaLibur ?? 3) || 3,
+    sisaLibur: Math.max(0, (Number(karyawan.kuotaLibur ?? 3) || 3) - hariLibur),
     skorDisiplin,
+    logBulanIni: absenBulanIni,
   };
 }
