@@ -2,19 +2,12 @@ import React, { useState } from 'react';
 import {
   StyleSheet, Text, View, TouchableOpacity, ScrollView, Image, Modal
 } from 'react-native';
-import { formatTanggalBaku, formatTanggalTampil, normalisasiTanggalStr } from '../utils/absenHelper';
-
-const rapikanJam = (val, fallback = '10:00') => {
-  if (!val) return fallback;
-  const str = String(val).trim();
-  if (str.includes('T')) {
-    const d = new Date(str);
-    if (!isNaN(d.getTime())) {
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    }
-  }
-  return str.slice(0, 5);
-};
+import {
+  formatTanggalBaku,
+  formatTanggalTampil,
+  formatJamBersih,
+  normalisasiTanggalStr,
+} from '../utils/absenHelper';
 
 export function PanelCabangAdmin({
   daftarLokasi,
@@ -24,10 +17,21 @@ export function PanelCabangAdmin({
   waktuSekarang,
   onKoreksiTepatWaktu,
   onResetAbsenLog,
-  onTandaiTokoBukaNormal
+  onTandaiTokoBukaNormal,
+  onModeDetailCabang,
 }) {
   const [cabangDipilih, setCabangDipilih] = useState(null);
   const [fotoModal, setFotoModal] = useState(null);
+
+  const bukaDetailCabang = (idLok) => {
+    setCabangDipilih(idLok);
+    if (onModeDetailCabang) onModeDetailCabang(true);
+  };
+
+  const tutupDetailCabang = () => {
+    setCabangDipilih(null);
+    if (onModeDetailCabang) onModeDetailCabang(false);
+  };
 
   const tglBakuHariIni = formatTanggalBaku(waktuSekarang);
   const tglTampilHariIni = formatTanggalTampil(tglBakuHariIni);
@@ -35,7 +39,9 @@ export function PanelCabangAdmin({
 
   const getStatusCabang = (lok) => {
     const logHariIni = (riwayatAbsen || []).filter(
-      (r) => r.lokasiId === lok.id && normalisasiTanggalStr(r.tanggal) === tglBakuHariIni
+      (r) =>
+        String(r.lokasiId) === String(lok.id) &&
+        normalisasiTanggalStr(r.tanggal) === tglBakuHariIni
     );
     const logBuka = logHariIni.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
     const logClosing = logHariIni.find((r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR');
@@ -59,7 +65,7 @@ export function PanelCabangAdmin({
       return { warna: '#27ae60', status: 'Buka Normal', logBuka, logClosing: null };
     }
 
-    const jamJadwal = rapikanJam(lok.jamBuka1, '10:00');
+    const jamJadwal = formatJamBersih(lok.jamBuka1, '10:00');
     if (jamSekarang > jamJadwal) {
       return { warna: '#c0392b', status: 'Belum Buka', logBuka: null, logClosing: null };
     }
@@ -67,16 +73,24 @@ export function PanelCabangAdmin({
   };
 
   if (cabangDipilih) {
-    const lok = daftarLokasi.find((l) => l.id === cabangDipilih) || daftarLokasi.at(0);
+    const lok = daftarLokasi.find((l) => String(l.id) === String(cabangDipilih)) || daftarLokasi.at(0);
     const st = getStatusCabang(lok);
-    const kryToko = daftarKaryawan.filter((k) => k.lokasiId === lok.id && k.status !== 'RESIGN');
-    const logCabang = riwayatAbsen.filter((r) => r.lokasiId === lok.id).slice(0, 15);
-    const liburCabang = daftarLibur.filter((l) => l.lokasiId === lok.id && l.status === 'DISETUJUI');
-    const jamBuka = rapikanJam(lok.jamBuka1, '10:00');
-    const jamTutup = rapikanJam(lok.jamTutup1, '22:00');
+    const kryToko = daftarKaryawan.filter(
+      (k) =>
+        (String(k.lokasiId) === String(lok.id) || String(k.lokasiId) === String(lok.nama)) &&
+        k.status !== 'RESIGN'
+    );
+    const logCabang = (riwayatAbsen || [])
+      .filter((r) => String(r.lokasiId) === String(lok.id))
+      .slice(0, 15);
+    const liburCabang = (daftarLibur || []).filter(
+      (l) => String(l.lokasiId) === String(lok.id) && l.status === 'DISETUJUI'
+    );
+    const jamBuka = formatJamBersih(lok.jamBuka1, '10:00');
+    const jamTutup = formatJamBersih(lok.jamTutup1, '22:00');
     return (
       <View>
-        <TouchableOpacity style={styles.btnBack} onPress={() => setCabangDipilih(null)}>
+        <TouchableOpacity style={styles.btnBack} onPress={tutupDetailCabang}>
           <Text style={styles.btnBackText}>← Kembali ke Daftar Lokasi</Text>
         </TouchableOpacity>
 
@@ -93,10 +107,10 @@ export function PanelCabangAdmin({
           </Text>
           {liburCabang.length > 0 && (
             <Text style={[styles.sub, { color: '#8c6239', fontWeight: 'bold', marginTop: 4 }]}>
-              📅 Jadwal Libur Disetujui: {liburCabang.map((l) => `${l.karyawanNama || l.namaKaryawan} (${l.tanggalDiminta || l.tanggal})`).join(', ')}
+              📅 Jadwal Libur Disetujui: {liburCabang.map((l) => `${l.karyawanNama || l.namaKaryawan} (${formatTanggalTampil(l.tanggalDiminta || l.tanggal)})`).join(', ')}
             </Text>
           )}
-          {!st.logBuka && lok.tipe !== 'KANTOR' && (
+          {!st.logBuka && lok.tipe !== 'KANTOR' && lok.tipe !== 'PUSAT' && (
             <TouchableOpacity
               style={[styles.btnHijau, { marginTop: 10 }]}
               onPress={() => onTandaiTokoBukaNormal(lok, tglBakuHariIni)}
@@ -107,36 +121,45 @@ export function PanelCabangAdmin({
         </View>
 
         <Text style={styles.sectionTitle}>Riwayat & Bukti Foto ({logCabang.length})</Text>
-        {logCabang.map((r) => (
-          <View key={r.id} style={styles.logCard}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.bold}>{r.jenis} — {r.karyawan || r.karyawanNama}</Text>
-              <Text style={styles.sub}>{formatTanggalTampil(r.tanggal)} | {r.jam}</Text>
-            </View>
-            <Text style={styles.sub}>Status: {r.statusTelat} | {r.statusRadius}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-              {(r.fotoTokoUri || r.fotoUri || r.fotoWajahUri) && (
-                <TouchableOpacity style={[styles.chip, { backgroundColor: '#2980b9' }]} onPress={() => setFotoModal(r)}>
-                  <Text style={styles.chipWhite}>🖼️ Lihat Foto</Text>
-                </TouchableOpacity>
+        {logCabang.map((r) => {
+          const namaKry = r.karyawan || r.karyawanNama || 'Karyawan';
+          const jamBersih = formatJamBersih(r.jamServer || r.jam, '00:00');
+          return (
+            <View key={r.id} style={styles.logCard}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.bold}>{r.jenis} — {namaKry}</Text>
+                <Text style={styles.sub}>{formatTanggalTampil(r.tanggal)} | {jamBersih}</Text>
+              </View>
+              <Text style={styles.sub}>Status: {r.statusTelat} | {r.statusRadius}</Text>
+              {r.statusReset === 'AJUKAN_RESET' && (
+                <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#c0392b', marginTop: 3 }}>
+                  🔔 Karyawan mengajukan reset kunci absen
+                </Text>
               )}
-              {Number(r.telatMenit) > 0 && !r.dikoreksiAdmin && (
-                <TouchableOpacity style={[styles.chip, { backgroundColor: '#27ae60' }]} onPress={() => onKoreksiTepatWaktu(r.id)}>
-                  <Text style={styles.chipWhite}>✅ Koreksi Tepat Waktu</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                {(r.fotoTokoUri || r.fotoUri || r.fotoWajahUri) && (
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#2980b9' }]} onPress={() => setFotoModal(r)}>
+                    <Text style={styles.chipWhite}>🖼️ Lihat Foto</Text>
+                  </TouchableOpacity>
+                )}
+                {Number(r.telatMenit) > 0 && !r.dikoreksiAdmin && (
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#27ae60' }]} onPress={() => onKoreksiTepatWaktu(r.id)}>
+                    <Text style={styles.chipWhite}>✅ Koreksi Tepat Waktu</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResetAbsenLog(r.id, namaKry)}>
+                  <Text style={styles.chipWhite}>🔄 Reset Kunci Absen</Text>
                 </TouchableOpacity>
-              )}
-              <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResetAbsenLog(r.id)}>
-                <Text style={styles.chipWhite}>🔄 Reset Kunci Absen</Text>
-              </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
 
         <Modal visible={!!fotoModal} transparent animationType="fade">
           <View style={styles.modalBg}>
             <View style={styles.modalCard}>
               <Text style={styles.title}>{fotoModal?.jenis} — {fotoModal?.karyawan || fotoModal?.karyawanNama}</Text>
-              <Text style={styles.sub}>{formatTanggalTampil(fotoModal?.tanggal)} Jam {fotoModal?.jam}</Text>
+              <Text style={styles.sub}>{formatTanggalTampil(fotoModal?.tanggal)} Jam {formatJamBersih(fotoModal?.jamServer || fotoModal?.jam, '00:00')}</Text>
               {(fotoModal?.fotoTokoUri || fotoModal?.fotoUri) ? (
                 <Image source={{ uri: fotoModal.fotoTokoUri || fotoModal.fotoUri }} style={styles.img} />
               ) : null}
@@ -164,14 +187,16 @@ export function PanelCabangAdmin({
       </View>
       {daftarLokasi.map((lok) => {
         const st = getStatusCabang(lok);
-        const jamJadwal = rapikanJam(lok.jamBuka1, '10:00');
+        const jamJadwal = formatJamBersih(lok.jamBuka1, '10:00');
+        const jamBukaStr = formatJamBersih(st.logBuka?.jamServer || st.logBuka?.jam, '-');
+        const jamClosingStr = formatJamBersih(st.logClosing?.jamServer || st.logClosing?.jam, '-');
         const detailSub = st.logClosing
-          ? `${st.status} • Buka ${st.logBuka?.jam || '-'} | Closing ${st.logClosing.jam}`
+          ? `${st.status} • Buka ${jamBukaStr} | Closing ${jamClosingStr}`
           : st.logBuka
-          ? `${st.status} • Buka ${st.logBuka.jam} (${st.logBuka.karyawan || st.logBuka.karyawanNama})`
+          ? `${st.status} • Buka ${jamBukaStr} (${st.logBuka.karyawan || st.logBuka.karyawanNama})`
           : `${st.status} • Jadwal ${jamJadwal}`;
         return (
-          <TouchableOpacity key={lok.id} style={styles.cabangCard} onPress={() => setCabangDipilih(lok.id)}>
+          <TouchableOpacity key={lok.id} style={styles.cabangCard} onPress={() => bukaDetailCabang(lok.id)}>
             <View style={{ flex: 1 }}>
               <Text style={styles.bold}>{lok.nama}</Text>
               <Text style={styles.sub}>{detailSub}</Text>
@@ -197,22 +222,26 @@ export function PanelKoreksiPerTanggal({
       {logTerbaru.length === 0 ? (
         <Text style={styles.sub}>Belum ada data absensi masuk.</Text>
       ) : (
-        logTerbaru.map((r) => (
-          <View key={r.id} style={styles.logCard}>
-            <Text style={styles.bold}>{r.namaLokasi || r.lokasiNama} — {r.jenis} ({r.karyawan || r.karyawanNama})</Text>
-            <Text style={styles.sub}>{formatTanggalTampil(r.tanggal)} Jam {r.jam} | {r.statusTelat}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-              {Number(r.telatMenit) > 0 && !r.dikoreksiAdmin && (
-                <TouchableOpacity style={[styles.chip, { backgroundColor: '#27ae60' }]} onPress={() => onKoreksiTepatWaktu(r.id)}>
-                  <Text style={styles.chipWhite}>✅ Koreksi Telat</Text>
+        logTerbaru.map((r) => {
+          const namaKry = r.karyawan || r.karyawanNama || 'Karyawan';
+          const jamBersih = formatJamBersih(r.jamServer || r.jam, '00:00');
+          return (
+            <View key={r.id} style={styles.logCard}>
+              <Text style={styles.bold}>{r.namaLokasi || r.lokasiNama} — {r.jenis} ({namaKry})</Text>
+              <Text style={styles.sub}>{formatTanggalTampil(r.tanggal)} Jam {jamBersih} | {r.statusTelat}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                {Number(r.telatMenit) > 0 && !r.dikoreksiAdmin && (
+                  <TouchableOpacity style={[styles.chip, { backgroundColor: '#27ae60' }]} onPress={() => onKoreksiTepatWaktu(r.id)}>
+                    <Text style={styles.chipWhite}>✅ Koreksi Telat</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResetAbsenLog(r.id, namaKry)}>
+                  <Text style={styles.chipWhite}>🔄 Reset Absen</Text>
                 </TouchableOpacity>
-              )}
-              <TouchableOpacity style={[styles.chip, { backgroundColor: '#c0392b' }]} onPress={() => onResetAbsenLog(r.id)}>
-                <Text style={styles.chipWhite}>🔄 Reset Absen</Text>
-              </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        ))
+          );
+        })
       )}
     </View>
   );
