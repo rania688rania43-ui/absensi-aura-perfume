@@ -250,20 +250,52 @@ export default function App() {
     Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke Admin.');
   };
 
-  const resetLogAbsenAdmin = (idLog, namaKry) => {
-    Alert.alert('Reset Kunci Absen', `Hapus catatan ini agar ${namaKry} bisa foto ulang?`, [
+  const eksekusiHapusLog = async (idLog, namaKry) => {
+    const updated = riwayatAbsen.filter((r) => r.id !== idLog);
+    setRiwayatAbsen(updated);
+    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    await kirimDenganKunci(() => hapusLogSingleKeSheets(idLog));
+    Alert.alert('Kunci Absen Direset ✅', `Catatan absen ${namaKry || 'karyawan'} telah dihapus. Tombol absen di HP karyawan sudah terbuka kembali.`);
+  };
+
+  const resetLogAbsenAdmin = (idLog, namaKry, langsung = false) => {
+    if (langsung || Platform.OS === 'web') {
+      eksekusiHapusLog(idLog, namaKry);
+      return;
+    }
+    Alert.alert('Reset Kunci Absen', `Hapus catatan ini agar ${namaKry || 'karyawan'} bisa foto ulang?`, [
       { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: async () => {
-          const updated = riwayatAbsen.filter((r) => r.id !== idLog);
-          setRiwayatAbsen(updated);
-          await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-          await kirimDenganKunci(() => hapusLogSingleKeSheets(idLog));
-        }
-      }
+      { text: 'Hapus & Buka Kunci', style: 'destructive', onPress: () => eksekusiHapusLog(idLog, namaKry) }
     ]);
+  };
+
+  const tolakResetLogAdmin = async (idLog) => {
+    let itemDiubah = null;
+    const updated = riwayatAbsen.map((r) => {
+      if (r.id === idLog) {
+        itemDiubah = { ...r, statusReset: '' };
+        return itemDiubah;
+      }
+      return r;
+    });
+    setRiwayatAbsen(updated);
+    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    if (itemDiubah) await kirimDenganKunci(() => updateLogSingleKeSheets(itemDiubah));
+  };
+
+  const ajukanResetAbsenKaryawan = async (idLog) => {
+    let itemDiubah = null;
+    const updated = riwayatAbsen.map((r) => {
+      if (r.id === idLog) {
+        itemDiubah = { ...r, statusReset: 'AJUKAN_RESET' };
+        return itemDiubah;
+      }
+      return r;
+    });
+    setRiwayatAbsen(updated);
+    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    if (itemDiubah) await kirimDenganKunci(() => updateLogSingleKeSheets(itemDiubah));
+    Alert.alert('Terkirim ke Admin 🔔', 'Permintaan reset kunci absen sudah masuk ke Pusat Notifikasi Admin.');
   };
 
   const koreksiTelatAdmin = async (idLog) => {
@@ -373,6 +405,7 @@ export default function App() {
         onUpdateKaryawan={updateKaryawan}
         onResponLibur={responLiburAdmin}
         onResetLogAbsen={resetLogAbsenAdmin}
+        onTolakResetLog={tolakResetLogAdmin}
         onKoreksiTelatLog={koreksiTelatAdmin}
         onTandaiTokoBukaNormal={tandaiTokoBukaNormal}
         onGantiPinAdmin={async (p) => {
@@ -403,6 +436,7 @@ export default function App() {
         daftarLibur={daftarLibur}
         waktuSekarang={waktuSekarang}
         onTambahAbsen={tambahLogAbsen}
+        onAjukanResetAbsen={ajukanResetAbsenKaryawan}
         onKembali={() => { setKaryawanAbsen(null); setLokasiDipilih(null); }}
       />
     );
