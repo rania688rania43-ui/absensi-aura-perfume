@@ -444,6 +444,8 @@ export default function AdminScreen({
                     mode="SISTEM"
                     pinAdmin={pinAdmin}
                     onGantiPinAdmin={onGantiPinAdmin}
+                    onUpdateLokasi={onUpdateLokasi}
+                    onUpdateKaryawan={onUpdateKaryawan}
                     riwayatAbsen={riwayatAbsen}
                     daftarKaryawan={daftarKaryawan}
                     daftarLokasi={daftarLokasi}
