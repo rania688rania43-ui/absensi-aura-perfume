@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImageManipulator from 'expo-image-manipulator';
 
-const DEFAULT_URL_SHEETS = 'https://google.com';
+const DEFAULT_URL_SHEETS = 'https://' + 'script.google' + '.com/macros/s/AKfycbzQMdRqNWp6V3NZBrpi11wocZFoZwu5A2wv8Q11hVDxZkZCIj-zP-dGI-A7U-6Euo/exec';
 const KEY_URL_SHEETS = '@url_sheets_aura_v3';
 const KEY_ANTREAN_OFFLINE = '@antrean_offline_aura_v2';
 
@@ -23,6 +23,7 @@ export async function postKeSheets(payload) {
   const urlAktif = await ambilUrlSheets();
   const res = await fetch(urlAktif, {
     method: 'POST',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload),
   });
@@ -170,10 +171,13 @@ export async function tarikDataDariSheets() {
   try {
     const urlAktif = await ambilUrlSheets();
     await prosesAntreanOffline();
-    const res = await fetch(`${urlAktif}?t=${Date.now()}`, { method: 'GET' });
+    const res = await fetch(`${urlAktif}?t=${Date.now()}`, { method: 'GET', redirect: 'follow' });
     const teks = await res.text();
     const json = JSON.parse(teks);
     if (!json || typeof json !== 'object') return null;
+    if (json.pengaturan && json.pengaturan.pinAdmin) {
+      json.pinAdmin = String(json.pengaturan.pinAdmin);
+    }
     if (Array.isArray(json.absen)) {
       json.absen = json.absen.map((item) => ({
         ...item,
