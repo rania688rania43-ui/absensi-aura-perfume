@@ -224,6 +224,8 @@ export function PanelKaryawanAdmin({
   onTambahKaryawan,
   onHapusKaryawan,
 }) {
+  const [kryPilihCabang, setKryPilihCabang] = useState(null);
+
   const ubahField = (idKry, field, nilai) => {
     const updated = (daftarKaryawan || []).map((k) =>
       k.id === idKry ? { ...k, [field]: nilai } : k
@@ -240,41 +242,78 @@ export function PanelKaryawanAdmin({
         </TouchableOpacity>
       </View>
 
-      {(daftarKaryawan || []).map((k) => (
-        <View key={k.id} style={styles.card}>
-          <Text style={styles.label}>NAMA KARYAWAN:</Text>
-          <TextInput
-            style={styles.input}
-            value={String(k.nama || '')}
-            onChangeText={(v) => ubahField(k.id, 'nama', v)}
-          />
-          <Text style={styles.label}>PIN (4 ANGKA):</Text>
-          <TextInput
-            style={styles.input}
-            keyboardType="numeric"
-            maxLength={4}
-            value={String(k.pin || '')}
-            onChangeText={(v) => ubahField(k.id, 'pin', v)}
-          />
-          <Text style={styles.label}>CABANG UTAMA:</Text>
-          <View style={styles.lokWrap}>
-            {(daftarLokasi || []).map((l) => (
-              <TouchableOpacity
-                key={l.id}
-                style={[styles.lokChip, String(k.lokasiId) === String(l.id) && styles.lokChipAktif]}
-                onPress={() => ubahField(k.id, 'lokasiId', l.id)}
-              >
-                <Text style={[styles.lokChipText, String(k.lokasiId) === String(l.id) && { color: '#fff' }]}>
-                  {l.nama}
-                </Text>
-              </TouchableOpacity>
-            ))}
+      {(daftarKaryawan || []).map((k) => {
+        const lokCocok = (daftarLokasi || []).find(
+          (l) => String(l.id) === String(k.lokasiId) || String(l.nama) === String(k.lokasiId)
+        );
+        return (
+          <View key={k.id} style={styles.card}>
+            <Text style={styles.label}>NAMA KARYAWAN:</Text>
+            <TextInput
+              style={styles.input}
+              value={String(k.nama || '')}
+              onChangeText={(v) => ubahField(k.id, 'nama', v)}
+            />
+            <Text style={styles.label}>PIN (4 ANGKA):</Text>
+            <TextInput
+              style={styles.input}
+              keyboardType="numeric"
+              maxLength={4}
+              value={String(k.pin || '')}
+              onChangeText={(v) => ubahField(k.id, 'pin', v)}
+            />
+            <Text style={styles.label}>CABANG UTAMA:</Text>
+            <TouchableOpacity
+              style={styles.selectBox}
+              onPress={() => setKryPilihCabang(k)}
+            >
+              <Text style={styles.selectBoxText}>
+                📍 {lokCocok ? lokCocok.nama : (k.lokasiId || 'Pilih Cabang Utama')}
+              </Text>
+              <Text style={styles.selectBoxArrow}>▼</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.btnHapus} onPress={() => onHapusKaryawan(k.id, k.nama)}>
+              <Text style={styles.btnHapusText}>🗑️ Hapus Karyawan</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.btnHapus} onPress={() => onHapusKaryawan(k.id, k.nama)}>
-            <Text style={styles.btnHapusText}>🗑️ Hapus Karyawan</Text>
-          </TouchableOpacity>
+        );
+      })}
+
+      {kryPilihCabang && (
+        <View style={styles.overlayPopup}>
+          <View style={styles.popupCard}>
+            <Text style={styles.sectionTitle}>Pilih Cabang Utama untuk {kryPilihCabang.nama}</Text>
+            <View style={{ marginTop: 8, maxHeight: 340 }}>
+              {(daftarLokasi || []).map((l) => {
+                const aktif =
+                  String(kryPilihCabang.lokasiId) === String(l.id) ||
+                  String(kryPilihCabang.lokasiId) === String(l.nama);
+                return (
+                  <TouchableOpacity
+                    key={l.id}
+                    style={[styles.popupItem, aktif && styles.popupItemAktif]}
+                    onPress={() => {
+                      ubahField(kryPilihCabang.id, 'lokasiId', l.id);
+                      setKryPilihCabang(null);
+                    }}
+                  >
+                    <Text style={[styles.popupItemText, aktif && { color: '#fff' }]}>
+                      {aktif ? '✓ ' : ''}{l.nama}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <TouchableOpacity
+              style={[styles.btnHapus, { alignSelf: 'stretch', alignItems: 'center', marginTop: 12 }]}
+              onPress={() => setKryPilihCabang(null)}
+            >
+              <Text style={styles.btnHapusText}>Tutup</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      ))}
+      )}
     </View>
   );
 }
@@ -314,6 +353,14 @@ const styles = StyleSheet.create({
   lokChip: { backgroundColor: '#ede4da', paddingVertical: 5, paddingHorizontal: 8, borderRadius: 6 },
   lokChipAktif: { backgroundColor: '#8c6239' },
   lokChipText: { fontSize: 11, fontWeight: 'bold', color: '#5c4033' },
+    selectBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#faf8f5', borderWidth: 1, borderColor: '#8c6239', borderRadius: 8, padding: 11, marginTop: 2 },
+  selectBoxText: { fontSize: 13, fontWeight: 'bold', color: '#2c2520' },
+  selectBoxArrow: { fontSize: 12, color: '#8c6239', fontWeight: 'bold' },
+  overlayPopup: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.65)', padding: 14, borderRadius: 12, zIndex: 99 },
+  popupCard: { backgroundColor: '#fff', padding: 14, borderRadius: 12, elevation: 6 },
+  popupItem: { padding: 11, borderRadius: 8, backgroundColor: '#faf8f5', marginBottom: 6, borderWidth: 1, borderColor: '#e5dcd2' },
+  popupItemAktif: { backgroundColor: '#8c6239', borderColor: '#8c6239' },
+  popupItemText: { fontSize: 13, fontWeight: 'bold', color: '#2c2520' },
   btnHapus: { marginTop: 10, alignSelf: 'flex-start', backgroundColor: '#fdecea', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6 },
   btnHapusText: { color: '#c0392b', fontSize: 11, fontWeight: 'bold' },
 });
