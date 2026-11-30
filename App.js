@@ -114,14 +114,12 @@ export default function App() {
       const cek = await Updates.checkForUpdateAsync();
       setSedangCekUpdate(false);
       if (cek.isAvailable) {
-        Alert.alert(
-          '🔔 Pembaruan Aplikasi Tersedia',
-          'Versi terbaru sistem absensi sudah siap. Ketuk Perbarui Sekarang untuk memperbarui otomatis.',
-          [
-            { text: 'Nanti', style: 'cancel' },
-            { text: '🔄 Perbarui Sekarang', onPress: jalankanUnduhDanRestart }
-          ]
-        );
+        if (modeDiam) {
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+          return;
+        }
+        await jalankanUnduhDanRestart();
       } else if (!modeDiam) {
         Alert.alert('Sudah Terbaru', 'Aplikasi di HP Anda sudah memakai versi paling baru.');
       }
