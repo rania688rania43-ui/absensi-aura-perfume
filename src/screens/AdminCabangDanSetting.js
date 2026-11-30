@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  StyleSheet, Text, View, TouchableOpacity, ScrollView, Image, Modal
+  StyleSheet, Text, View, TouchableOpacity, ScrollView, Image, Modal, BackHandler
 } from 'react-native';
 import {
   formatTanggalBaku,
@@ -32,6 +32,22 @@ export function PanelCabangAdmin({
     setCabangDipilih(null);
     if (onModeDetailCabang) onModeDetailCabang(false);
   };
+
+  useEffect(() => {
+    const tanganiBackCabang = () => {
+      if (fotoModal) {
+        setFotoModal(null);
+        return true;
+      }
+      if (cabangDipilih) {
+        tutupDetailCabang();
+        return true;
+      }
+      return false;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', tanganiBackCabang);
+    return () => sub.remove();
+  }, [cabangDipilih, fotoModal]);
 
   const tglBakuHariIni = formatTanggalBaku(waktuSekarang);
   const tglTampilHariIni = formatTanggalTampil(tglBakuHariIni);
@@ -155,7 +171,7 @@ export function PanelCabangAdmin({
           );
         })}
 
-        <Modal visible={!!fotoModal} transparent animationType="fade">
+        <Modal visible={!!fotoModal} transparent animationType="fade" onRequestClose={() => setFotoModal(null)}>
           <View style={styles.modalBg}>
             <View style={styles.modalCard}>
               <Text style={styles.title}>{fotoModal?.jenis} — {fotoModal?.karyawan || fotoModal?.karyawanNama}</Text>
