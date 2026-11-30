@@ -26,6 +26,7 @@ const cocokkanTanggal = (strTgl, hari, bulan1, tahun) => {
 };
 
 export default function JadwalLiburKaryawan({
+  karyawanAktif = null,
   daftarKaryawan = [],
   daftarLokasi = [],
   riwayatAbsen = [],
@@ -35,7 +36,7 @@ export default function JadwalLiburKaryawan({
   onAjukanHapusLibur,
 }) {
   const karyawanAktifList = daftarKaryawan.filter((k) => k.status !== 'RESIGN');
- const [karyawanDipilihId, setKaryawanDipilihId] = useState(karyawanAktifList.at(0)?.id || '');
+  const [karyawanDipilihId, setKaryawanDipilihId] = useState(karyawanAktif?.id || karyawanAktifList.at(0)?.id || '');
   const [modalPilihNama, setModalPilihNama] = useState(false);
   const [modalPilihTanggal, setModalPilihTanggal] = useState(false);
   const [bulanKalender, setBulanKalender] = useState(waktuSekarang.getMonth());
@@ -44,7 +45,7 @@ export default function JadwalLiburKaryawan({
   const [jenisPengajuan, setJenisPengajuan] = useState('Libur Rutin');
   const [keteranganTambahan, setKeteranganTambahan] = useState('');
 
-const karyawanTerpilih = karyawanAktifList.find((k) => k.id === karyawanDipilihId) || karyawanAktifList.at(0);
+  const karyawanTerpilih = karyawanAktif || karyawanAktifList.find((k) => k.id === karyawanDipilihId) || karyawanAktifList.at(0);
   const bulanTahunStr = `${NAMA_BULAN[bulanKalender]} ${tahunKalender}`;
   const rapor = karyawanTerpilih
     ? hitungRaporKaryawan(karyawanTerpilih, riwayatAbsen, daftarLibur, bulanTahunStr)
@@ -137,10 +138,14 @@ const karyawanTerpilih = karyawanAktifList.find((k) => k.id === karyawanDipilihI
 
         <View style={styles.formCard}>
           <View style={styles.rowBetween}>
-            <TouchableOpacity style={styles.selectBox} onPress={() => setModalPilihNama(true)}>
-              <Text style={styles.labelMini}>Nama Karyawan:</Text>
+            <TouchableOpacity
+              style={styles.selectBox}
+              disabled={!!karyawanAktif}
+              onPress={() => !karyawanAktif && setModalPilihNama(true)}
+            >
+              <Text style={styles.labelMini}>{karyawanAktif ? 'Karyawan Aktif:' : 'Nama Karyawan:'}</Text>
               <Text style={styles.selectValue} numberOfLines={1}>
-                👤 {karyawanTerpilih ? karyawanTerpilih.nama : 'Pilih Nama...'} ▼
+                👤 {karyawanTerpilih ? karyawanTerpilih.nama : 'Pilih Nama...'} {karyawanAktif ? '🔒' : '▼'}
               </Text>
             </TouchableOpacity>
 
