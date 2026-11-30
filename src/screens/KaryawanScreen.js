@@ -15,6 +15,7 @@ import {
   hitungRaporKaryawan,
   formatTanggalBaku,
   formatTanggalTampil,
+  formatJamBersih,
   normalisasiTanggalStr,
 } from '../utils/absenHelper';
 import KameraAbsen from '../components/KameraAbsen';
@@ -28,6 +29,7 @@ export default function KaryawanScreen({
   jumlahAntreanOffline = 0,
   onTambahAbsen,
   onSimpanAbsen,
+  onAjukanResetAbsen,
   onKembali,
   onKeluar,
 }) {
@@ -45,16 +47,21 @@ export default function KaryawanScreen({
   const isKantor = lokasiAktif.tipe === 'KANTOR';
   const rapor = hitungRaporKaryawan(karyawan, riwayatAbsen, daftarLibur);
 
-  const jadwalAktif =
-    shiftDipilih === 2 && lokasiAktif.jumlahShift === 2
-      ? { buka: lokasiAktif.jamBuka2 || '13:00', tutup: lokasiAktif.jamTutup2 || '22:00' }
-      : { buka: lokasiAktif.jamBuka1 || lokasiAktif.jamBuka || '10:00', tutup: lokasiAktif.jamTutup1 || lokasiAktif.jamTutup || '22:00' };
+  const buka1 = formatJamBersih(lokasiAktif.jamBuka1 || lokasiAktif.jamBuka, '10:00');
+  const tutup1 = formatJamBersih(lokasiAktif.jamTutup1 || lokasiAktif.jamTutup, '22:00');
+  const buka2 = formatJamBersih(lokasiAktif.jamBuka2, '13:00');
+  const tutup2 = formatJamBersih(lokasiAktif.jamTutup2, '22:00');
 
-  const logHariIniDiLokasi = riwayatAbsen.filter(
+  const jadwalAktif =
+    Number(shiftDipilih) === 2 && Number(lokasiAktif.jumlahShift) === 2
+      ? { buka: buka2, tutup: tutup2 }
+      : { buka: buka1, tutup: tutup1 };
+
+  const logHariIniDiLokasi = (riwayatAbsen || []).filter(
     (r) =>
       normalisasiTanggalStr(r.tanggal) === tglHariIni &&
-      r.lokasiId === lokasiAktif.id &&
-      (r.shift || 1) === shiftDipilih
+      String(r.lokasiId) === String(lokasiAktif.id) &&
+      Number(r.shift || 1) === Number(shiftDipilih)
   );
 
   const sudahBuka = logHariIniDiLokasi.some(
@@ -63,7 +70,16 @@ export default function KaryawanScreen({
   const sudahTutup = logHariIniDiLokasi.some(
     (r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR'
   );
+
   const mulaiProsesAbsen = async (jenis) => {
+    if ((jenis === 'BUKA TOKO' || jenis === 'MASUK KANTOR') && sudahBuka) {
+      Alert.alert('Sudah Absen Masuk', 'Absen buka/masuk untuk shift ini sudah tercatat dan terkunci.');
+      return;
+    }
+    if ((jenis === 'CLOSING TOKO' || jenis === 'PULANG KANTOR') && sudahTutup) {
+      Alert.alert('Sudah Closing', 'Absen closing/pulang untuk shift ini sudah tercatat dan terkunci.');
+      return;
+    }
     setSedangCekGps(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -110,7 +126,7 @@ export default function KaryawanScreen({
         karyawanId: karyawan.id,
         karyawanNama: karyawan.nama,
         karyawan: karyawan.nama,
-        shift: shiftDipilih,
+        shift: Number(shiftDipilih),
         telatMenit: infoWaktu.telatMenit,
         statusTelat: infoWaktu.statusTelat,
         statusRadius: `DALAM RADIUS (${jarak}m)`,
@@ -141,6 +157,22 @@ export default function KaryawanScreen({
     } finally {
       setSedangKirim(false);
     }
+  };
+
+  const konfirmasiAjukanReset = (item) => {
+    Alert.alert(
+      'Ajukan Reset Kunci Absen?',
+      `Kirim permintaan reset untuk ${item.jenis} (${item.lokasiNama || item.namaLokasi}) ke Admin agar Anda bisa absen ulang?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Kirim ke Admin',
+          onPress: () => {
+            if (onAjukanResetAbsen) onAjukanResetAbsen(item.id);
+          }
+        }
+      ]
+    );
   };
 
   if (dataSiapFoto) {
@@ -193,16 +225,16 @@ export default function KaryawanScreen({
           </View>
         </View>
 
-        {lokasiAktif.jumlahShift === 2 && (
+        {Number(lokasiAktif.jumlahShift) === 2 && (
           <View style={styles.shiftRow}>
-{(new Array(1, 2)).map((s) => (
+            {[1, 2].map((s) => (
               <TouchableOpacity
                 key={s}
                 style={[styles.shiftBtn, shiftDipilih === s && styles.shiftBtnAktif]}
                 onPress={() => setShiftDipilih(s)}
               >
                 <Text style={[styles.shiftText, shiftDipilih === s && { color: '#fff' }]}>
-                  Shift {s} ({s === 1 ? (lokasiAktif.jamBuka1 || lokasiAktif.jamBuka) : lokasiAktif.jamBuka2})
+                  Shift {s} ({s === 1 ? buka1 : buka2})
                 </Text>
               </TouchableOpacity>
             ))}
@@ -217,7 +249,6 @@ export default function KaryawanScreen({
             {modePusat ? '✓ Mode Bantuan / Lintas Cabang Aktif' : '🏢 Sedang Bantuan dari Pusat / Cabang Lain?'}
           </Text>
         </TouchableOpacity>
-
         {(sedangCekGps || sedangKirim) ? (
           <View style={styles.loadingCard}>
             <ActivityIndicator size="large" color="#8c6239" />
@@ -247,19 +278,32 @@ export default function KaryawanScreen({
         )}
 
         <Text style={styles.secTitle}>Riwayat Absen Anda</Text>
-        {riwayatAbsen.filter((r) => r.karyawanId === karyawan.id).slice(0, 8).map((item) => (
-          <View key={item.id} style={styles.logItem}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.logJenis}>{item.jenis} • {item.lokasiNama || item.namaLokasi}</Text>
-              <Text style={styles.logTgl}>{formatTanggalTampil(item.tanggal)} • Jam {item.jamServer || item.jam}</Text>
+        {(riwayatAbsen || []).filter((r) => String(r.karyawanId) === String(karyawan.id)).slice(0, 8).map((item) => {
+          const jamBersih = formatJamBersih(item.jamServer || item.jam, '00:00');
+          const adalahHariIni = normalisasiTanggalStr(item.tanggal) === tglHariIni;
+          const sedangAjukanReset = item.statusReset === 'AJUKAN_RESET';
+          return (
+            <View key={item.id} style={styles.logItem}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.logJenis}>{item.jenis} • {item.lokasiNama || item.namaLokasi}</Text>
+                <Text style={styles.logTgl}>{formatTanggalTampil(item.tanggal)} • Jam {jamBersih}</Text>
+                {adalahHariIni && !sedangAjukanReset && onAjukanResetAbsen && (
+                  <TouchableOpacity style={styles.btnMintaReset} onPress={() => konfirmasiAjukanReset(item)}>
+                    <Text style={styles.btnMintaResetText}>🙋 Salah Tekan / Ajukan Reset Kunci Absen</Text>
+                  </TouchableOpacity>
+                )}
+                {sedangAjukanReset && (
+                  <Text style={styles.textMenungguReset}>⏳ Menunggu persetujuan reset dari Admin</Text>
+                )}
+              </View>
+              <View style={[styles.badge, { backgroundColor: (Number(item.telatMenit) || 0) > 0 ? '#fef3c7' : '#dcfce7' }]}>
+                <Text style={[styles.badgeText, { color: (Number(item.telatMenit) || 0) > 0 ? '#b45309' : '#15803d' }]}>
+                  {item.statusTelat || 'OK'}
+                </Text>
+              </View>
             </View>
-            <View style={[styles.badge, { backgroundColor: (item.telatMenit || 0) > 0 ? '#fef3c7' : '#dcfce7' }]}>
-              <Text style={[styles.badgeText, { color: (item.telatMenit || 0) > 0 ? '#b45309' : '#15803d' }]}>
-                {item.statusTelat || 'OK'}
-              </Text>
-            </View>
-          </View>
-        ))}
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -299,6 +343,9 @@ const styles = StyleSheet.create({
   logItem: { backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 8, flexDirection: 'row', alignItems: 'center' },
   logJenis: { fontSize: 13, fontWeight: '800', color: '#2c2520' },
   logTgl: { fontSize: 11, color: '#64748b', marginTop: 2 },
+  btnMintaReset: { marginTop: 6, backgroundColor: '#fee2e2', paddingVertical: 5, paddingHorizontal: 8, borderRadius: 6, alignSelf: 'flex-start' },
+  btnMintaResetText: { fontSize: 11, fontWeight: '800', color: '#b91c1c' },
+  textMenungguReset: { marginTop: 5, fontSize: 11, fontWeight: '700', color: '#b45309' },
   badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   badgeText: { fontSize: 10, fontWeight: '800' },
 });
