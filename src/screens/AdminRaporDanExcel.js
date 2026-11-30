@@ -65,6 +65,7 @@ export function PanelPengaturanAdmin({
   mode,
   daftarLokasi,
   onUpdateLokasi,
+  onUpdateKaryawan,
   onTambahLokasi,
   onHapusLokasi,
   pinAdmin,
@@ -235,6 +236,26 @@ export function PanelPengaturanAdmin({
           }}
         >
           <Text style={styles.btnText}>📤 EXPORT LAPORAN & MASTER (.XLSX)</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.btnPrimary, { backgroundColor: '#2980b9', marginTop: 10 }]}
+          onPress={async () => {
+            try {
+              const hasil = await importDataDariExcel(daftarLokasi, daftarKaryawan);
+              if (!hasil) return;
+              if (onUpdateLokasi) await onUpdateLokasi(hasil.lokasiBaru);
+              if (onUpdateKaryawan) await onUpdateKaryawan(hasil.karyawanBaru);
+              Alert.alert(
+                'Import Berhasil ✅',
+                `Berhasil memperbarui ${hasil.lokasiBaru.length} cabang & ${hasil.karyawanBaru.length} karyawan (otomatis dikirim ke catatan Google).`
+              );
+            } catch (e) {
+              Alert.alert('Gagal Import Excel', String(e?.message || e));
+            }
+          }}
+        >
+          <Text style={styles.btnText}>📥 IMPORT DATA MASTER DARI EXCEL (.XLSX)</Text>
         </TouchableOpacity>
       </View>
 
