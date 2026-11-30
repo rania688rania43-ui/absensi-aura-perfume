@@ -6,7 +6,6 @@ import {
 import { PanelCabangAdmin } from './AdminCabangDanSetting';
 import { PanelLiburAdmin, PanelKaryawanAdmin } from './AdminLiburDanKaryawan';
 import { PanelRaporAdmin, PanelPengaturanAdmin } from './AdminRaporDanExcel';
-import { PanelKoreksiPerTanggal } from '../components/PanelKoreksiPerTanggal';
 import { formatTanggalTampil } from '../utils/absenHelper';
 
 export default function AdminScreen({
@@ -318,11 +317,37 @@ export default function AdminScreen({
                   />
                 )}
                 {subPengaturan === 'KOREKSI' && (
-                  <PanelKoreksiPerTanggal
-                    riwayatAbsen={riwayatAbsen}
-                    onKoreksiTepatWaktu={onKoreksiTelatLog}
-                    onResetAbsenLog={onResetLogAbsen}
-                  />
+                  <View>
+                    <Text style={styles.notifSecTitle}>🛠️ Riwayat Absen Terbaru ({(riwayatAbsen || []).length})</Text>
+                    {(riwayatAbsen || []).slice(0, 20).map((lg) => (
+                      <View key={lg.id} style={styles.notifCard}>
+                        <Text style={styles.notifCardTitle}>
+                          {lg.karyawan || lg.karyawanNama || 'Karyawan'} • {lg.namaLokasi || lg.lokasiNama || '-'}
+                        </Text>
+                        <Text style={styles.notifCardSub}>
+                          {formatTanggalTampil(lg.tanggal)} • {lg.jenis} ({lg.statusTelat || 'OK'})
+                        </Text>
+                        <View style={styles.notifBtnRow}>
+                          {onKoreksiTelatLog && (
+                            <TouchableOpacity
+                              style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
+                              onPress={() => onKoreksiTelatLog(lg.id)}
+                            >
+                              <Text style={styles.notifAksiText}>✅ Ubah Ontime / Normal</Text>
+                            </TouchableOpacity>
+                          )}
+                          {onResetLogAbsen && (
+                            <TouchableOpacity
+                              style={[styles.notifAksiBtn, { backgroundColor: '#c0392b' }]}
+                              onPress={() => onResetLogAbsen(lg.id, lg.karyawan || lg.karyawanNama)}
+                            >
+                              <Text style={styles.notifAksiText}>🔄 Reset Kunci Absen</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      </View>
+                    ))}
+                  </View>
                 )}
                 {subPengaturan === 'SISTEM' && (
                   <PanelPengaturanAdmin
