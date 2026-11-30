@@ -353,12 +353,7 @@ export default function App() {
       Alert.alert('Akses Ditolak', 'Akun karyawan ini sudah dinonaktifkan.');
       return false;
     }
-    const sedangLintasToko = cocok.lokasiId !== lokasiDipilih.id;
-    const asalLok = daftarLokasi.find((l) => l.id === cocok.lokasiId);
-    setKaryawanAbsen({
-      ...cocok,
-      nama: sedangLintasToko ? `${cocok.nama} (Jaga dari ${asalLok?.nama || 'Pusat'})` : cocok.nama
-    });
+    setKaryawanAbsen(cocok);
     return true;
   };
 
