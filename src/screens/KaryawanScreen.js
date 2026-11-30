@@ -7,6 +7,8 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
+  Platform,
+  StatusBar,
 } from 'react-native';
 import * as Location from 'expo-location';
 import {
@@ -19,10 +21,12 @@ import {
   normalisasiTanggalStr,
 } from '../utils/absenHelper';
 import KameraAbsen from '../components/KameraAbsen';
+import JadwalLiburKaryawan from '../../JadwalLiburKaryawan';
 
 export default function KaryawanScreen({
   karyawan,
   lokasiAktif,
+  daftarLokasi,
   riwayatAbsen,
   daftarLibur,
   waktuSekarang,
@@ -30,9 +34,12 @@ export default function KaryawanScreen({
   onTambahAbsen,
   onSimpanAbsen,
   onAjukanResetAbsen,
+  onAjukanBanyakLibur,
+  onAjukanHapusLibur,
   onKembali,
   onKeluar,
 }) {
+  const [tabAktif, setTabAktif] = useState('ABSEN');
   const [sedangCekGps, setSedangCekGps] = useState(false);
   const [sedangKirim, setSedangKirim] = useState(false);
   const [dataSiapFoto, setDataSiapFoto] = useState(null);
@@ -190,156 +197,201 @@ export default function KaryawanScreen({
         <TouchableOpacity onPress={tombolKeluar} style={styles.btnBack}>
           <Text style={styles.btnBackText}>← Keluar</Text>
         </TouchableOpacity>
+        <View style={{ flex: 1, marginHorizontal: 10 }}>
+          <Text style={styles.headerNama} numberOfLines={1}>👤 {karyawan.nama}</Text>
+          <Text style={styles.headerLokasi} numberOfLines={1}>📍 {lokasiAktif.nama}</Text>
+        </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={styles.headerJam}>{jamSekarang}</Text>
           <Text style={styles.headerTgl}>{formatTanggalTampil(tglHariIni)}</Text>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.cardProfil}>
-          <Text style={styles.namaKry}>{karyawan.nama}</Text>
-          <Text style={styles.subLokasi}>📍 {lokasiAktif.nama} • Jadwal {jadwalAktif.buka} - {jadwalAktif.tutup}</Text>
-          {jumlahAntreanOffline > 0 && (
-            <View style={styles.bannerOffline}>
-              <Text style={styles.bannerOfflineText}>
-                ⏳ {jumlahAntreanOffline} absen/foto menunggu sinyal untuk dikirim
-              </Text>
-            </View>
-          )}
-          <View style={styles.statRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statVal}>{rapor.hariHadir} hr</Text>
-              <Text style={styles.statLbl}>Hadir</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={[styles.statVal, { color: rapor.kaliTelat > 0 ? '#d97706' : '#15803d' }]}>
-                {rapor.kaliTelat}x
-              </Text>
-              <Text style={styles.statLbl}>Telat</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statVal}>{rapor.sisaLibur} hr</Text>
-              <Text style={styles.statLbl}>Sisa Kuota Libur</Text>
-            </View>
-          </View>
-        </View>
-
-        {Number(lokasiAktif.jumlahShift) === 2 && (
-          <View style={styles.shiftRow}>
-            {[1, 2].map((s) => (
-              <TouchableOpacity
-                key={s}
-                style={[styles.shiftBtn, shiftDipilih === s && styles.shiftBtnAktif]}
-                onPress={() => setShiftDipilih(s)}
-              >
-                <Text style={[styles.shiftText, shiftDipilih === s && { color: '#fff' }]}>
-                  Shift {s} ({s === 1 ? buka1 : buka2})
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
+      <View style={styles.subTabBar}>
         <TouchableOpacity
-          style={[styles.togglePusat, modePusat && styles.togglePusatAktif]}
-          onPress={() => setModePusat(!modePusat)}
+          style={[styles.subTabBtn, tabAktif === 'ABSEN' && styles.subTabBtnAktif]}
+          onPress={() => setTabAktif('ABSEN')}
         >
-          <Text style={[styles.togglePusatText, modePusat && { color: '#fff' }]}>
-            {modePusat ? '✓ Mode Bantuan / Lintas Cabang Aktif' : '🏢 Sedang Bantuan dari Pusat / Cabang Lain?'}
+          <Text style={[styles.subTabText, tabAktif === 'ABSEN' && styles.subTabTextAktif]}>
+            📸 Absen Toko
           </Text>
         </TouchableOpacity>
-        {(sedangCekGps || sedangKirim) ? (
-          <View style={styles.loadingCard}>
-            <ActivityIndicator size="large" color="#8c6239" />
-            <Text style={styles.loadingText}>
-              {sedangCekGps ? 'Memeriksa titik lokasi cabang...' : 'Mengirim foto & catatan absen...'}
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.aksiGrid}>
-            <TouchableOpacity
-              style={[styles.btnAbsen, { backgroundColor: sudahBuka ? '#94a3b8' : '#15803d' }]}
-              disabled={sudahBuka}
-              onPress={() => mulaiProsesAbsen(isKantor ? 'MASUK KANTOR' : 'BUKA TOKO')}
-            >
-              <Text style={styles.btnAbsenTitle}>{isKantor ? '🏢 MASUK KANTOR' : '🔓 BUKA TOKO'}</Text>
-              <Text style={styles.btnAbsenSub}>{sudahBuka ? 'Sudah Absen Masuk' : `Jadwal ${jadwalAktif.buka}`}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.btnAbsen, { backgroundColor: !sudahBuka || sudahTutup ? '#94a3b8' : '#8c6239' }]}
-              disabled={!sudahBuka || sudahTutup}
-              onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
-            >
-              <Text style={styles.btnAbsenTitle}>{isKantor ? '🏠 PULANG KANTOR' : '🔒 CLOSING TOKO'}</Text>
-              <Text style={styles.btnAbsenSub}>{sudahTutup ? 'Sudah Closing' : `Jadwal ${jadwalAktif.tutup}`}</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        <TouchableOpacity
+          style={[styles.subTabBtn, tabAktif === 'LIBUR' && styles.subTabBtnAktif]}
+          onPress={() => setTabAktif('LIBUR')}
+        >
+          <Text style={[styles.subTabText, tabAktif === 'LIBUR' && styles.subTabTextAktif]}>
+            📅 Jadwal Libur
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-        <Text style={styles.secTitle}>Riwayat Absen Anda</Text>
-        {(riwayatAbsen || []).filter((r) => String(r.karyawanId) === String(karyawan.id)).slice(0, 8).map((item) => {
-          const jamBersih = formatJamBersih(item.jamServer || item.jam, '00:00');
-          const adalahHariIni = normalisasiTanggalStr(item.tanggal) === tglHariIni;
-          const sedangAjukanReset = item.statusReset === 'AJUKAN_RESET';
-          return (
-            <View key={item.id} style={styles.logItem}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.logJenis}>{item.jenis} • {item.lokasiNama || item.namaLokasi}</Text>
-                <Text style={styles.logTgl}>{formatTanggalTampil(item.tanggal)} • Jam {jamBersih}</Text>
-                {adalahHariIni && !sedangAjukanReset && onAjukanResetAbsen && (
-                  <TouchableOpacity style={styles.btnMintaReset} onPress={() => konfirmasiAjukanReset(item)}>
-                    <Text style={styles.btnMintaResetText}>🙋 Salah Tekan / Ajukan Reset Kunci Absen</Text>
-                  </TouchableOpacity>
-                )}
-                {sedangAjukanReset && (
-                  <Text style={styles.textMenungguReset}>⏳ Menunggu persetujuan reset dari Admin</Text>
-                )}
-              </View>
-              <View style={[styles.badge, { backgroundColor: (Number(item.telatMenit) || 0) > 0 ? '#fef3c7' : '#dcfce7' }]}>
-                <Text style={[styles.badgeText, { color: (Number(item.telatMenit) || 0) > 0 ? '#b45309' : '#15803d' }]}>
-                  {item.statusTelat || 'OK'}
+      {tabAktif === 'LIBUR' ? (
+        <JadwalLiburKaryawan
+          karyawanAktif={karyawan}
+          daftarLokasi={daftarLokasi}
+          daftarLibur={daftarLibur}
+          waktuSekarang={waktuSekarang}
+          onAjukanBanyakLibur={onAjukanBanyakLibur}
+          onAjukanHapusLibur={onAjukanHapusLibur}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.cardProfil}>
+            <Text style={styles.subLokasi}>
+              📍 {lokasiAktif.nama} • Jadwal {jadwalAktif.buka} - {jadwalAktif.tutup}
+            </Text>
+            {jumlahAntreanOffline > 0 && (
+              <View style={styles.bannerOffline}>
+                <Text style={styles.bannerOfflineText}>
+                  ⏳ {jumlahAntreanOffline} absen/foto menunggu sinyal untuk dikirim
                 </Text>
               </View>
+            )}
+            <View style={styles.statRow}>
+              <View style={styles.statBox}>
+                <Text style={styles.statVal}>{rapor.hariHadir} hr</Text>
+                <Text style={styles.statLbl}>Hadir</Text>
+              </View>
+              <View style={styles.statBox}>
+                <Text style={[styles.statVal, { color: rapor.kaliTelat > 0 ? '#d97706' : '#15803d' }]}>
+                  {rapor.kaliTelat}x
+                </Text>
+                <Text style={styles.statLbl}>Telat</Text>
+              </View>
             </View>
-          );
-        })}
-      </ScrollView>
+          </View>
+
+          {Number(lokasiAktif.jumlahShift) === 2 && (
+            <View style={styles.shiftRow}>
+              {Array.of(1, 2).map((s) => (
+                <TouchableOpacity
+                  key={s}
+                  style={[styles.shiftBtn, shiftDipilih === s && styles.shiftBtnAktif]}
+                  onPress={() => setShiftDipilih(s)}
+                >
+                  <Text style={[styles.shiftText, shiftDipilih === s && { color: '#fff' }]}>
+                    Shift {s} ({s === 1 ? buka1 : buka2})
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+          <TouchableOpacity
+            style={[styles.togglePusat, modePusat && styles.togglePusatAktif]}
+            onPress={() => setModePusat(!modePusat)}
+          >
+            <Text style={[styles.togglePusatText, modePusat && { color: '#fff' }]}>
+              {modePusat ? '✓ Mode Bantuan / Lintas Cabang Aktif' : '🏢 Sedang Bantuan dari Pusat / Cabang Lain?'}
+            </Text>
+          </TouchableOpacity>
+
+          {(sedangCekGps || sedangKirim) ? (
+            <View style={styles.loadingCard}>
+              <ActivityIndicator size="large" color="#8c6239" />
+              <Text style={styles.loadingText}>
+                {sedangCekGps ? 'Memeriksa titik lokasi cabang...' : 'Mengirim foto & catatan absen...'}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.aksiGrid}>
+              <TouchableOpacity
+                style={[styles.btnAbsen, { backgroundColor: sudahBuka ? '#94a3b8' : '#15803d' }]}
+                disabled={sudahBuka}
+                onPress={() => mulaiProsesAbsen(isKantor ? 'MASUK KANTOR' : 'BUKA TOKO')}
+              >
+                <Text style={styles.btnAbsenTitle}>{isKantor ? '🏢 MASUK KANTOR' : '🔓 BUKA TOKO'}</Text>
+                <Text style={styles.btnAbsenSub}>{sudahBuka ? 'Sudah Absen Masuk' : `Jadwal ${jadwalAktif.buka}`}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btnAbsen, { backgroundColor: !sudahBuka || sudahTutup ? '#94a3b8' : '#8c6239' }]}
+                disabled={!sudahBuka || sudahTutup}
+                onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
+              >
+                <Text style={styles.btnAbsenTitle}>{isKantor ? '🏠 PULANG KANTOR' : '🔒 CLOSING TOKO'}</Text>
+                <Text style={styles.btnAbsenSub}>{sudahTutup ? 'Sudah Closing' : `Jadwal ${jadwalAktif.tutup}`}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <Text style={styles.secTitle}>Riwayat Absen Anda</Text>
+          {(riwayatAbsen || []).filter((r) => String(r.karyawanId) === String(karyawan.id)).slice(0, 8).map((item) => {
+            const jamBersih = formatJamBersih(item.jamServer || item.jam, '00:00');
+            const adalahHariIni = normalisasiTanggalStr(item.tanggal) === tglHariIni;
+            const sedangAjukanReset = item.statusReset === 'AJUKAN_RESET';
+            return (
+              <View key={item.id} style={styles.logItem}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.logJenis}>{item.jenis} • {item.lokasiNama || item.namaLokasi}</Text>
+                  <Text style={styles.logTgl}>{formatTanggalTampil(item.tanggal)} • Jam {jamBersih}</Text>
+                  {adalahHariIni && !sedangAjukanReset && onAjukanResetAbsen && (
+                    <TouchableOpacity style={styles.btnMintaReset} onPress={() => konfirmasiAjukanReset(item)}>
+                      <Text style={styles.btnMintaResetText}>🙋 Salah Tekan / Ajukan Reset Kunci Absen</Text>
+                    </TouchableOpacity>
+                  )}
+                  {sedangAjukanReset && (
+                    <Text style={styles.textMenungguReset}>⏳ Menunggu persetujuan reset dari Admin</Text>
+                  )}
+                </View>
+                <View style={[styles.badge, { backgroundColor: (Number(item.telatMenit) || 0) > 0 ? '#fef3c7' : '#dcfce7' }]}>
+                  <Text style={[styles.badgeText, { color: (Number(item.telatMenit) || 0) > 0 ? '#b45309' : '#15803d' }]}>
+                    {item.statusTelat || 'OK'}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#faf8f5' },
-  header: { backgroundColor: '#8c6239', paddingTop: 46, paddingBottom: 14, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  btnBack: { backgroundColor: 'rgba(255,255,255,0.2)', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10 },
-  btnBackText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  headerJam: { color: '#fff', fontSize: 20, fontWeight: '900' },
-  headerTgl: { color: '#f3e5d8', fontSize: 12, fontWeight: '600' },
-  scroll: { padding: 16, paddingBottom: 32 },
-  cardProfil: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 14, elevation: 2 },
-  namaKry: { fontSize: 18, fontWeight: '900', color: '#2c2520' },
-  subLokasi: { fontSize: 12, color: '#6b5b4f', marginTop: 4 },
+  header: {
+    backgroundColor: '#8c6239',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 10 : 46,
+    paddingBottom: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  btnBack: { backgroundColor: 'rgba(255,255,255,0.2)', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10 },
+  btnBackText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  headerNama: { color: '#fff', fontSize: 15, fontWeight: '900' },
+  headerLokasi: { color: '#f3e5d8', fontSize: 11, fontWeight: '600', marginTop: 1 },
+  headerJam: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  headerTgl: { color: '#f3e5d8', fontSize: 11, fontWeight: '600' },
+  subTabBar: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#e5dcd2' },
+  subTabBtn: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  subTabBtnAktif: { borderBottomWidth: 3, borderColor: '#8c6239', backgroundColor: '#faf6f0' },
+  subTabText: { fontSize: 13, fontWeight: '800', color: '#777' },
+  subTabTextAktif: { color: '#8c6239' },
+  scroll: { padding: 14, paddingBottom: 100 },
+  cardProfil: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 12, elevation: 2 },
+  subLokasi: { fontSize: 12, color: '#6b5b4f', fontWeight: '700' },
   bannerOffline: { backgroundColor: '#fef3c7', padding: 8, borderRadius: 8, marginTop: 10 },
   bannerOfflineText: { color: '#92400e', fontSize: 11, fontWeight: '700' },
-  statRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  statRow: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
   statBox: { alignItems: 'center', flex: 1 },
-  statVal: { fontSize: 16, fontWeight: '900', color: '#8c6239' },
+  statVal: { fontSize: 15, fontWeight: '900', color: '#8c6239' },
   statLbl: { fontSize: 11, color: '#64748b', marginTop: 2 },
   shiftRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
   shiftBtn: { flex: 1, backgroundColor: '#fff', paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
   shiftBtnAktif: { backgroundColor: '#8c6239', borderColor: '#8c6239' },
   shiftText: { fontSize: 12, fontWeight: '800', color: '#334155' },
-  togglePusat: { backgroundColor: '#fff', padding: 11, borderRadius: 10, marginBottom: 14, alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
+  togglePusat: { backgroundColor: '#fff', padding: 11, borderRadius: 10, marginBottom: 12, alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
   togglePusatAktif: { backgroundColor: '#0f766e', borderColor: '#0f766e' },
   togglePusatText: { fontSize: 12, fontWeight: '700', color: '#334155' },
   loadingCard: { backgroundColor: '#fff', padding: 24, borderRadius: 16, alignItems: 'center', marginBottom: 14 },
   loadingText: { marginTop: 10, fontSize: 13, fontWeight: '700', color: '#8c6239', textAlign: 'center' },
-  aksiGrid: { flexDirection: 'row', gap: 12, marginBottom: 18 },
-  btnAbsen: { flex: 1, padding: 18, borderRadius: 16, alignItems: 'center', elevation: 3 },
-  btnAbsenTitle: { color: '#fff', fontWeight: '900', fontSize: 14 },
+  aksiGrid: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+  btnAbsen: { flex: 1, padding: 16, borderRadius: 14, alignItems: 'center', elevation: 3 },
+  btnAbsenTitle: { color: '#fff', fontWeight: '900', fontSize: 13 },
   btnAbsenSub: { color: 'rgba(255,255,255,0.9)', fontSize: 11, marginTop: 4 },
-  secTitle: { fontSize: 14, fontWeight: '800', color: '#2c2520', marginBottom: 10 },
+  secTitle: { fontSize: 14, fontWeight: '800', color: '#2c2520', marginBottom: 8 },
   logItem: { backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 8, flexDirection: 'row', alignItems: 'center' },
   logJenis: { fontSize: 13, fontWeight: '800', color: '#2c2520' },
   logTgl: { fontSize: 11, color: '#64748b', marginTop: 2 },
