@@ -21,7 +21,7 @@ export default function PinPadModal({
 
   const tutupPapan = onClose || onBatal || (() => {});
   const teksSubjudul = subjudul || subJudul || 'Ketuk 4 angka PIN Anda';
-  const modePengurus = isAdminMode || isAdmin;
+  const modeAdmin = isAdminMode || isAdmin;
 
   useEffect(() => {
     if (!visible) {
@@ -44,6 +44,14 @@ export default function PinPadModal({
     if (pin.length >= 4) return;
     const baru = pin + angka;
     setPin(baru);
+    if (baru.length === 4) {
+      setTimeout(() => {
+        const hasil = onSubmitPin(baru);
+        if (hasil === false) {
+          setPin('');
+        }
+      }, 120);
+    }
   };
 
   const hapusSatu = () => setPin((prev) => prev.slice(0, -1));
@@ -66,13 +74,13 @@ export default function PinPadModal({
       return;
     }
     if (!/^\d{4}$/.test(pinAdminBaru.trim())) {
-      tampilkanPesan('PIN Baru Tidak Valid', 'PIN pengurus baru harus berupa 4 angka.');
+      tampilkanPesan('PIN Baru Tidak Valid', 'PIN Admin baru harus berupa 4 angka.');
       return;
     }
     if (onResetPinAdminSukses) {
       onResetPinAdminSukses(pinAdminBaru.trim());
     }
-    tampilkanPesan('Berhasil', 'PIN pengurus baru telah disimpan!');
+    tampilkanPesan('Berhasil', 'PIN Admin baru telah disimpan!');
     setModeLupaPin(false);
     setPin('');
   };
@@ -80,7 +88,7 @@ export default function PinPadModal({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={tutupPapan}>
       <View style={styles.overlay}>
         <View style={styles.box}>
-          <Text style={styles.title}>{modeLupaPin ? '🔑 Pemulihan PIN Pengurus' : judul}</Text>
+          <Text style={styles.title}>{modeLupaPin ? '🔑 Pemulihan PIN Admin' : judul}</Text>
           <Text style={styles.sub}>
             {modeLupaPin
               ? 'Masukkan Kode Pemulihan dari lembar Pengaturan_Admin di catatan Google'
@@ -97,7 +105,7 @@ export default function PinPadModal({
                 value={inputRecovery}
                 onChangeText={setInputRecovery}
               />
-              <Text style={styles.label}>Buat PIN Pengurus Baru (4 Angka)</Text>
+              <Text style={styles.label}>Buat PIN Admin Baru (4 Angka)</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Masukkan 4 angka PIN baru"
@@ -107,7 +115,7 @@ export default function PinPadModal({
                 onChangeText={setPinAdminBaru}
               />
               <TouchableOpacity style={styles.btnPrimary} onPress={prosesResetPinAdmin}>
-                <Text style={styles.btnPrimaryText}>Simpan PIN Pengurus Baru</Text>
+                <Text style={styles.btnPrimaryText}>Simpan PIN Admin Baru</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.btnLink} onPress={() => setModeLupaPin(false)}>
                 <Text style={styles.btnLinkText}>← Kembali ke Papan Ketik PIN</Text>
@@ -116,7 +124,7 @@ export default function PinPadModal({
           ) : (
             <>
               <View style={styles.dotsRow}>
-                {[0, 1, 2, 3].map((i) => (
+                {.map((i) => (
                   <View
                     key={i}
                     style={[styles.dot, i < pin.length && styles.dotActive]}
@@ -146,9 +154,9 @@ export default function PinPadModal({
                 ))}
               </View>
 
-              {modePengurus && (
+              {modeAdmin && (
                 <TouchableOpacity style={styles.btnLink} onPress={() => setModeLupaPin(true)}>
-                  <Text style={styles.btnLinkText}>❓ Lupa PIN Pengurus?</Text>
+                  <Text style={styles.btnLinkText}>❓ Lupa PIN Admin?</Text>
                 </TouchableOpacity>
               )}
 
