@@ -195,7 +195,7 @@ export default function KaryawanScreen({
 
         {lokasiAktif.jumlahShift === 2 && (
           <View style={styles.shiftRow}>
-            {.map((s) => (
+{(new Array(1, 2)).map((s) => (
               <TouchableOpacity
                 key={s}
                 style={[styles.shiftBtn, shiftDipilih === s && styles.shiftBtnAktif]}
