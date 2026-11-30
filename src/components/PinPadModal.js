@@ -124,7 +124,7 @@ export default function PinPadModal({
           ) : (
             <>
               <View style={styles.dotsRow}>
-                {.map((i) => (
+{(new Array(0, 1, 2, 3)).map((i) => (
                   <View
                     key={i}
                     style={[styles.dot, i < pin.length && styles.dotActive]}
