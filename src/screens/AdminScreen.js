@@ -1,17 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, Text, View, TouchableOpacity, ScrollView,
-  Alert, SafeAreaView, StatusBar, Platform
+  Alert, SafeAreaView, StatusBar, Platform, BackHandler
 } from 'react-native';
-import {
-  formatTanggalBaku,
-  formatTanggalTampil,
-  formatJamBersih,
-  normalisasiTanggalStr,
-} from '../utils/absenHelper';
-import { PanelCabangAdmin, PanelKoreksiPerTanggal } from './AdminCabangDanSetting';
+import { PanelCabangAdmin } from './AdminCabangDanSetting';
 import { PanelLiburAdmin, PanelKaryawanAdmin } from './AdminLiburDanKaryawan';
 import { PanelRaporAdmin, PanelPengaturanAdmin } from './AdminRaporDanExcel';
+import { PanelKoreksiPerTanggal } from '../components/PanelKoreksiPerTanggal';
+import { formatTanggalTampil } from '../utils/absenHelper';
 
 export default function AdminScreen({
   daftarLokasi,
@@ -25,8 +21,8 @@ export default function AdminScreen({
   onResponLibur,
   onTambahLiburAdmin,
   onResetLogAbsen,
-  onTolakResetLog,
   onKoreksiTelatLog,
+  onTambahMasukOntimeAdmin,
   onTandaiTokoBukaNormal,
   onGantiPinAdmin,
   onSimpanSemuaAdmin,
@@ -35,126 +31,100 @@ export default function AdminScreen({
   const [tab, setTab] = useState('CABANG');
   const [subPengaturan, setSubPengaturan] = useState('LOKASI');
   const [modeNotifikasi, setModeNotifikasi] = useState(false);
-  const [detailCabangAktif, setDetailCabangAktif] = useState(false);
-  const [bannerSimpan, setBannerSimpan] = useState(null);
   const [sedangSimpan, setSedangSimpan] = useState(false);
+  const [bannerSimpan, setBannerSimpan] = useState(null);
+  const [detailCabangAktif, setDetailCabangAktif] = useState(false);
 
-  const tglBakuHariIni = formatTanggalBaku(waktuSekarang);
-  const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
-
-  const pengajuanResetList = (riwayatAbsen || []).filter((r) => r.statusReset === 'AJUKAN_RESET');
   const liburMenungguList = (daftarLibur || []).filter(
     (l) => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS'
   );
-  const absenTelatHariIni = (riwayatAbsen || []).filter(
-    (r) =>
-      normalisasiTanggalStr(r.tanggal) === tglBakuHariIni &&
-      Number(r.telatMenit) > 0 &&
-      !r.dikoreksiAdmin
-  );
-  const tokoBelumBuka = (daftarLokasi || []).filter((lok) => {
-    if (lok.tipe === 'KANTOR' || lok.tipe === 'PUSAT') return false;
-    const jamJadwal = formatJamBersih(lok.jamBuka1, '10:00');
-    if (jamSekarang <= jamJadwal) return false;
-    const sudahAdaBuka = (riwayatAbsen || []).some(
-      (r) =>
-        String(r.lokasiId) === String(lok.id) &&
-        normalisasiTanggalStr(r.tanggal) === tglBakuHariIni &&
-        (r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR')
-    );
-    return !sudahAdaBuka;
-  });
+  const totalNotif = liburMenungguList.length;
 
-  const totalNotif =
-    pengajuanResetList.length +
-    liburMenungguList.length +
-    absenTelatHariIni.length +
-    tokoBelumBuka.length;
-
-  const tampilkanInfoSingkat = (judul, pesan, isSukses = true) => {
-    setBannerSimpan({ judul, pesan, isSukses });
-    setTimeout(() => setBannerSimpan(null), 4500);
-  };
-
-  const jalankanSimpanSemua = async () => {
+  useEffect(() => {
+    const tanganiBack = () => {
+      if (modeNotifikasi) {
+        setModeNotifikasi(false);
+        return true;
+      }
+      if (detailCabangAktif) {
+        return false;
+      }
+      onTutupAdmin();
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', tanganiBack);
+    return () => sub.remove();
+  }, [modeNotifikasi, detailCabangAktif, onTutupAdmin]);
+  const jalankanSimpanManual = async () => {
     if (sedangSimpan) return;
     setSedangSimpan(true);
-    try {
-      const suksesCloud = onSimpanSemuaAdmin ? await onSimpanSemuaAdmin() : false;
-      if (suksesCloud) {
-        tampilkanInfoSingkat(
-          'Berhasil Tersimpan',
-          'Semua data cabang, karyawan & jadwal berhasil dikirim ke catatan Google!',
-          true
-        );
-      } else {
-        tampilkanInfoSingkat(
-          'Tersimpan di Perangkat',
-          'Data tersimpan lokal. Akan otomatis terkirim saat sinyal internet lancar.',
-          false
-        );
-      }
-    } finally {
-      setSedangSimpan(false);
+    setBannerSimpan(null);
+    let sukses = false;
+    if (onSimpanSemuaAdmin) {
+      sukses = await onSimpanSemuaAdmin();
     }
+    setSedangSimpan(false);
+    setBannerSimpan({
+      isSukses: sukses,
+      judul: sukses ? 'Berhasil Disimpan & Dikirim ✅' : 'Tersimpan di HP (Menunggu Sinyal)',
+      pesan: sukses
+        ? 'Semua perubahan lokasi, karyawan & jadwal sudah dikirim ke catatan Google.'
+        : 'Perubahan tersimpan di HP ini. Tekan Simpan lagi saat internet lancar.',
+    });
+    setTimeout(() => setBannerSimpan(null), 5000);
   };
+
   const handleTambahLokasi = () => {
     const baru = {
-      id: 'TOKO-' + Date.now(),
-      nama: `Cabang Baru ${daftarLokasi.length}`,
+      id: 'LOK-' + Date.now(),
+      nama: 'Cabang Baru ' + (daftarLokasi.length + 1),
       tipe: 'TOKO',
       latitude: -6.2699,
       longitude: 106.7835,
       radiusMeter: 50,
+      toleransiTelat: 0,
       jumlahShift: 1,
       jamBuka1: '10:00',
       jamTutup1: '22:00',
       jamBuka2: '13:00',
-      jamTutup2: '22:00'
+      jamTutup2: '22:00',
+      status: 'AKTIF'
     };
     onUpdateLokasi([...daftarLokasi, baru]);
-    tampilkanInfoSingkat('Cabang Baru Ditambahkan', 'Silakan atur nama & titik lokasi cabang baru.');
+    Alert.alert('Cabang Ditambahkan', 'Silakan lengkapi nama, koordinat, dan jam operasionalnya.');
   };
 
   const handleHapusLokasi = (idLok, namaLok) => {
-    Alert.alert('Hapus Lokasi', `Yakin menghapus ${namaLok}?`, [
+    Alert.alert('Hapus Cabang', `Yakin ingin menghapus ${namaLok}?`, [
       { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: () => onUpdateLokasi(daftarLokasi.filter((l) => l.id !== idLok))
-      }
+      { text: 'Hapus', style: 'destructive', onPress: () => onUpdateLokasi(daftarLokasi.filter((l) => l.id !== idLok)) }
     ]);
   };
 
   const handleTambahKaryawan = () => {
     const pinAcak = String(Math.floor(1000 + Math.random() * 9000));
+    const lokDefault = daftarLokasi.at(0) ? daftarLokasi.at(0).id : 'TOKO-01';
     const baru = {
       id: 'KRY-' + Date.now(),
       nama: 'Karyawan Baru',
       pin: pinAcak,
-      lokasiId: daftarLokasi.at(0)?.id || 'PUSAT-01',
+      lokasiId: lokDefault,
       role: 'TETAP',
       kuotaLibur: 3,
       status: 'AKTIF'
     };
-    onUpdateKaryawan([...daftarKaryawan, baru]);
-    tampilkanInfoSingkat('Karyawan Ditambahkan', `PIN acak dibuat: ${pinAcak}`);
+    onUpdateKaryawan([baru, ...daftarKaryawan]);
+    Alert.alert('Karyawan Ditambahkan', `PIN awal: ${pinAcak}. Silakan ubah nama dan penempatannya.`);
   };
 
   const handleHapusKaryawan = (idKry, namaKry) => {
-    Alert.alert('Hapus Karyawan', `Hapus permanen data ${namaKry}?`, [
+    Alert.alert('Hapus Karyawan', `Hapus data ${namaKry}?`, [
       { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: () => onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry))
-      }
+      { text: 'Hapus', style: 'destructive', onPress: () => onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry)) }
     ]);
   };
 
   const sembunyikanHeaderUtama = !modeNotifikasi && tab === 'CABANG' && detailCabangAktif;
-
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#2c2520" />
@@ -164,42 +134,48 @@ export default function AdminScreen({
             <Text style={styles.topTitle}>
               {modeNotifikasi ? '🔔 PUSAT NOTIFIKASI' : '⚙️ PANEL ADMIN'}
             </Text>
-            <Text style={styles.topSub}>
-              {modeNotifikasi ? 'Tindak lanjuti permintaan & peringatan langsung' : 'Kendali Absensi & Jadwal'}
-            </Text>
+            <Text style={styles.topSub}>Aura Perfume Management</Text>
           </View>
+
           {!modeNotifikasi && (
-            <>
-              <TouchableOpacity
-                style={[styles.btnSimpanHeader, sedangSimpan && { opacity: 0.6 }]}
-                onPress={jalankanSimpanSemua}
-                disabled={sedangSimpan}
-              >
-                <Text style={styles.btnSimpanHeaderText}>
-                  {sedangSimpan ? '⏳ Menyimpan...' : '💾 Simpan & Kirim'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.bellBtn} onPress={() => setModeNotifikasi(true)}>
-                <Text style={styles.bellText}>🔔</Text>
-                {totalNotif > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{totalNotif}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            </>
+            <TouchableOpacity
+              style={[styles.btnSimpanHeader, sedangSimpan && { opacity: 0.6 }]}
+              onPress={jalankanSimpanManual}
+              disabled={sedangSimpan}
+            >
+              <Text style={styles.btnSimpanHeaderText}>
+                {sedangSimpan ? '⏳...' : '💾 Simpan'}
+              </Text>
+            </TouchableOpacity>
           )}
+
+          <TouchableOpacity
+            style={styles.bellBtn}
+            onPress={() => setModeNotifikasi(!modeNotifikasi)}
+          >
+            <Text style={styles.bellText}>🔔</Text>
+            {totalNotif > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{totalNotif}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.btnClose}
             onPress={() => {
-              if (modeNotifikasi) setModeNotifikasi(false);
-              else onTutupAdmin();
+              if (modeNotifikasi) {
+                setModeNotifikasi(false);
+              } else {
+                onTutupAdmin();
+              }
             }}
           >
             <Text style={styles.btnCloseText}>{modeNotifikasi ? '← Kembali' : 'Keluar'}</Text>
           </TouchableOpacity>
         </View>
       )}
+
       {bannerSimpan && (
         <View style={[styles.bannerBox, { backgroundColor: bannerSimpan.isSukses ? '#1e8449' : '#b9770e' }]}>
           <Text style={styles.bannerTitle}>{bannerSimpan.judul}</Text>
@@ -225,53 +201,15 @@ export default function AdminScreen({
           ))}
         </View>
       )}
-
       <ScrollView contentContainerStyle={[styles.content, sembunyikanHeaderUtama && { paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 12 : 16 }]}>
         {modeNotifikasi ? (
           <View>
-            {totalNotif === 0 && (
+            {liburMenungguList.length === 0 ? (
               <View style={styles.emptyNotifCard}>
-                <Text style={styles.emptyNotifTitle}>✅ Semua Aman & Terkendali</Text>
-                <Text style={styles.emptyNotifSub}>Tidak ada pengajuan reset absen, pengajuan libur, maupun toko telat/belum buka saat ini.</Text>
+                <Text style={styles.emptyNotifTitle}>✅ Tidak Ada Pengajuan Libur Baru</Text>
+                <Text style={styles.emptyNotifSub}>Semua pengajuan dan pembatalan jadwal libur karyawan sudah diproses.</Text>
               </View>
-            )}
-
-            {pengajuanResetList.length > 0 && (
-              <View style={styles.notifSection}>
-                <Text style={styles.notifSecTitle}>🔄 Permintaan Reset Kunci Absen ({pengajuanResetList.length})</Text>
-                {pengajuanResetList.map((r) => {
-                  const namaKry = r.karyawan || r.karyawanNama || 'Karyawan';
-                  const jamBersih = formatJamBersih(r.jamServer || r.jam, '00:00');
-                  return (
-                    <View key={r.id} style={styles.notifCard}>
-                      <Text style={styles.notifCardTitle}>{namaKry} • {r.namaLokasi || r.lokasiNama}</Text>
-                      <Text style={styles.notifCardSub}>
-                        Meminta reset {r.jenis} ({formatTanggalTampil(r.tanggal)} Jam {jamBersih})
-                      </Text>
-                      <View style={styles.notifBtnRow}>
-                        <TouchableOpacity
-                          style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
-                          onPress={() => {
-                            if (onResetLogAbsen) onResetLogAbsen(r.id, namaKry, true);
-                          }}
-                        >
-                          <Text style={styles.notifAksiText}>✅ Setujui Reset (Buka Kunci)</Text>
-                        </TouchableOpacity>
-                        {onTolakResetLog && (
-                          <TouchableOpacity
-                            style={[styles.notifAksiBtn, { backgroundColor: '#7f8c8d' }]}
-                            onPress={() => onTolakResetLog(r.id)}
-                          >
-                            <Text style={styles.notifAksiText}>❌ Tolak</Text>
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-            {liburMenungguList.length > 0 && (
+            ) : (
               <View style={styles.notifSection}>
                 <Text style={styles.notifSecTitle}>📅 Pengajuan & Pembatalan Jadwal Libur ({liburMenungguList.length})</Text>
                 {liburMenungguList.map((l) => {
@@ -280,17 +218,17 @@ export default function AdminScreen({
                   return (
                     <View key={l.id} style={styles.notifCard}>
                       <Text style={styles.notifCardTitle}>
-                        {namaKry} ({l.namaLokasi || l.lokasiId}) — {isHapus ? 'Minta Batal Libur' : 'Ajukan Libur'}
+                        {namaKry} ({l.namaLokasiAsal || l.namaLokasi || l.lokasiId || '-'}) — {isHapus ? 'Minta Batal Libur' : 'Ajukan Libur'}
                       </Text>
                       <Text style={styles.notifCardSub}>
-                        Tanggal: {formatTanggalTampil(l.tanggalDiminta || l.tanggal)} • Alasan: {l.alasan || '-'}
+                        Tanggal: {formatTanggalTampil(l.tanggalDiminta || l.tanggal)}
                       </Text>
                       <View style={styles.notifBtnRow}>
                         <TouchableOpacity
                           style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
                           onPress={() => onResponLibur(l.id, isHapus ? 'HAPUS_PERMANEN' : 'DISETUJUI')}
                         >
-                          <Text style={styles.notifAksiText}>✅ {isHapus ? 'Setujui Hapus' : 'Setujui Libur'}</Text>
+                          <Text style={styles.notifAksiText}>✅ {isHapus ? 'Setujui Batal' : 'Setujui Libur'}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.notifAksiBtn, { backgroundColor: '#c0392b' }]}
@@ -302,60 +240,6 @@ export default function AdminScreen({
                     </View>
                   );
                 })}
-              </View>
-            )}
-
-            {absenTelatHariIni.length > 0 && (
-              <View style={styles.notifSection}>
-                <Text style={styles.notifSecTitle}>⏰ Keterlambatan Buka Toko Hari Ini ({absenTelatHariIni.length})</Text>
-                {absenTelatHariIni.map((r) => {
-                  const namaKry = r.karyawan || r.karyawanNama || 'Karyawan';
-                  const jamBersih = formatJamBersih(r.jamServer || r.jam, '00:00');
-                  return (
-                    <View key={r.id} style={styles.notifCard}>
-                      <Text style={styles.notifCardTitle}>{r.namaLokasi || r.lokasiNama} • {namaKry}</Text>
-                      <Text style={styles.notifCardSub}>
-                        Jam {jamBersih} • {r.statusTelat}
-                      </Text>
-                      <View style={styles.notifBtnRow}>
-                        <TouchableOpacity
-                          style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
-                          onPress={() => onKoreksiTelatLog(r.id)}
-                        >
-                          <Text style={styles.notifAksiText}>✅ Koreksi Tepat Waktu</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.notifAksiBtn, { backgroundColor: '#c0392b' }]}
-                          onPress={() => onResetLogAbsen(r.id, namaKry)}
-                        >
-                          <Text style={styles.notifAksiText}>🔄 Reset Kunci Absen</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-
-            {tokoBelumBuka.length > 0 && (
-              <View style={styles.notifSection}>
-                <Text style={styles.notifSecTitle}>🚨 Toko Belum Buka Lewat Jadwal ({tokoBelumBuka.length})</Text>
-                {tokoBelumBuka.map((lok) => (
-                  <View key={lok.id} style={styles.notifCard}>
-                    <Text style={styles.notifCardTitle}>{lok.nama}</Text>
-                    <Text style={styles.notifCardSub}>
-                      Jadwal Buka: {formatJamBersih(lok.jamBuka1, '10:00')} • Belum ada foto buka toko
-                    </Text>
-                    <View style={styles.notifBtnRow}>
-                      <TouchableOpacity
-                        style={[styles.notifAksiBtn, { backgroundColor: '#2980b9' }]}
-                        onPress={() => onTandaiTokoBukaNormal(lok, tglBakuHariIni)}
-                      >
-                        <Text style={styles.notifAksiText}>✅ Tandai Buka Normal (Kendala HP)</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
               </View>
             )}
           </View>
@@ -393,6 +277,8 @@ export default function AdminScreen({
                 daftarLokasi={daftarLokasi}
                 riwayatAbsen={riwayatAbsen}
                 daftarLibur={daftarLibur}
+                onKoreksiTelatLog={onKoreksiTelatLog}
+                onTambahMasukOntimeAdmin={onTambahMasukOntimeAdmin}
               />
             )}
             {tab === 'PENGATURAN' && (
@@ -413,7 +299,6 @@ export default function AdminScreen({
                     </TouchableOpacity>
                   ))}
                 </View>
-
                 {subPengaturan === 'LOKASI' && (
                   <PanelPengaturanAdmin
                     mode="LOKASI"
