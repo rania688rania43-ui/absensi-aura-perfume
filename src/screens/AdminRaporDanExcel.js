@@ -141,6 +141,16 @@ export function PanelPengaturanAdmin({
                 />
               </View>
               <View style={{ flex: 1 }}>
+                <Text style={styles.label}>TOLERANSI TELAT (MENIT):</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  placeholder="0"
+                  value={String(lok.toleransiTelat ?? 0)}
+                  onChangeText={(v) => ubahLokasiField(lok.id, 'toleransiTelat', Number(v) || 0)}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.label}>JUMLAH SHIFT (1 / 2):</Text>
                 <TextInput
                   style={styles.input}
