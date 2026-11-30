@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  StyleSheet, Text, View, TouchableOpacity, Image,
+  StyleSheet, Text, View, TouchableOpacity,
   ScrollView, Alert, SafeAreaView, StatusBar, Platform, BackHandler, AppState
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -36,7 +36,6 @@ export default function App() {
   const [daftarLibur, setDaftarLibur] = useState([]);
   const [pinAdmin, setPinAdmin] = useState(PIN_ADMIN_DEFAULT);
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
-  const [sedangCekUpdate, setSedangCekUpdate] = useState(false);
   const [sedangSyncData, setSedangSyncData] = useState(false);
 
   const [lokasiDipilih, setLokasiDipilih] = useState(null);
@@ -48,7 +47,7 @@ export default function App() {
   useEffect(() => {
     const timer = setInterval(() => setWaktuSekarang(new Date()), 1000);
     muatDataLokal();
-    cekUpdateOtomatis(true);
+    cekUpdateOtomatis();
 
     const intervalSync = setInterval(() => {
       if (!sedangMenulisCloud.current) {
@@ -81,43 +80,15 @@ export default function App() {
     return () => sub.remove();
   }, [layarAdminAktif, modalAdmin, karyawanAbsen, lokasiDipilih]);
 
-  const jalankanUnduhDanRestart = async () => {
+  const cekUpdateOtomatis = async () => {
+    if (Platform.OS === 'web') return;
     try {
-      setSedangCekUpdate(true);
-      await Updates.fetchUpdateAsync();
-      setSedangCekUpdate(false);
-      await Updates.reloadAsync();
-    } catch (e) {
-      setSedangCekUpdate(false);
-      Alert.alert('Gagal Pembaruan', 'Pastikan sambungan internet stabil lalu coba lagi.');
-    }
-  };
-
-  const cekUpdateOtomatis = async (modeDiam = false) => {
-    if (Platform.OS === 'web') {
-      if (!modeDiam) window.location.reload(true);
-      return;
-    }
-    try {
-      setSedangCekUpdate(true);
       const cek = await Updates.checkForUpdateAsync();
-      setSedangCekUpdate(false);
       if (cek.isAvailable) {
-        if (modeDiam) {
-          await Updates.fetchUpdateAsync();
-          await Updates.reloadAsync();
-          return;
-        }
-        await jalankanUnduhDanRestart();
-      } else if (!modeDiam) {
-        Alert.alert('Sudah Terbaru', 'Aplikasi di HP Anda sudah memakai versi paling baru.');
+        await Updates.fetchUpdateAsync();
+        await Updates.reloadAsync();
       }
-    } catch (e) {
-      setSedangCekUpdate(false);
-      if (!modeDiam) {
-        Alert.alert('Info Pembaruan', 'Tidak dapat memeriksa pembaruan saat ini. Pastikan internet aktif.');
-      }
-    }
+    } catch (e) {}
   };
   const terapkanDataCloud = async (cloud) => {
     if (!cloud) return false;
@@ -238,7 +209,6 @@ export default function App() {
     await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
     Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke Admin.');
   };
-
   const tambahLiburLangsungAdmin = async (kry, lok, tglBaku) => {
     const d = new Date(`${tglBaku}T12:00:00`);
     const bulanTahunStr = !isNaN(d.getTime())
@@ -262,6 +232,7 @@ export default function App() {
     await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
     Alert.alert('Tersimpan ✅', `Jadwal libur ${kry.nama} berhasil ditambahkan.`);
   };
+
   const eksekusiHapusLog = async (idLog, namaKry) => {
     const updated = riwayatAbsen.filter((r) => r.id !== idLog);
     setRiwayatAbsen(updated);
@@ -281,20 +252,6 @@ export default function App() {
     ]);
   };
 
-  const tolakResetLogAdmin = async (idLog) => {
-    let itemDiubah = null;
-    const updated = riwayatAbsen.map((r) => {
-      if (r.id === idLog) {
-        itemDiubah = { ...r, statusReset: '' };
-        return itemDiubah;
-      }
-      return r;
-    });
-    setRiwayatAbsen(updated);
-    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    if (itemDiubah) await kirimDenganKunci(() => updateLogSingleKeSheets(itemDiubah));
-  };
-
   const ajukanResetAbsenKaryawan = async (idLog) => {
     let itemDiubah = null;
     const updated = riwayatAbsen.map((r) => {
@@ -307,14 +264,20 @@ export default function App() {
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
     if (itemDiubah) await kirimDenganKunci(() => updateLogSingleKeSheets(itemDiubah));
-    Alert.alert('Terkirim ke Admin 🔔', 'Permintaan reset kunci absen sudah masuk ke Pusat Notifikasi Admin.');
+    Alert.alert('Terkirim 🔔', 'Permintaan reset kunci absen sudah dicatat.');
   };
 
   const koreksiTelatAdmin = async (idLog) => {
     let itemTerkoreksi = null;
     const updated = riwayatAbsen.map((r) => {
       if (r.id === idLog) {
-        itemTerkoreksi = { ...r, telatMenit: 0, statusTelat: 'TEPAT WAKTU', dikoreksiAdmin: true };
+        const isClosing = r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR';
+        itemTerkoreksi = {
+          ...r,
+          telatMenit: 0,
+          statusTelat: isClosing ? 'CLOSING NORMAL' : 'TEPAT WAKTU',
+          dikoreksiAdmin: true,
+        };
         return itemTerkoreksi;
       }
       return r;
@@ -324,27 +287,26 @@ export default function App() {
     if (itemTerkoreksi) {
       await kirimDenganKunci(() => updateLogSingleKeSheets(itemTerkoreksi));
     }
-    Alert.alert('Terkoreksi', 'Status keterlambatan dihapus dengan catatan [Dikoreksi Admin].');
+    Alert.alert('Terkoreksi ✅', 'Catatan waktu berhasil diubah menjadi normal / ontime.');
   };
+
   const tandaiTokoBukaNormal = async (toko, tanggalStr) => {
-    const karyawanToko = daftarKaryawan.find((k) => k.lokasiId === toko.id && k.status !== 'RESIGN');
     const logManual = {
       id: 'LOG-ADM-' + Date.now(),
-      karyawanId: karyawanToko ? karyawanToko.id : 'ADMIN-INPUT',
-      karyawan: karyawanToko ? karyawanToko.nama : `Staf ${toko.nama}`,
+      karyawanId: 'ADMIN-MANUAL',
+      karyawan: 'Admin (Kendala HP Toko)',
       roleKaryawan: 'TETAP',
       lokasiId: toko.id,
       namaLokasi: toko.nama,
       jenis: 'BUKA TOKO',
-      shift: 'Shift 1',
+      shift: 1,
       tanggal: tanggalStr,
       bulanTahun: waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
       jam: rapikanJam(toko.jamBuka1, '10:00'),
       telatMenit: 0,
       statusTelat: 'TEPAT WAKTU (INPUT ADMIN)',
       statusRadius: 'INPUT MANUAL ADMIN',
-      alamat: 'Diinput Admin (Kendala HP Toko)',
-      dikoreksiAdmin: true
+      dikoreksiAdmin: true,
     };
     const updated = [logManual, ...riwayatAbsen];
     setRiwayatAbsen(updated);
@@ -352,6 +314,35 @@ export default function App() {
     await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
   };
 
+  const tambahMasukOntimeAdmin = async (kry, lok, tglBaku) => {
+    const d = new Date(`${tglBaku}T12:00:00`);
+    const bulanTahunStr = !isNaN(d.getTime())
+      ? d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+      : '';
+    const logOntime = {
+      id: 'LOG-ONTIME-' + Date.now(),
+      karyawanId: kry.id,
+      karyawanNama: kry.nama,
+      karyawan: kry.nama,
+      roleKaryawan: 'TETAP',
+      lokasiId: lok ? lok.id : kry.lokasiId || '',
+      namaLokasi: lok ? lok.nama : kry.lokasiId || '-',
+      jenis: 'BUKA TOKO',
+      shift: 1,
+      tanggal: tglBaku,
+      bulanTahun: bulanTahunStr,
+      jam: rapikanJam(lok?.jamBuka1, '10:00'),
+      telatMenit: 0,
+      statusTelat: 'TEPAT WAKTU (INPUT ADMIN)',
+      statusRadius: 'INPUT MANUAL ADMIN',
+      dikoreksiAdmin: true,
+    };
+    const updated = [logOntime, ...riwayatAbsen];
+    setRiwayatAbsen(updated);
+    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
+    Alert.alert('Tersimpan ✅', `Kehadiran ontime ${kry.nama} tanggal ${tglBaku} berhasil ditambahkan ke Rapor.`);
+  };
   const verifikasiPinAbsen = (pinMasuk) => {
     const cocok = daftarKaryawan.find((k) => String(k.pin) === String(pinMasuk).trim());
     if (!cocok) {
@@ -389,6 +380,7 @@ export default function App() {
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(daftarLibur));
     return await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur));
   };
+
   if (layarAdminAktif) {
     return (
       <AdminScreen
@@ -403,8 +395,8 @@ export default function App() {
         onResponLibur={responLiburAdmin}
         onTambahLiburAdmin={tambahLiburLangsungAdmin}
         onResetLogAbsen={resetLogAbsenAdmin}
-        onTolakResetLog={tolakResetLogAdmin}
         onKoreksiTelatLog={koreksiTelatAdmin}
+        onTambahMasukOntimeAdmin={tambahMasukOntimeAdmin}
         onTandaiTokoBukaNormal={tandaiTokoBukaNormal}
         onGantiPinAdmin={async (p) => {
           setPinAdmin(p);
@@ -441,10 +433,11 @@ export default function App() {
       />
     );
   }
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8c6239" />
-            <View style={styles.topBar}>
+      <View style={styles.topBar}>
         <View style={{ flex: 1 }}>
           <Text style={styles.topTitle}>AURA PERFUME</Text>
           <Text style={styles.topSub}>Pilih Cabang Toko untuk Masuk</Text>
@@ -511,13 +504,11 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 12 : 16,
     backgroundColor: '#8c6239', elevation: 4
   },
-  logoHeader: { width: 38, height: 38, borderRadius: 19, marginRight: 10, backgroundColor: '#fff' },
   topTitle: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
   topSub: { color: '#f3e5d8', fontSize: 11, marginTop: 2 },
   btnSyncHeader: { backgroundColor: '#2980b9', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, marginRight: 6 },
-  btnUpdateHeader: { backgroundColor: '#27ae60', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18 },
   btnUpdateHeaderText: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
-  btnAdminHeader: { backgroundColor: '#2c2520', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, marginLeft: 6, borderWidth: 1, borderColor: '#f5d08a' },
+  btnAdminHeader: { backgroundColor: '#2c2520', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: '#f5d08a' },
   btnAdminHeaderText: { color: '#f5d08a', fontWeight: 'bold', fontSize: 11 },
   gridContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', padding: 14, paddingBottom: 80 },
   tokoBox: { width: '48%', backgroundColor: '#fff', padding: 14, borderRadius: 10, marginBottom: 12, borderWidth: 1, borderColor: '#e5dcd2', elevation: 2 },
