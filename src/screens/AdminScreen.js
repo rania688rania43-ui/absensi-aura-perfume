@@ -265,7 +265,7 @@ export default function AdminScreen({
           <View>
             <View style={styles.topBar}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.topTitle}>⚙️ PANEL PENGURUS</Text>
+                <Text style={styles.topTitle}>⚙️ PANEL ADMIN</Text>
                 <Text style={styles.topSub}>Kendali 20 Lokasi & Operasional</Text>
               </View>
               <TouchableOpacity style={styles.btnNotifHeader} onPress={() => setModalNotif(true)}>
