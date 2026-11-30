@@ -7,8 +7,6 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
-  Modal,
-  TextInput,
 } from 'react-native';
 import * as Location from 'expo-location';
 import {
@@ -24,16 +22,12 @@ import KameraAbsen from '../components/KameraAbsen';
 export default function KaryawanScreen({
   karyawan,
   lokasiAktif,
-  daftarLokasi,
   riwayatAbsen,
   daftarLibur,
   waktuSekarang,
   jumlahAntreanOffline = 0,
   onTambahAbsen,
   onSimpanAbsen,
-  onAjukanLibur,
-  onAjukanBanyakLibur,
-  onAjukanHapusLibur,
   onKembali,
   onKeluar,
 }) {
@@ -42,9 +36,6 @@ export default function KaryawanScreen({
   const [dataSiapFoto, setDataSiapFoto] = useState(null);
   const [shiftDipilih, setShiftDipilih] = useState(1);
   const [modePusat, setModePusat] = useState(false);
-  const [modalLibur, setModalLibur] = useState(false);
-  const [tglLiburInput, setTglLiburInput] = useState('');
-  const [alasanLibur, setAlasanLibur] = useState('');
 
   const tombolKeluar = onKembali || onKeluar || (() => {});
   const simpanAbsen = onTambahAbsen || onSimpanAbsen;
@@ -152,35 +143,6 @@ export default function KaryawanScreen({
     }
   };
 
-  const kirimPengajuanLibur = () => {
-    const tglBaku = normalisasiTanggalStr(tglLiburInput);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(tglBaku)) {
-      Alert.alert('Format Tanggal Salah', 'Gunakan format DD/MM/YYYY (contoh: 05/12/2026).');
-      return;
-    }
-    if (rapor.sisaLibur <= 0) {
-      Alert.alert('Jatah Libur Habis', 'Sisa kuota libur bulanan Anda sudah 0 hari.');
-      return;
-    }
-    const itemLibur = {
-      id: `LBR-${Date.now()}`,
-      karyawanId: karyawan.id,
-      karyawanNama: karyawan.nama,
-      namaKaryawan: karyawan.nama,
-      lokasiNama: lokasiAktif.nama,
-      namaLokasiAsal: lokasiAktif.nama,
-      tanggal: tglBaku,
-      tanggalDiminta: formatTanggalTampil(tglBaku),
-      alasan: alasanLibur.trim() || 'Libur Rutin',
-      status: 'MENUNGGU',
-    };
-    if (onAjukanLibur) onAjukanLibur(itemLibur);
-    else if (onAjukanBanyakLibur) onAjukanBanyakLibur([itemLibur]);
-    setTglLiburInput('');
-    setAlasanLibur('');
-    setModalLibur(false);
-    Alert.alert('Terkirim', 'Pengajuan libur berhasil dikirim ke pengurus.');
-  };
   if (dataSiapFoto) {
     return (
       <KameraAbsen
@@ -190,7 +152,6 @@ export default function KaryawanScreen({
       />
     );
   }
-
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -202,6 +163,7 @@ export default function KaryawanScreen({
           <Text style={styles.headerTgl}>{formatTanggalTampil(tglHariIni)}</Text>
         </View>
       </View>
+
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.cardProfil}>
           <Text style={styles.namaKry}>{karyawan.nama}</Text>
@@ -226,14 +188,14 @@ export default function KaryawanScreen({
             </View>
             <View style={styles.statBox}>
               <Text style={styles.statVal}>{rapor.sisaLibur} hr</Text>
-              <Text style={styles.statLbl}>Sisa Libur</Text>
+              <Text style={styles.statLbl}>Sisa Kuota Libur</Text>
             </View>
           </View>
         </View>
 
         {lokasiAktif.jumlahShift === 2 && (
           <View style={styles.shiftRow}>
-            {[1, 2].map((s) => (
+            {.map((s) => (
               <TouchableOpacity
                 key={s}
                 style={[styles.shiftBtn, shiftDipilih === s && styles.shiftBtnAktif]}
@@ -284,10 +246,6 @@ export default function KaryawanScreen({
           </View>
         )}
 
-        <TouchableOpacity style={styles.btnLibur} onPress={() => setModalLibur(true)}>
-          <Text style={styles.btnLiburText}>📅 Ajukan / Kelola Jadwal Libur ({rapor.sisaLibur} Sisa)</Text>
-        </TouchableOpacity>
-
         <Text style={styles.secTitle}>Riwayat Absen Anda</Text>
         {riwayatAbsen.filter((r) => r.karyawanId === karyawan.id).slice(0, 8).map((item) => (
           <View key={item.id} style={styles.logItem}>
@@ -303,42 +261,6 @@ export default function KaryawanScreen({
           </View>
         ))}
       </ScrollView>
-
-      <Modal visible={modalLibur} transparent animationType="slide" onRequestClose={() => setModalLibur(false)}>
-        <View style={styles.modalBg}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>📅 Pengajuan Libur Karyawan</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Tanggal Libur (DD/MM/YYYY, misal 05/12/2026)"
-              value={tglLiburInput}
-              onChangeText={setTglLiburInput}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Keterangan / Alasan Libur"
-              value={alasanLibur}
-              onChangeText={setAlasanLibur}
-            />
-            <TouchableOpacity style={styles.btnSubmit} onPress={kirimPengajuanLibur}>
-              <Text style={styles.btnSubmitText}>Kirim Pengajuan Libur</Text>
-            </TouchableOpacity>
-            {daftarLibur.filter((l) => l.karyawanId === karyawan.id).map((l) => (
-              <View key={l.id} style={styles.liburRow}>
-                <Text style={{ fontSize: 12, fontWeight: '700' }}>{formatTanggalTampil(l.tanggal || l.tanggalDiminta)} ({l.status})</Text>
-                {l.status === 'DISETUJUI' && (
-                  <TouchableOpacity onPress={() => onAjukanHapusLibur && onAjukanHapusLibur(l.id)}>
-                    <Text style={{ color: '#dc2626', fontSize: 12, fontWeight: '700' }}>Ajukan Batal</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            ))}
-            <TouchableOpacity style={{ marginTop: 12, alignItems: 'center' }} onPress={() => setModalLibur(false)}>
-              <Text style={{ color: '#64748b', fontWeight: '700' }}>Tutup</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -369,23 +291,14 @@ const styles = StyleSheet.create({
   togglePusatText: { fontSize: 12, fontWeight: '700', color: '#334155' },
   loadingCard: { backgroundColor: '#fff', padding: 24, borderRadius: 16, alignItems: 'center', marginBottom: 14 },
   loadingText: { marginTop: 10, fontSize: 13, fontWeight: '700', color: '#8c6239', textAlign: 'center' },
-  aksiGrid: { flexDirection: 'row', gap: 12, marginBottom: 14 },
+  aksiGrid: { flexDirection: 'row', gap: 12, marginBottom: 18 },
   btnAbsen: { flex: 1, padding: 18, borderRadius: 16, alignItems: 'center', elevation: 3 },
   btnAbsenTitle: { color: '#fff', fontWeight: '900', fontSize: 14 },
   btnAbsenSub: { color: 'rgba(255,255,255,0.9)', fontSize: 11, marginTop: 4 },
-  btnLibur: { backgroundColor: '#fff', padding: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#8c6239', marginBottom: 18 },
-  btnLiburText: { color: '#8c6239', fontWeight: '800', fontSize: 13 },
   secTitle: { fontSize: 14, fontWeight: '800', color: '#2c2520', marginBottom: 10 },
   logItem: { backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 8, flexDirection: 'row', alignItems: 'center' },
   logJenis: { fontSize: 13, fontWeight: '800', color: '#2c2520' },
   logTgl: { fontSize: 11, color: '#64748b', marginTop: 2 },
   badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   badgeText: { fontSize: 10, fontWeight: '800' },
-  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 18 },
-  modalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 18 },
-  modalTitle: { fontSize: 16, fontWeight: '800', color: '#2c2520', marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 13 },
-  btnSubmit: { backgroundColor: '#8c6239', padding: 12, borderRadius: 10, alignItems: 'center', marginBottom: 12 },
-  btnSubmitText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  liburRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
 });
