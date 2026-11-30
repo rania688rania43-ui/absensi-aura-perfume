@@ -10,6 +10,10 @@ export function formatTanggalBaku(dateObj = new Date()) {
 export function normalisasiTanggalStr(tglStr) {
   const s = String(tglStr || '').trim();
   if (!s) return '';
+  if (s.includes('T')) {
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) return formatTanggalBaku(d);
+  }
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
   const cocokSlash = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
   if (cocokSlash) {
@@ -29,6 +33,22 @@ export function formatTanggalTampil(tglStr) {
   return `${hari}/${bln}/${thn}`;
 }
 
+export function formatJamBersih(jamVal, fallback = '00:00') {
+  if (!jamVal) return fallback;
+  const s = String(jamVal).trim();
+  if (s.includes('T')) {
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+  }
+  const cocok = s.match(/(\d{1,2}):(\d{2})/);
+  if (cocok) {
+    return `${String(cocok.at(1)).padStart(2, '0')}:${cocok.at(2)}`;
+  }
+  return s.slice(0, 5) || fallback;
+}
+
 export function hitungJarakMeter(lat1, lon1, lat2, lon2) {
   const R = 6371e3;
   const p1 = (Number(lat1) * Math.PI) / 180;
@@ -42,12 +62,8 @@ export function hitungJarakMeter(lat1, lon1, lat2, lon2) {
 }
 
 export function keMenit(jamStr) {
-  const str = String(jamStr || '00:00').trim();
-  if (str.includes('T')) {
-    const d = new Date(str);
-    if (!isNaN(d.getTime())) return d.getHours() * 60 + d.getMinutes();
-  }
-  const bagian = str.split(':');
+  const bersih = formatJamBersih(jamStr, '00:00');
+  const bagian = bersih.split(':');
   const jam = Number(bagian.at(0)) || 0;
   const menit = Number(bagian.at(1)) || 0;
   return jam * 60 + menit;
