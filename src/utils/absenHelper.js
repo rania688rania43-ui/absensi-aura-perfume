@@ -13,10 +13,10 @@ export function normalisasiTanggalStr(tglStr) {
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
   const cocokSlash = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
   if (cocokSlash) {
-export function keMenit(jamStr) {
-  const bagian = String(jamStr || '00:00').split(':');
-  return Number(bagian || 0) * 60 + Number(bagian || 0);
-}
+    const hari = String(cocokSlash.at(1)).padStart(2, '0');
+    const bulan = String(cocokSlash.at(2)).padStart(2, '0');
+    const thnRaw = String(cocokSlash.at(3));
+    const tahun = thnRaw.length === 2 ? `20${thnRaw}` : thnRaw;
     return `${tahun}-${bulan}-${hari}`;
   }
   return s;
@@ -42,8 +42,15 @@ export function hitungJarakMeter(lat1, lon1, lat2, lon2) {
 }
 
 export function keMenit(jamStr) {
-  const bagian = String(jamStr || '00:00').split(':');
-  return Number(bagian || 0) * 60 + Number(bagian || 0);
+  const str = String(jamStr || '00:00').trim();
+  if (str.includes('T')) {
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) return d.getHours() * 60 + d.getMinutes();
+  }
+  const bagian = str.split(':');
+  const jam = Number(bagian.at(0)) || 0;
+  const menit = Number(bagian.at(1)) || 0;
+  return jam * 60 + menit;
 }
 
 export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup) {
@@ -77,18 +84,30 @@ export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup) {
 }
 
 export function hitungRaporKaryawan(karyawan, daftarAbsen, daftarLibur) {
-  const absenK = daftarAbsen.filter((a) => a.karyawanId === karyawan.id);
-  const liburDisetujui = daftarLibur.filter(
+  const absenK = (daftarAbsen || []).filter((a) => a.karyawanId === karyawan.id);
+  const liburDisetujui = (daftarLibur || []).filter(
     (l) => l.karyawanId === karyawan.id && (l.status === 'DISETUJUI' || l.status === 'AJUKAN HAPUS')
   );
   const absenMasuk = absenK.filter((a) => a.jenis === 'BUKA TOKO' || a.jenis === 'MASUK KANTOR');
   const hariHadir = new Set(absenMasuk.map((a) => normalisasiTanggalStr(a.tanggal))).size;
   const totalTelatMenit = absenMasuk.reduce((acc, a) => acc + (Number(a.telatMenit) || 0), 0);
   const kaliTelat = absenMasuk.filter((a) => (Number(a.telatMenit) || 0) > 0).length;
-  const jatahLibur = Number(karyawan.jatahLibur) || 3;
-  const sisaLibur = Math.max(0, jatahLibur - liburDisetujui.length);
+  const jumlahTepatWaktu = Math.max(0, absenMasuk.length - kaliTelat);
+  const kuotaLibur = Number(karyawan.kuotaLibur ?? karyawan.jatahLibur) || 3;
+  const sisaLibur = Math.max(0, kuotaLibur - liburDisetujui.length);
   const skorDisiplin =
     absenMasuk.length === 0 ? 100 : Math.max(0, Math.round(100 - kaliTelat * 5 - totalTelatMenit * 0.2));
 
-  return { hariHadir, totalTelatMenit, kaliTelat, liburTerpakai: liburDisetujui.length, sisaLibur, skorDisiplin };
+  return {
+    hariHadir,
+    totalHadir: hariHadir,
+    jumlahTepatWaktu,
+    totalTelatMenit,
+    kaliTelat,
+    jumlahTerlambat: kaliTelat,
+    kuotaLibur,
+    liburTerpakai: liburDisetujui.length,
+    sisaLibur,
+    skorDisiplin,
+  };
 }
