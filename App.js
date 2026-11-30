@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import { DEFAULT_LOKASI, DEFAULT_KARYAWAN, PIN_ADMIN_DEFAULT } from './src/data/mockData';
 import KaryawanScreen from './src/screens/KaryawanScreen';
-import JadwalLiburKaryawan from './src/screens/JadwalLiburKaryawan';
+import JadwalLiburKaryawan from './JadwalLiburKaryawan';
 import AdminScreen from './src/screens/AdminScreen';
 import PinPadModal from './src/components/PinPadModal';
 import { tarikDataDariSheets, kirimSemuaKeSheets } from './src/utils/sheetsApi';
