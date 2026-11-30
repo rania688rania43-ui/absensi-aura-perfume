@@ -95,7 +95,27 @@ export function PanelPengaturanAdmin({
             </TouchableOpacity>
           )}
         </View>
-        {(daftarLokasi || []).map((lok) => (
+        {(daftarLokasi || []).map((lok) => {
+          const teksKoordinat =
+            lok._rawKoord !== undefined
+              ? lok._rawKoord
+              : `${lok.latitude ?? ''}, ${lok.longitude ?? ''}`;
+          const ubahKoordinatGabungan = (teks) => {
+            const bagian = String(teks).split(',');
+            const latVal = bagian.at(0) !== undefined ? Number(String(bagian.at(0)).trim()) : NaN;
+            const lngVal = bagian.at(1) !== undefined ? Number(String(bagian.at(1)).trim()) : NaN;
+            const updated = (daftarLokasi || []).map((l) => {
+              if (String(l.id) !== String(lok.id)) return l;
+              return {
+                ...l,
+                _rawKoord: teks,
+                latitude: !isNaN(latVal) && String(bagian.at(0)).trim() !== '' ? latVal : l.latitude,
+                longitude: !isNaN(lngVal) && String(bagian.at(1)).trim() !== '' ? lngVal : l.longitude,
+              };
+            });
+            if (onUpdateLokasi) onUpdateLokasi(updated);
+          };
+          return (
           <View key={lok.id} style={styles.card}>
             <Text style={styles.label}>NAMA LOKASI / CABANG:</Text>
             <TextInput
@@ -103,26 +123,13 @@ export function PanelPengaturanAdmin({
               value={String(lok.nama || '')}
               onChangeText={(v) => ubahLokasiField(lok.id, 'nama', v)}
             />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>LATITUDE:</Text>
-                <TextInput
-                  style={styles.input}
-                  keyboardType="numeric"
-                  value={String(lok.latitude ?? '')}
-                  onChangeText={(v) => ubahLokasiField(lok.id, 'latitude', v)}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>LONGITUDE:</Text>
-                <TextInput
-                  style={styles.input}
-                  keyboardType="numeric"
-                  value={String(lok.longitude ?? '')}
-                  onChangeText={(v) => ubahLokasiField(lok.id, 'longitude', v)}
-                />
-              </View>
-            </View>
+            <Text style={styles.label}>KOORDINAT GOOGLE MAPS (LATITUDE, LONGITUDE):</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Contoh: -6.2699, 106.7835"
+              value={teksKoordinat}
+              onChangeText={ubahKoordinatGabungan}
+            />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>RADIUS (METER):</Text>
@@ -188,7 +195,8 @@ export function PanelPengaturanAdmin({
               </TouchableOpacity>
             )}
           </View>
-        ))}
+          );
+        })}
       </View>
     );
   }
