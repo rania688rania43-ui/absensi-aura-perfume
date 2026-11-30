@@ -118,7 +118,8 @@ export default function KaryawanScreen({
         return;
       }
       const jamSaatIni = new Date().toTimeString().slice(0, 5);
-      const infoWaktu = evaluasiWaktuAbsen(jenis, jamSaatIni, jadwalAktif.buka, jadwalAktif.tutup);
+      const toleransiCabang = Number(lokasiAktif.toleransiTelat) || 0;
+      const infoWaktu = evaluasiWaktuAbsen(jenis, jamSaatIni, jadwalAktif.buka, jadwalAktif.tutup, toleransiCabang);
 
       setDataSiapFoto({
         jenis,
