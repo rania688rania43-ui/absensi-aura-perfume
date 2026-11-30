@@ -12,6 +12,18 @@ import AdminScreen from './src/screens/AdminScreen';
 import PinPadModal from './src/components/PinPadModal';
 import { tarikDataDariSheets, kirimSemuaKeSheets } from './src/utils/sheetsApi';
 
+const rapikanJam = (val, fallback = '10:00') => {
+  if (!val) return fallback;
+  const str = String(val).trim();
+  if (str.includes('T')) {
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+  }
+  return str.slice(0, 5);
+};
+
 export default function App() {
   const [daftarLokasi, setDaftarLokasi] = useState(DEFAULT_LOKASI);
   const [daftarKaryawan, setDaftarKaryawan] = useState(DEFAULT_KARYAWAN);
@@ -21,10 +33,12 @@ export default function App() {
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
   const [sedangCekUpdate, setSedangCekUpdate] = useState(false);
 
-  const [modalPinKaryawan, setModalPinKaryawan] = useState(false);
-  const [karyawanLogin, setKaryawanLogin] = useState(null);
+  const [modeKaryawanAktif, setModeKaryawanAktif] = useState(false);
   const [tabKaryawan, setTabKaryawan] = useState('ABSEN');
   const [lokasiDipilih, setLokasiDipilih] = useState(null);
+  const [karyawanAbsen, setKaryawanAbsen] = useState(null);
+  const [modalPinLibur, setModalPinLibur] = useState(false);
+  const [karyawanLibur, setKaryawanLibur] = useState(null);
   const [modalAdmin, setModalAdmin] = useState(false);
   const [layarAdminAktif, setLayarAdminAktif] = useState(false);
 
@@ -39,14 +53,20 @@ export default function App() {
     const tanganiTombolKembaliHp = () => {
       if (layarAdminAktif) return false;
       if (modalAdmin) { setModalAdmin(false); return true; }
-      if (modalPinKaryawan) { setModalPinKaryawan(false); return true; }
+      if (modalPinLibur) { setModalPinLibur(false); return true; }
+      if (karyawanAbsen) { setKaryawanAbsen(null); setLokasiDipilih(null); return true; }
       if (lokasiDipilih) { setLokasiDipilih(null); return true; }
-      if (karyawanLogin) { setKaryawanLogin(null); setTabKaryawan('ABSEN'); return true; }
+      if (modeKaryawanAktif) {
+        setModeKaryawanAktif(false);
+        setTabKaryawan('ABSEN');
+        setKaryawanLibur(null);
+        return true;
+      }
       return false;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', tanganiTombolKembaliHp);
     return () => sub.remove();
-  }, [layarAdminAktif, modalAdmin, modalPinKaryawan, lokasiDipilih, karyawanLogin]);
+  }, [layarAdminAktif, modalAdmin, modalPinLibur, karyawanAbsen, lokasiDipilih, modeKaryawanAktif]);
 
   const jalankanUnduhDanRestart = async () => {
     try {
@@ -201,7 +221,7 @@ export default function App() {
       shift: 'Shift 1',
       tanggal: tanggalStr,
       bulanTahun: waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
-      jam: toko.jamBuka1 || '10:00',
+      jam: rapikanJam(toko.jamBuka1, '10:00'),
       telatMenit: 0,
       statusTelat: 'TEPAT WAKTU (INPUT ADMIN)',
       statusRadius: 'INPUT MANUAL ADMIN',
@@ -213,22 +233,39 @@ export default function App() {
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
   };
 
-  const verifikasiPinKaryawan = (pinMasuk) => {
+  const cekCocokPinKaryawan = (pinMasuk) => {
     const cocok = daftarKaryawan.find((k) => String(k.pin) === String(pinMasuk).trim());
     if (!cocok) {
       Alert.alert('PIN Tidak Dikenal', 'Pastikan Anda memasukkan 4 angka PIN pribadi.');
-      return false;
+      return null;
     }
     if (cocok.status === 'RESIGN') {
       Alert.alert('Akses Ditolak', 'Akun karyawan ini sudah dinonaktifkan.');
-      return false;
+      return null;
     }
-    setModalPinKaryawan(false);
-    setKaryawanLogin(cocok);
-    setTabKaryawan('ABSEN');
+    return cocok;
+  };
+
+  const verifikasiPinAbsen = (pinMasuk) => {
+    const cocok = cekCocokPinKaryawan(pinMasuk);
+    if (!cocok) return false;
+    const sedangLintasToko = cocok.lokasiId !== lokasiDipilih.id;
+    const asalLok = daftarLokasi.find((l) => l.id === cocok.lokasiId);
+    setKaryawanAbsen({
+      ...cocok,
+      nama: sedangLintasToko ? `${cocok.nama} (Jaga dari ${asalLok?.nama || 'Pusat'})` : cocok.nama
+    });
     return true;
   };
 
+  const verifikasiPinLibur = (pinMasuk) => {
+    const cocok = cekCocokPinKaryawan(pinMasuk);
+    if (!cocok) return false;
+    setModalPinLibur(false);
+    setKaryawanLibur(cocok);
+    setTabKaryawan('LIBUR');
+    return true;
+  };
   const verifikasiPinAdmin = (pinMasuk) => {
     if (String(pinMasuk).trim() !== String(pinAdmin)) {
       Alert.alert('PIN Salah', 'PIN Admin tidak sesuai.');
@@ -238,6 +275,7 @@ export default function App() {
     setLayarAdminAktif(true);
     return true;
   };
+
   const simpanDanUpdateSemua = async () => {
     await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(daftarLokasi));
     await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(daftarKaryawan));
@@ -268,40 +306,40 @@ export default function App() {
     );
   }
 
-  if (lokasiDipilih && karyawanLogin) {
-    const sedangLintasToko = karyawanLogin.lokasiId !== lokasiDipilih.id;
-    const asalLok = daftarLokasi.find((l) => l.id === karyawanLogin.lokasiId);
-    const dataKryAbsen = {
-      ...karyawanLogin,
-      nama: sedangLintasToko ? `${karyawanLogin.nama} (Jaga dari ${asalLok?.nama || 'Pusat'})` : karyawanLogin.nama
+  if (lokasiDipilih && karyawanAbsen) {
+    const lokasiBersih = {
+      ...lokasiDipilih,
+      jamBuka1: rapikanJam(lokasiDipilih.jamBuka1, '10:00'),
+      jamTutup1: rapikanJam(lokasiDipilih.jamTutup1, '22:00'),
+      jamBuka2: rapikanJam(lokasiDipilih.jamBuka2, '13:00'),
+      jamTutup2: rapikanJam(lokasiDipilih.jamTutup2, '22:00'),
     };
     return (
       <KaryawanScreen
-        karyawan={dataKryAbsen}
-        lokasiAktif={lokasiDipilih}
+        karyawan={karyawanAbsen}
+        lokasiAktif={lokasiBersih}
         daftarLokasi={daftarLokasi}
         riwayatAbsen={riwayatAbsen}
         daftarLibur={daftarLibur}
         waktuSekarang={waktuSekarang}
         onTambahAbsen={tambahLogAbsen}
-        onKembali={() => setLokasiDipilih(null)}
+        onKembali={() => { setKaryawanAbsen(null); setLokasiDipilih(null); }}
       />
     );
   }
-
-  if (karyawanLogin) {
+  if (modeKaryawanAktif) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#8c6239" />
         <View style={styles.topBar}>
           <TouchableOpacity
             style={styles.btnBackTop}
-            onPress={() => { setKaryawanLogin(null); setTabKaryawan('ABSEN'); }}
+            onPress={() => { setModeKaryawanAktif(false); setTabKaryawan('ABSEN'); setKaryawanLibur(null); }}
           >
-            <Text style={styles.btnBackTopText}>← Keluar</Text>
+            <Text style={styles.btnBackTopText}>← Awal</Text>
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.topTitle}>👤 {karyawanLogin.nama}</Text>
+            <Text style={styles.topTitle}>AREA KARYAWAN</Text>
             <Text style={styles.topSub}>Pilih Absen Toko atau Jadwal Libur</Text>
           </View>
         </View>
@@ -309,7 +347,7 @@ export default function App() {
         <View style={styles.subNavBar}>
           <TouchableOpacity
             style={[styles.subNavBtn, tabKaryawan === 'ABSEN' && styles.subNavBtnAktif]}
-            onPress={() => setTabKaryawan('ABSEN')}
+            onPress={() => { setTabKaryawan('ABSEN'); setKaryawanLibur(null); }}
           >
             <Text style={[styles.subNavText, tabKaryawan === 'ABSEN' && styles.subNavTextAktif]}>
               📸 Absen
@@ -317,7 +355,10 @@ export default function App() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.subNavBtn, tabKaryawan === 'LIBUR' && styles.subNavBtnAktif]}
-            onPress={() => setTabKaryawan('LIBUR')}
+            onPress={() => {
+              if (karyawanLibur) setTabKaryawan('LIBUR');
+              else setModalPinLibur(true);
+            }}
           >
             <Text style={[styles.subNavText, tabKaryawan === 'LIBUR' && styles.subNavTextAktif]}>
               📅 Jadwal Libur
@@ -329,6 +370,8 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.gridContainer}>
             {daftarLokasi.map((lok) => {
               const isKantor = lok.tipe === 'KANTOR';
+              const buka = rapikanJam(lok.jamBuka1, '10:00');
+              const tutup = rapikanJam(lok.jamTutup1, '22:00');
               return (
                 <TouchableOpacity
                   key={lok.id}
@@ -337,7 +380,7 @@ export default function App() {
                 >
                   <Text style={styles.tokoTitle}>{lok.nama}</Text>
                   <Text style={styles.tokoSub}>
-                    {isKantor ? '🏢 Pusat & Pengganti' : `⏰ ${lok.jamBuka1}-${lok.jamTutup1} (${lok.jumlahShift} Shift)`}
+                    {isKantor ? '🏢 Pusat & Pengganti' : `⏰ ${buka}-${tutup} (${lok.jumlahShift} Shift)`}
                   </Text>
                 </TouchableOpacity>
               );
@@ -345,7 +388,7 @@ export default function App() {
           </ScrollView>
         ) : (
           <JadwalLiburKaryawan
-            karyawanAktif={karyawanLogin}
+            karyawanAktif={karyawanLibur}
             daftarKaryawan={daftarKaryawan}
             daftarLokasi={daftarLokasi}
             riwayatAbsen={riwayatAbsen}
@@ -355,10 +398,25 @@ export default function App() {
             onAjukanHapusLibur={ajukanHapusLiburKaryawan}
           />
         )}
+
+        <PinPadModal
+          visible={!!lokasiDipilih && !karyawanAbsen}
+          judul={lokasiDipilih?.nama || ''}
+          subjudul="Ketuk 4 angka PIN Pribadi Anda"
+          onClose={() => setLokasiDipilih(null)}
+          onSubmitPin={verifikasiPinAbsen}
+        />
+
+        <PinPadModal
+          visible={modalPinLibur}
+          judul="📅 JADWAL LIBUR"
+          subjudul="Ketuk 4 angka PIN Pribadi Anda"
+          onClose={() => setModalPinLibur(false)}
+          onSubmitPin={verifikasiPinLibur}
+        />
       </SafeAreaView>
     );
   }
-
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8c6239" />
@@ -385,7 +443,7 @@ export default function App() {
         <View style={styles.roleRow}>
           <TouchableOpacity
             style={styles.roleBtnKaryawan}
-            onPress={() => setModalPinKaryawan(true)}
+            onPress={() => setModeKaryawanAktif(true)}
           >
             <Text style={styles.roleIcon}>👤</Text>
             <Text style={styles.roleTitle}>Karyawan</Text>
@@ -402,14 +460,6 @@ export default function App() {
           </TouchableOpacity>
         </View>
       </View>
-
-      <PinPadModal
-        visible={modalPinKaryawan}
-        judul="👤 MASUK KARYAWAN"
-        subjudul="Ketuk 4 angka PIN Pribadi Anda"
-        onClose={() => setModalPinKaryawan(false)}
-        onSubmitPin={verifikasiPinKaryawan}
-      />
 
       <PinPadModal
         visible={modalAdmin}
