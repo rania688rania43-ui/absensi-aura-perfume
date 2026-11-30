@@ -444,8 +444,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8c6239" />
-      <View style={styles.topBar}>
-        <Image source={require('./png.png')} style={styles.logoHeader} />
+            <View style={styles.topBar}>
         <View style={{ flex: 1 }}>
           <Text style={styles.topTitle}>AURA PERFUME</Text>
           <Text style={styles.topSub}>Pilih Cabang Toko untuk Masuk</Text>
@@ -456,13 +455,6 @@ export default function App() {
           disabled={sedangSyncData}
         >
           <Text style={styles.btnUpdateHeaderText}>{sedangSyncData ? '⏳' : '🔄 Data'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.btnUpdateHeader}
-          onPress={() => cekUpdateOtomatis(false)}
-          disabled={sedangCekUpdate}
-        >
-          <Text style={styles.btnUpdateHeaderText}>{sedangCekUpdate ? '⏳' : '🔄 Perbarui'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.btnAdminHeader}
