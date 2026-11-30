@@ -64,11 +64,12 @@ export default function KaryawanScreen({
       ? { buka: buka2, tutup: tutup2 }
       : { buka: buka1, tutup: tutup1 };
 
+  const namaBersihKaryawan = String(karyawan.nama || '').replace(/\s*\(Jaga dari [^)]+\)/gi, '').trim();
   const logHariIniDiLokasi = (riwayatAbsen || []).filter(
     (r) =>
       normalisasiTanggalStr(r.tanggal) === tglHariIni &&
-      String(r.lokasiId) === String(lokasiAktif.id) &&
-      Number(r.shift || 1) === Number(shiftDipilih)
+      (String(r.lokasiId) === String(lokasiAktif.id) ||
+        String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama))
   );
 
   const sudahBuka = logHariIniDiLokasi.some(
@@ -199,7 +200,7 @@ export default function KaryawanScreen({
           <Text style={styles.btnBackText}>← Keluar</Text>
         </TouchableOpacity>
         <View style={{ flex: 1, marginHorizontal: 10 }}>
-          <Text style={styles.headerNama} numberOfLines={1}>👤 {karyawan.nama}</Text>
+          <Text style={styles.headerNama} numberOfLines={1}>👤 {namaBersihKaryawan}</Text>
           <Text style={styles.headerLokasi} numberOfLines={1}>📍 {lokasiAktif.nama}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
@@ -305,8 +306,8 @@ export default function KaryawanScreen({
                 <Text style={styles.btnAbsenSub}>{sudahBuka ? 'Sudah Absen Masuk' : `Jadwal ${jadwalAktif.buka}`}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.btnAbsen, { backgroundColor: !sudahBuka || sudahTutup ? '#94a3b8' : '#8c6239' }]}
-                disabled={!sudahBuka || sudahTutup}
+                style={[styles.btnAbsen, { backgroundColor: sudahTutup ? '#94a3b8' : '#8c6239' }]}
+                disabled={sudahTutup}
                 onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
               >
                 <Text style={styles.btnAbsenTitle}>{isKantor ? '🏠 PULANG KANTOR' : '🔒 CLOSING TOKO'}</Text>
