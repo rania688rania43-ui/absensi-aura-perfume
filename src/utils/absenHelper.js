@@ -69,17 +69,18 @@ export function keMenit(jamStr) {
   return jam * 60 + menit;
 }
 
-export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup) {
+export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup, toleransiMenit = 0) {
   const mSkrg = keMenit(jamSekarang);
   const mBuka = keMenit(jamBuka);
   const mTutup = keMenit(jamTutup);
+  const batasToleransi = Number(toleransiMenit) || 0;
 
   if (jenis === 'BUKA TOKO' || jenis === 'MASUK KANTOR') {
     const selisih = mSkrg - mBuka;
     if (selisih < 0) {
       return { telatMenit: 0, statusTelat: `DATANG AWAL ${Math.abs(selisih)} MENIT`, diLuarJam: false };
     }
-    if (selisih === 0) {
+    if (selisih <= batasToleransi) {
       return { telatMenit: 0, statusTelat: 'TEPAT WAKTU', diLuarJam: false };
     }
     return { telatMenit: selisih, statusTelat: `TERLAMBAT ${selisih} MENIT`, diLuarJam: true };
