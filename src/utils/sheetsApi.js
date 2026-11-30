@@ -21,6 +21,18 @@ export async function simpanUrlSheets(urlBaru) {
 
 export async function postKeSheets(payload) {
   const urlAktif = await ambilUrlSheets();
+  if (payload && payload.action !== 'UPLOAD_FOTO') {
+    const resGet = await fetch(
+      `${urlAktif}?payload=${encodeURIComponent(JSON.stringify(payload))}&t=${Date.now()}`,
+      { method: 'GET', redirect: 'follow' }
+    );
+    const teksGet = await resGet.text();
+    try {
+      return JSON.parse(teksGet);
+    } catch (e) {
+      return { ok: false, error: 'Respon tidak valid' };
+    }
+  }
   const res = await fetch(urlAktif, {
     method: 'POST',
     redirect: 'follow',
