@@ -45,7 +45,7 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://expo.dev",
+      "url": "https://u.expo.dev/4555b47e-92fe-4742-8c4d-96ffc9ddf689",
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 3000,
