@@ -184,8 +184,18 @@ export function PanelPengaturanAdmin({
   daftarLibur,
 }) {
   const [lokEditId, setLokEditId] = useState(null);
+  const [fieldJamPopup, setFieldJamPopup] = useState(null);
   const [pinLama, setPinLama] = useState('');
   const [pinBaru, setPinBaru] = useState('');
+
+  const DAFTAR_JAM_PILIHAN = [
+    '07:00', '07:30', '08:00', '08:30', '09:00', '09:30',
+    '10:00', '10:30', '11:00', '11:30', '12:00', '12:30',
+    '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
+    '16:00', '16:30', '17:00', '17:30', '18:00', '18:30',
+    '19:00', '19:30', '20:00', '20:30', '21:00', '21:30',
+    '22:00', '22:30', '23:00', '23:30'
+  ];
 
   const [bOntime, setBOntime] = useState(String(bobotPoin?.ontime ?? 100));
   const [bTelat, setBTelat] = useState(String(bobotPoin?.telat ?? 60));
@@ -347,38 +357,87 @@ export function PanelPengaturanAdmin({
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.label}>JAM BUKA SHIFT 1:</Text>
-                        <TextInput
+                        <TouchableOpacity
                           style={styles.input}
-                          value={formatJamBersih(lokAktifEdit.jamBuka1, '10:00')}
-                          onChangeText={(v) => ubahLokasiField(lokAktifEdit.id, 'jamBuka1', v)}
-                        />
+                          onPress={() => setFieldJamPopup({ field: 'jamBuka1', label: 'Jam Buka Shift 1' })}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                            ⏰ {formatJamBersih(lokAktifEdit.jamBuka1, '10:00')} ▼
+                          </Text>
+                        </TouchableOpacity>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.label}>JAM TUTUP SHIFT 1:</Text>
-                        <TextInput
+                        <TouchableOpacity
                           style={styles.input}
-                          value={formatJamBersih(lokAktifEdit.jamTutup1, '22:00')}
-                          onChangeText={(v) => ubahLokasiField(lokAktifEdit.id, 'jamTutup1', v)}
-                        />
+                          onPress={() => setFieldJamPopup({ field: 'jamTutup1', label: 'Jam Tutup Shift 1' })}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                            ⏰ {formatJamBersih(lokAktifEdit.jamTutup1, '22:00')} ▼
+                          </Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
                     {isDuaShift && (
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.label}>JAM BUKA SHIFT 2:</Text>
-                          <TextInput
+                          <TouchableOpacity
                             style={styles.input}
-                            value={formatJamBersih(lokAktifEdit.jamBuka2, '13:00')}
-                            onChangeText={(v) => ubahLokasiField(lokAktifEdit.id, 'jamBuka2', v)}
-                          />
+                            onPress={() => setFieldJamPopup({ field: 'jamBuka2', label: 'Jam Buka Shift 2' })}
+                          >
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                              ⏰ {formatJamBersih(lokAktifEdit.jamBuka2, '13:00')} ▼
+                            </Text>
+                          </TouchableOpacity>
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.label}>JAM TUTUP SHIFT 2:</Text>
-                          <TextInput
+                          <TouchableOpacity
                             style={styles.input}
-                            value={formatJamBersih(lokAktifEdit.jamTutup2, '22:00')}
-                            onChangeText={(v) => ubahLokasiField(lokAktifEdit.id, 'jamTutup2', v)}
-                          />
+                            onPress={() => setFieldJamPopup({ field: 'jamTutup2', label: 'Jam Tutup Shift 2' })}
+                          >
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                              ⏰ {formatJamBersih(lokAktifEdit.jamTutup2, '22:00')} ▼
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+
+                    {fieldJamPopup && (
+                      <View style={{ backgroundColor: '#faf6f0', padding: 10, borderRadius: 10, borderWidth: 1, borderColor: '#8c6239', marginTop: 6 }}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.label}>PILIH {fieldJamPopup.label.toUpperCase()}:</Text>
+                          <TouchableOpacity onPress={() => setFieldJamPopup(null)}>
+                            <Text style={{ color: '#c0392b', fontWeight: 'bold', fontSize: 11 }}>Tutup ✕</Text>
+                          </TouchableOpacity>
+                        </View>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                          {DAFTAR_JAM_PILIHAN.map((jamItem) => {
+                            const aktifJam = formatJamBersih(lokAktifEdit[fieldJamPopup.field], '') === jamItem;
+                            return (
+                              <TouchableOpacity
+                                key={jamItem}
+                                style={{
+                                  paddingVertical: 6,
+                                  paddingHorizontal: 9,
+                                  borderRadius: 6,
+                                  backgroundColor: aktifJam ? '#8c6239' : '#fff',
+                                  borderWidth: 1,
+                                  borderColor: '#d7c3ae',
+                                }}
+                                onPress={() => {
+                                  ubahLokasiField(lokAktifEdit.id, fieldJamPopup.field, jamItem);
+                                  setFieldJamPopup(null);
+                                }}
+                              >
+                                <Text style={{ fontSize: 12, fontWeight: 'bold', color: aktifJam ? '#fff' : '#2c2520' }}>
+                                  {jamItem}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
                         </View>
                       </View>
                     )}
