@@ -1,3 +1,10 @@
+export const DEFAULT_BOBOT_POIN = {
+  ontime: 100,
+  telat: 60,
+  tutupCepat: -30,
+  alpha: 0,
+};
+
 export function formatTanggalBaku(dateObj = new Date()) {
   const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
   if (isNaN(d.getTime())) return '';
@@ -99,18 +106,31 @@ export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup, tolera
   return { telatMenit: 0, statusTelat: 'CLOSING NORMAL', diLuarJam: false };
 }
 
-export function hitungRaporKaryawan(karyawan, daftarAbsen, daftarLibur, tahunBulanPrefix = null) {
+export function hitungRaporKaryawan(
+  karyawan,
+  daftarAbsen,
+  daftarLibur,
+  tahunBulanPrefix = null,
+  bobotPoin = DEFAULT_BOBOT_POIN
+) {
   const skr = new Date();
   const prefixBaku =
     tahunBulanPrefix && /^\d{4}-\d{2}$/.test(String(tahunBulanPrefix))
       ? String(tahunBulanPrefix)
       : `${skr.getFullYear()}-${String(skr.getMonth() + 1).padStart(2, '0')}`;
 
+  const bobot = {
+    ontime: Number(bobotPoin?.ontime ?? DEFAULT_BOBOT_POIN.ontime),
+    telat: Number(bobotPoin?.telat ?? DEFAULT_BOBOT_POIN.telat),
+    tutupCepat: Number(bobotPoin?.tutupCepat ?? DEFAULT_BOBOT_POIN.tutupCepat),
+    alpha: Number(bobotPoin?.alpha ?? DEFAULT_BOBOT_POIN.alpha),
+  };
   const absenBulanIni = (daftarAbsen || []).filter(
     (a) =>
       String(a.karyawanId) === String(karyawan.id) &&
       normalisasiTanggalStr(a.tanggal).startsWith(prefixBaku)
   );
+
   const absenMasukBulan = absenBulanIni.filter(
     (a) => a.jenis === 'BUKA TOKO' || a.jenis === 'MASUK KANTOR'
   );
@@ -149,10 +169,11 @@ export function hitungRaporKaryawan(karyawan, daftarAbsen, daftarLibur, tahunBul
     (a) => !a.dikoreksiAdmin && String(a.statusTelat || '').toUpperCase().includes('PULANG AWAL')
   ).length;
 
-  const skorDisiplin =
-    absenMasukBulan.length === 0
-      ? 100
-      : Math.max(0, Math.round(100 - kaliTelat * 5 - kaliTutupCepat * 3 - totalTelatMenit * 0.2));
+  const poinOntime = jumlahOntime * bobot.ontime;
+  const poinTelat = kaliTelat * bobot.telat;
+  const poinTutupCepat = kaliTutupCepat * bobot.tutupCepat;
+  const poinAlpha = alphaTanpaKeterangan * bobot.alpha;
+  const totalPoin = poinOntime + poinTelat + poinTutupCepat + poinAlpha;
 
   return {
     hariHadir: hariMasuk,
@@ -167,9 +188,13 @@ export function hitungRaporKaryawan(karyawan, daftarAbsen, daftarLibur, tahunBul
     kaliTutupCepat,
     totalTelatMenit,
     totalMenitTelat: totalTelatMenit,
-    kuotaLibur: Number(karyawan.kuotaLibur ?? 3) || 3,
-    sisaLibur: Math.max(0, (Number(karyawan.kuotaLibur ?? 3) || 3) - hariLibur),
-    skorDisiplin,
+    bobot,
+    poinOntime,
+    poinTelat,
+    poinTutupCepat,
+    poinAlpha,
+    totalPoin,
+    skorDisiplin: totalPoin,
     logBulanIni: absenBulanIni,
   };
 }
