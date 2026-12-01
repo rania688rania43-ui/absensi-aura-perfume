@@ -229,7 +229,7 @@ export function PanelPengaturanAdmin({
             <View style={{ flex: 1 }}>
               <Text style={styles.valueBold}>{lok.nama}</Text>
               <Text style={styles.descSmall}>
-                ⏰ {formatJamBersih(lok.jamBuka1, '10:00')} - {formatJamBersih(lok.jamTutup1, '22:00')} • Toleransi {lok.toleransiTelat ?? 0} mnt
+                ⏰ {formatJamBersih(lok.jamBuka1, '10:00')} - {formatJamBersih(lok.jamTutup1, '22:00')} • {Number(lok.jumlahShift) === 2 ? '2 Shift' : '1 Shift'} • Toleransi {lok.toleransiTelat ?? 0} mnt
               </Text>
             </View>
             <Text style={styles.editBadge}>Edit ✎</Text>
@@ -244,23 +244,35 @@ export function PanelPengaturanAdmin({
                   lokAktifEdit._rawKoord !== undefined
                     ? lokAktifEdit._rawKoord
                     : `${lokAktifEdit.latitude ?? ''}, ${lokAktifEdit.longitude ?? ''}`;
+                const teksRadius =
+                  lokAktifEdit._rawRadius !== undefined
+                    ? lokAktifEdit._rawRadius
+                    : String(lokAktifEdit.radiusMeter ?? 50);
+                const teksToleransi =
+                  lokAktifEdit._rawToleransi !== undefined
+                    ? lokAktifEdit._rawToleransi
+                    : String(lokAktifEdit.toleransiTelat ?? 0);
+                const isDuaShift = Number(lokAktifEdit.jumlahShift) === 2;
+
+                const updateMultiField = (objBaru) => {
+                  const updated = (daftarLokasi || []).map((l) =>
+                    String(l.id) === String(lokAktifEdit.id) ? { ...l, ...objBaru } : l
+                  );
+                  if (onUpdateLokasi) onUpdateLokasi(updated);
+                };
+
                 const ubahKoordinatGabungan = (teks) => {
                   const bagian = String(teks).split(',');
                   const latVal = bagian.at(0) !== undefined ? Number(String(bagian.at(0)).trim()) : NaN;
                   const lngVal = bagian.at(1) !== undefined ? Number(String(bagian.at(1)).trim()) : NaN;
-                  const updated = (daftarLokasi || []).map((l) => {
-                    if (String(l.id) !== String(lokAktifEdit.id)) return l;
-                    return {
-                      ...l,
-                      _rawKoord: teks,
-                      latitude: !isNaN(latVal) && String(bagian.at(0)).trim() !== '' ? latVal : l.latitude,
-                      longitude: !isNaN(lngVal) && String(bagian.at(1)).trim() !== '' ? lngVal : l.longitude,
-                    };
+                  updateMultiField({
+                    _rawKoord: teks,
+                    latitude: !isNaN(latVal) && String(bagian.at(0)).trim() !== '' ? latVal : lokAktifEdit.latitude,
+                    longitude: !isNaN(lngVal) && String(bagian.at(1)).trim() !== '' ? lngVal : lokAktifEdit.longitude,
                   });
-                  if (onUpdateLokasi) onUpdateLokasi(updated);
                 };
-                return (
-                  <ScrollView style={{ maxHeight: 460 }}>
+                  return (
+                  <ScrollView style={{ maxHeight: 480 }}>
                     <Text style={styles.sectionTitle}>📍 Pengaturan Cabang</Text>
                     <Text style={styles.label}>NAMA LOKASI / CABANG:</Text>
                     <TextInput
@@ -277,34 +289,61 @@ export function PanelPengaturanAdmin({
                     />
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.label}>RADIUS (M):</Text>
+                        <Text style={styles.label}>RADIUS (METER):</Text>
                         <TextInput
                           style={styles.input}
                           keyboardType="numeric"
-                          value={String(lokAktifEdit.radiusMeter ?? 50)}
-                          onChangeText={(v) => ubahLokasiField(lokAktifEdit.id, 'radiusMeter', Number(v) || 50)}
+                          value={teksRadius}
+                          onChangeText={(v) => {
+                            const bersih = v.replace(/[^0-9]/g, '');
+                            updateMultiField({
+                              _rawRadius: bersih,
+                              radiusMeter: bersih === '' ? 50 : Number(bersih),
+                            });
+                          }}
                         />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.label}>TOLERANSI (MNT):</Text>
+                        <Text style={styles.label}>TOLERANSI TELAT (MENIT):</Text>
                         <TextInput
                           style={styles.input}
                           keyboardType="numeric"
-                          value={String(lokAktifEdit.toleransiTelat ?? 0)}
-                          onChangeText={(v) => ubahLokasiField(lokAktifEdit.id, 'toleransiTelat', Number(v) || 0)}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.label}>SHIFT (1/2):</Text>
-                        <TextInput
-                          style={styles.input}
-                          keyboardType="numeric"
-                          maxLength={1}
-                          value={String(lokAktifEdit.jumlahShift ?? 1)}
-                          onChangeText={(v) => ubahLokasiField(lokAktifEdit.id, 'jumlahShift', Number(v) === 2 ? 2 : 1)}
+                          value={teksToleransi}
+                          onChangeText={(v) => {
+                            const bersih = v.replace(/[^0-9]/g, '');
+                            updateMultiField({
+                              _rawToleransi: bersih,
+                              toleransiTelat: bersih === '' ? 0 : Number(bersih),
+                            });
+                          }}
                         />
                       </View>
                     </View>
+
+                    <Text style={styles.label}>JUMLAH SHIFT OPERASIONAL:</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                      {[1, 2].map((sNum) => {
+                        const aktif = (isDuaShift ? 2 : 1) === sNum;
+                        return (
+                          <TouchableOpacity
+                            key={sNum}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 10,
+                              borderRadius: 8,
+                              alignItems: 'center',
+                              backgroundColor: aktif ? '#8c6239' : '#f3e5d8',
+                            }}
+                            onPress={() => ubahLokasiField(lokAktifEdit.id, 'jumlahShift', sNum)}
+                          >
+                            <Text style={{ fontWeight: 'bold', fontSize: 12, color: aktif ? '#fff' : '#2c2520' }}>
+                              {sNum} Shift
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.label}>JAM BUKA SHIFT 1:</Text>
@@ -323,7 +362,7 @@ export function PanelPengaturanAdmin({
                         />
                       </View>
                     </View>
-                    {Number(lokAktifEdit.jumlahShift) === 2 && (
+                    {isDuaShift && (
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.label}>JAM BUKA SHIFT 2:</Text>
@@ -370,7 +409,6 @@ export function PanelPengaturanAdmin({
         </Modal>
       </View>
     );
-  }
   const bulanTahunStr = new Date().toLocaleDateString('id-ID', {
     month: 'long',
     year: 'numeric',
