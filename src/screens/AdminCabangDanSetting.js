@@ -24,7 +24,7 @@ export function PanelCabangAdmin({
   const [tglDipilih, setTglDipilih] = useState(tglHariIniBaku);
   const [cabangDipilih, setCabangDipilih] = useState(null);
   const [fotoModal, setFotoModal] = useState(null);
-  const [popupAksi, setPopupAksi] = useState(null); // { jenis: 'BUKA' | 'CLOSING', statusTerpilih: null }
+  const [popupAksi, setPopupAksi] = useState(null); // { jenis: 'BUKA' | 'CLOSING', shift: 1 | 2, statusTerpilih: null }
   const [modalKalender, setModalKalender] = useState(false);
 
   const batasBawahDate = new Date(waktuSekarang.getFullYear(), waktuSekarang.getMonth() - 2, 1);
@@ -70,15 +70,23 @@ export function PanelCabangAdmin({
   const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
   const isHariIni = tglDipilih === tglHariIniBaku;
 
-  const getStatusDuaLampu = (lok) => {
-    const logTgl = (riwayatAbsen || []).filter(
-      (r) =>
-        (String(r.lokasiId) === String(lok.id) ||
-          String(r.namaLokasi || r.lokasiNama) === String(lok.nama)) &&
-        normalisasiTanggalStr(r.tanggal) === tglDipilih
-    );
-    const logBuka = logTgl.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
-    const logClosing = logTgl.find((r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR');
+  const hitungLampuPerShift = (lok, logTgl, shiftNum) => {
+    const isDuaShift = Number(lok.jumlahShift) === 2;
+    const logShift = isDuaShift
+      ? logTgl.filter((r) => Number(r.shift || 1) === Number(shiftNum))
+      : logTgl;
+
+    const logBuka = logShift.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
+    const logClosing = logShift.find((r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR');
+
+    const jamJadwalBuka =
+      shiftNum === 2
+        ? formatJamBersih(lok.jamBuka2, '13:00')
+        : formatJamBersih(lok.jamBuka1, '10:00');
+    const jamJadwalTutup =
+      shiftNum === 2
+        ? formatJamBersih(lok.jamTutup2, '22:00')
+        : formatJamBersih(lok.jamTutup1, '22:00');
 
     let openWarna = '#95a5a6';
     let openLabel = 'Menunggu Jadwal';
@@ -95,12 +103,9 @@ export function PanelCabangAdmin({
         openWarna = '#27ae60';
         openLabel = 'Buka Normal';
       }
-    } else {
-      const jamJadwalBuka = formatJamBersih(lok.jamBuka1, '10:00');
-      if (!isHariIni || jamSekarang > jamJadwalBuka) {
-        openWarna = '#c0392b';
-        openLabel = isHariIni ? 'Belum Buka' : 'Tidak Hadir';
-      }
+    } else if (!isHariIni || jamSekarang > jamJadwalBuka) {
+      openWarna = '#c0392b';
+      openLabel = isHariIni ? 'Belum Buka' : 'Tidak Hadir';
     }
 
     let closeWarna = '#95a5a6';
@@ -117,28 +122,40 @@ export function PanelCabangAdmin({
         closeWarna = '#27ae60';
         closeLabel = 'Closing Normal';
       }
-    } else {
-      const jamJadwalTutup = formatJamBersih(lok.jamTutup1, '22:00');
-      if (!isHariIni || jamSekarang > jamJadwalTutup) {
-        closeWarna = '#c0392b';
-        closeLabel = 'Tidak Closing';
-      }
+    } else if (!isHariIni || jamSekarang > jamJadwalTutup) {
+      closeWarna = '#c0392b';
+      closeLabel = 'Tidak Closing';
     }
 
     return { openWarna, openLabel, closeWarna, closeLabel, logBuka, logClosing };
   };
 
-  const jalankanPilihanPopup = (jenisSesi, kodeStatus, karyawanTerpilih = null) => {
+  const getStatusCabang = (lok) => {
+    const logTgl = (riwayatAbsen || []).filter(
+      (r) =>
+        (String(r.lokasiId) === String(lok.id) ||
+          String(r.namaLokasi || r.lokasiNama) === String(lok.nama)) &&
+        normalisasiTanggalStr(r.tanggal) === tglDipilih
+    );
+    const isDuaShift = Number(lok.jumlahShift) === 2;
+    const s1 = hitungLampuPerShift(lok, logTgl, 1);
+    const s2 = isDuaShift ? hitungLampuPerShift(lok, logTgl, 2) : null;
+    return { isDuaShift, s1, s2 };
+  };
+
+  const jalankanPilihanPopup = (jenisSesi, shiftNum, kodeStatus, karyawanTerpilih = null) => {
     const lok = daftarLokasi.find((l) => String(l.id) === String(cabangDipilih));
     if (!lok || !onAturStatusCabangAdmin) return;
-    const st = getStatusDuaLampu(lok);
-    const logEksisting = jenisSesi === 'BUKA' ? st.logBuka : st.logClosing;
+    const st = getStatusCabang(lok);
+    const dataShift = shiftNum === 2 && st.s2 ? st.s2 : st.s1;
+    const logEksisting = jenisSesi === 'BUKA' ? dataShift.logBuka : dataShift.logClosing;
 
     if (kodeStatus === 'BATAL') {
       onAturStatusCabangAdmin({
         lok,
         tanggal: tglDipilih,
         jenisSesi,
+        shift: shiftNum,
         kodeStatus: 'BATAL',
         logEksisting,
       });
@@ -152,7 +169,7 @@ export function PanelCabangAdmin({
       (kodeStatus === 'NORMAL' || kodeStatus === 'TELAT' || kodeStatus === 'TUTUP_CEPAT');
 
     if (butuhPilihKaryawan) {
-      setPopupAksi({ jenis: jenisSesi, statusTerpilih: kodeStatus });
+      setPopupAksi({ jenis: jenisSesi, shift: shiftNum, statusTerpilih: kodeStatus });
       return;
     }
 
@@ -160,6 +177,7 @@ export function PanelCabangAdmin({
       lok,
       tanggal: tglDipilih,
       jenisSesi,
+      shift: shiftNum,
       kodeStatus,
       logEksisting,
       karyawanBertugas: karyawanTerpilih,
@@ -168,7 +186,7 @@ export function PanelCabangAdmin({
   };
   if (cabangDipilih) {
     const lok = daftarLokasi.find((l) => String(l.id) === String(cabangDipilih)) || daftarLokasi.at(0);
-    const st = getStatusDuaLampu(lok);
+    const st = getStatusCabang(lok);
     const stafTetap = (daftarKaryawan || []).filter(
       (k) =>
         (String(k.lokasiId) === String(lok.id) || String(k.lokasiId) === String(lok.nama)) &&
@@ -181,7 +199,7 @@ export function PanelCabangAdmin({
         k.status !== 'RESIGN'
     );
 
-    const renderKartuSesi = (judulSesi, ikonSesi, jenisSesi, warnaLampu, labelStatus, logData) => {
+    const renderKartuSesi = (judulSesi, ikonSesi, jenisSesi, shiftNum, warnaLampu, labelStatus, logData) => {
       const namaKry = logData ? (logData.karyawan || logData.karyawanNama || 'Karyawan') : null;
       const jamLog = logData ? formatJamBersih(logData.jamServer || logData.jam, '-') : '-';
       return (
@@ -196,7 +214,7 @@ export function PanelCabangAdmin({
             </View>
             <TouchableOpacity
               style={styles.selectStatusBtn}
-              onPress={() => setPopupAksi({ jenis: jenisSesi, statusTerpilih: null })}
+              onPress={() => setPopupAksi({ jenis: jenisSesi, shift: shiftNum, statusTerpilih: null })}
             >
               <Text style={styles.selectStatusText}>Atur Status ▼</Text>
             </TouchableOpacity>
@@ -233,12 +251,25 @@ export function PanelCabangAdmin({
             <Text style={styles.btnBackText}>← Kembali ke Daftar Lokasi</Text>
           </TouchableOpacity>
           <Text style={styles.detailStoreTitle}>{lok.nama}</Text>
-          <Text style={styles.sub}>📅 Tanggal: {formatLabelTanggal(tglDipilih)}</Text>
+          <Text style={styles.sub}>
+            📅 Tanggal: {formatLabelTanggal(tglDipilih)} • {st.isDuaShift ? '2 Shift' : '1 Shift'}
+          </Text>
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollBody}>
-          {renderKartuSesi('BUKA TOKO', '🔓', 'BUKA', st.openWarna, st.openLabel, st.logBuka)}
-          {renderKartuSesi('CLOSING TOKO', '🔒', 'CLOSING', st.closeWarna, st.closeLabel, st.logClosing)}
+          {st.isDuaShift ? (
+            <View>
+              {renderKartuSesi('BUKA SHIFT 1', '🔓', 'BUKA', 1, st.s1.openWarna, st.s1.openLabel, st.s1.logBuka)}
+              {renderKartuSesi('CLOSING SHIFT 1', '🔒', 'CLOSING', 1, st.s1.closeWarna, st.s1.closeLabel, st.s1.logClosing)}
+              {renderKartuSesi('BUKA SHIFT 2', '🔓', 'BUKA', 2, st.s2.openWarna, st.s2.openLabel, st.s2.logBuka)}
+              {renderKartuSesi('CLOSING SHIFT 2', '🔒', 'CLOSING', 2, st.s2.closeWarna, st.s2.closeLabel, st.s2.logClosing)}
+            </View>
+          ) : (
+            <View>
+              {renderKartuSesi('BUKA TOKO', '🔓', 'BUKA', 1, st.s1.openWarna, st.s1.openLabel, st.s1.logBuka)}
+              {renderKartuSesi('CLOSING TOKO', '🔒', 'CLOSING', 1, st.s1.closeWarna, st.s1.closeLabel, st.s1.logClosing)}
+            </View>
+          )}
         </ScrollView>
 
         <Modal visible={!!popupAksi} transparent animationType="fade" onRequestClose={() => setPopupAksi(null)}>
@@ -247,7 +278,9 @@ export function PanelCabangAdmin({
               {popupAksi && !popupAksi.statusTerpilih ? (
                 <View>
                   <Text style={styles.title}>
-                    {popupAksi.jenis === 'BUKA' ? '🔓 Atur Status Buka Toko' : '🔒 Atur Status Closing Toko'}
+                    {popupAksi.jenis === 'BUKA'
+                      ? `🔓 Atur Status Buka${st.isDuaShift ? ` Shift ${popupAksi.shift}` : ' Toko'}`
+                      : `🔒 Atur Status Closing${st.isDuaShift ? ` Shift ${popupAksi.shift}` : ' Toko'}`}
                   </Text>
                   <Text style={[styles.sub, { marginBottom: 12 }]}>{lok.nama} • {formatTanggalTampil(tglDipilih)}</Text>
 
@@ -268,7 +301,7 @@ export function PanelCabangAdmin({
                     <TouchableOpacity
                       key={opsi.kode}
                       style={[styles.popupOpsiBtn, { borderLeftColor: opsi.warna }]}
-                      onPress={() => jalankanPilihanPopup(popupAksi.jenis, opsi.kode)}
+                      onPress={() => jalankanPilihanPopup(popupAksi.jenis, popupAksi.shift, opsi.kode)}
                     >
                       <Text style={styles.popupOpsiText}>{opsi.label}</Text>
                     </TouchableOpacity>
@@ -292,7 +325,7 @@ export function PanelCabangAdmin({
                       <TouchableOpacity
                         key={k.id}
                         style={styles.popupOpsiBtn}
-                        onPress={() => jalankanPilihanPopup(popupAksi.jenis, popupAksi.statusTerpilih, k)}
+                        onPress={() => jalankanPilihanPopup(popupAksi.jenis, popupAksi.shift, popupAksi.statusTerpilih, k)}
                       >
                         <Text style={styles.popupOpsiText}>
                           {k.nama} {stafTetap.some((s) => s.id === k.id) ? '(Staf Toko Ini)' : ''}
@@ -372,25 +405,48 @@ export function PanelCabangAdmin({
 
       <ScrollView contentContainerStyle={styles.scrollBody}>
         {daftarLokasi.map((lok) => {
-          const st = getStatusDuaLampu(lok);
+          const st = getStatusCabang(lok);
           return (
             <TouchableOpacity key={lok.id} style={styles.cabangCard} onPress={() => bukaDetailCabang(lok.id)}>
               <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text style={styles.bold}>{lok.nama}</Text>
                 <Text style={styles.sub}>
-                  Open: {st.openLabel} • Closing: {st.closeLabel}
+                  {st.isDuaShift
+                    ? `S1: ${st.s1.openLabel} • S2: ${st.s2.openLabel}`
+                    : `Open: ${st.s1.openLabel} • Closing: ${st.s1.closeLabel}`}
                 </Text>
               </View>
-              <View style={styles.duaLampuWrap}>
-                <View style={styles.lampuCol}>
-                  <View style={[styles.dot, { backgroundColor: st.openWarna }]} />
-                  <Text style={styles.lampuLabel}>Open</Text>
+              {st.isDuaShift ? (
+                <View style={styles.empatLampuWrap}>
+                  <View style={styles.lampuColMini}>
+                    <View style={[styles.dotMini, { backgroundColor: st.s1.openWarna }]} />
+                    <Text style={styles.lampuLabel}>S1 Op</Text>
+                  </View>
+                  <View style={styles.lampuColMini}>
+                    <View style={[styles.dotMini, { backgroundColor: st.s1.closeWarna }]} />
+                    <Text style={styles.lampuLabel}>S1 Cl</Text>
+                  </View>
+                  <View style={styles.lampuColMini}>
+                    <View style={[styles.dotMini, { backgroundColor: st.s2.openWarna }]} />
+                    <Text style={styles.lampuLabel}>S2 Op</Text>
+                  </View>
+                  <View style={styles.lampuColMini}>
+                    <View style={[styles.dotMini, { backgroundColor: st.s2.closeWarna }]} />
+                    <Text style={styles.lampuLabel}>S2 Cl</Text>
+                  </View>
                 </View>
-                <View style={styles.lampuCol}>
-                  <View style={[styles.dot, { backgroundColor: st.closeWarna }]} />
-                  <Text style={styles.lampuLabel}>Close</Text>
+              ) : (
+                <View style={styles.duaLampuWrap}>
+                  <View style={styles.lampuCol}>
+                    <View style={[styles.dot, { backgroundColor: st.s1.openWarna }]} />
+                    <Text style={styles.lampuLabel}>Open</Text>
+                  </View>
+                  <View style={styles.lampuCol}>
+                    <View style={[styles.dot, { backgroundColor: st.s1.closeWarna }]} />
+                    <Text style={styles.lampuLabel}>Close</Text>
+                  </View>
                 </View>
-              </View>
+              )}
             </TouchableOpacity>
           );
         })}
@@ -449,10 +505,13 @@ const styles = StyleSheet.create({
   bold: { fontSize: 13, fontWeight: 'bold', color: '#222' },
   sub: { fontSize: 11, color: '#666', marginTop: 2 },
   dot: { width: 15, height: 15, borderRadius: 8 },
+  dotMini: { width: 13, height: 13, borderRadius: 7 },
   dotLarge: { width: 18, height: 18, borderRadius: 9 },
   duaLampuWrap: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  empatLampuWrap: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   lampuCol: { alignItems: 'center', width: 34 },
-  lampuLabel: { fontSize: 9, fontWeight: 'bold', color: '#64748b', marginTop: 3 },
+  lampuColMini: { alignItems: 'center', width: 28 },
+  lampuLabel: { fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 3 },
   cabangCard: { backgroundColor: '#fff', padding: 13, borderRadius: 10, marginBottom: 8, flexDirection: 'row', alignItems: 'center', elevation: 2 },
   card: { backgroundColor: '#fff', padding: 14, borderRadius: 12, marginBottom: 14, elevation: 2 },
   selectStatusBtn: { backgroundColor: '#f3e5d8', borderWidth: 1, borderColor: '#8c6239', paddingVertical: 8, paddingHorizontal: 11, borderRadius: 8 },
