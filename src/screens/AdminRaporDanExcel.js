@@ -244,6 +244,7 @@ export function PanelPengaturanAdmin({
     setBOntime(String(bobotPoin?.ontime ?? 100));
     setBTelatDasar(String(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? 90));
     setBPotonganMenit(String(bobotPoin?.potonganPerMenit ?? 1));
+    setBBonusLembur(String(bobotPoin?.bonusLembur ?? 20));
     setBTutupCepat(String(bobotPoin?.tutupCepat ?? -30));
     setBTidakClosing(String(bobotPoin?.tidakClosing ?? -30));
     setBAlpha(String(bobotPoin?.alpha ?? 0));
@@ -601,42 +602,48 @@ export function PanelPengaturanAdmin({
         <Text style={[styles.descSmall, { marginBottom: 8 }]}>
           Masuk telat dihitung dari Dasar Telat dikurangi potongan per menit (batas minimum 0):
         </Text>
+
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>BONUS LEMBUR:</Text>
-            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bBonusLembur} onChangeText={setBBonusLembur} />
+            <Text style={styles.label}>POIN ONTIME:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bOntime} onChangeText={setBOntime} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>TIDAK CLOSING:</Text>
-            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTidakClosing} onChangeText={setBTidakClosing} />
+            <Text style={styles.label}>DASAR TELAT:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTelatDasar} onChangeText={setBTelatDasar} />
           </View>
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>LIBUR TANPA IZIN:</Text>
-            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bAlpha} onChangeText={setBAlpha} />
-          </View>
-        </View>
+
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>POTONGAN / MENIT TELAT:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bPotonganMenit} onChangeText={setBPotonganMenit} />
           </View>
           <View style={{ flex: 1 }}>
+            <Text style={styles.label}>BONUS LEMBUR:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bBonusLembur} onChangeText={setBBonusLembur} />
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
             <Text style={styles.label}>TUTUP CEPAT:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTutupCepat} onChangeText={setBTutupCepat} />
           </View>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>TIDAK CLOSING:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTidakClosing} onChangeText={setBTidakClosing} />
           </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>LIBUR TANPA IZIN:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bAlpha} onChangeText={setBAlpha} />
           </View>
+          <View style={{ flex: 1 }} />
         </View>
+
         <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: '#27ae60', marginTop: 4 }]} onPress={simpanBobotBaru}>
           <Text style={styles.btnText}>SIMPAN BOBOT POIN RAPOR</Text>
         </TouchableOpacity>
