@@ -141,28 +141,15 @@ function KanvasGrafik({ dataGrafikHarian, tipe, lebarKolom, tinggiPlot }) {
                 return (
                   <React.Fragment key={`wrk-${t.hari}`}>
                     <View style={[styles.dotWork, { left: t.x - 4, top: t.yOpen - 4, backgroundColor: '#16a34a' }]} />
-                    <Text style={[styles.pointValLabel, { left: t.x - 14, top: Math.max(0, t.yOpen - 15), color: '#15803d' }]}>
-                      {t.jamOpenStr}
-                    </Text>
                     {t.yClose !== null && (
-                      <>
-                        <View style={[styles.dotWork, { left: t.x - 4, top: t.yClose - 4, backgroundColor: '#2563eb' }]} />
-                        <Text style={[styles.pointValLabel, { left: t.x - 14, top: Math.min(tinggiPlot - 12, t.yClose + 5), color: '#1d4ed8' }]}>
-                          {t.jamCloseStr}
-                        </Text>
-                      </>
+                      <View style={[styles.dotWork, { left: t.x - 4, top: t.yClose - 4, backgroundColor: '#2563eb' }]} />
                     )}
                   </React.Fragment>
                 );
               }
 
               return (
-                <React.Fragment key={`ptw-${t.hari}`}>
-                  <View style={[styles.dotWork, { left: t.x - 4, top: t.yPoin - 4, backgroundColor: '#7c3aed' }]} />
-                  <Text style={[styles.pointValLabel, { left: t.x - 11, top: Math.max(0, t.yPoin - 15), color: '#6d28d9' }]}>
-                    {t.poinHari}
-                  </Text>
-                </React.Fragment>
+                <View key={`ptw-${t.hari}`} style={[styles.dotWork, { left: t.x - 4, top: t.yPoin - 4, backgroundColor: '#7c3aed' }]} />
               );
             })}
           </View>
