@@ -205,12 +205,13 @@ export async function kirimSemuaKeSheets(lokasi, karyawan, absen, libur) {
   return await syncMasterKeSheets({ lokasi, karyawan, libur });
 }
 
-export async function simpanPengaturanAdminKeSheets(pinAdmin, recoveryCode) {
+export async function simpanPengaturanAdminKeSheets(pinAdmin, recoveryCode, bobotPoin) {
   try {
     await postKeSheets({
       action: 'UPDATE_PENGATURAN_ADMIN',
       pinAdmin: pinAdmin ? String(pinAdmin) : undefined,
       recoveryCode: recoveryCode ? String(recoveryCode) : undefined,
+      bobotPoin: bobotPoin && typeof bobotPoin === 'object' ? bobotPoin : undefined,
     });
   } catch (e) {}
 }
@@ -225,6 +226,11 @@ export async function tarikDataDariSheets() {
     if (!json || typeof json !== 'object') return null;
     if (json.pengaturan && json.pengaturan.pinAdmin) {
       json.pinAdmin = String(json.pengaturan.pinAdmin);
+    }
+    if (json.pengaturan && json.pengaturan.bobotPoin) {
+      json.bobotPoin = typeof json.pengaturan.bobotPoin === 'string'
+        ? JSON.parse(json.pengaturan.bobotPoin)
+        : json.pengaturan.bobotPoin;
     }
     if (Array.isArray(json.lokasi)) {
       json.lokasi = json.lokasi.map((lok) => {
