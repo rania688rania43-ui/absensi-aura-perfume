@@ -157,6 +157,16 @@ export function PanelRaporAdmin({
                         {itemPopup.rapor.poinTelat >= 0 ? `+${itemPopup.rapor.poinTelat}` : itemPopup.rapor.poinTelat}
                       </Text>
                     </View>
+                    {(itemPopup.rapor.kaliLemburShift || 0) > 0 && (
+                      <View style={styles.poinRow}>
+                        <Text style={styles.rekapLine}>
+                          Shift 1 + Lembur ({itemPopup.rapor.kaliLemburShift}x × +{itemPopup.rapor.bobot.bonusLembur ?? 20})
+                        </Text>
+                        <Text style={[styles.poinVal, { color: '#15803d' }]}>
+                          +{itemPopup.rapor.poinLembur || 0}
+                        </Text>
+                      </View>
+                    )}
                     <View style={styles.poinRow}>
                       <Text style={styles.rekapLine}>
                         Tutup Cepat ({itemPopup.rapor.kaliTutupCepat}x × {itemPopup.rapor.bobot.tutupCepat})
@@ -225,6 +235,7 @@ export function PanelPengaturanAdmin({
   const [bOntime, setBOntime] = useState(String(bobotPoin?.ontime ?? 100));
   const [bTelatDasar, setBTelatDasar] = useState(String(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? 90));
   const [bPotonganMenit, setBPotonganMenit] = useState(String(bobotPoin?.potonganPerMenit ?? 1));
+  const [bBonusLembur, setBBonusLembur] = useState(String(bobotPoin?.bonusLembur ?? 20));
   const [bTutupCepat, setBTutupCepat] = useState(String(bobotPoin?.tutupCepat ?? -30));
   const [bTidakClosing, setBTidakClosing] = useState(String(bobotPoin?.tidakClosing ?? -30));
   const [bAlpha, setBAlpha] = useState(String(bobotPoin?.alpha ?? 0));
@@ -560,6 +571,7 @@ export function PanelPengaturanAdmin({
       ontime: Number(bOntime) || 0,
       telatDasar: Number(bTelatDasar) || 0,
       potonganPerMenit: Number(bPotonganMenit) || 0,
+      bonusLembur: Number(bBonusLembur) || 0,
       tutupCepat: Number(bTutupCepat) || 0,
       tidakClosing: Number(bTidakClosing) || 0,
       alpha: Number(bAlpha) || 0,
@@ -591,12 +603,18 @@ export function PanelPengaturanAdmin({
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>MASUK ONTIME:</Text>
-            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bOntime} onChangeText={setBOntime} />
+            <Text style={styles.label}>BONUS LEMBUR:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bBonusLembur} onChangeText={setBBonusLembur} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>DASAR POIN TELAT:</Text>
-            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTelatDasar} onChangeText={setBTelatDasar} />
+            <Text style={styles.label}>TIDAK CLOSING:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTidakClosing} onChangeText={setBTidakClosing} />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>LIBUR TANPA IZIN:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bAlpha} onChangeText={setBAlpha} />
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
