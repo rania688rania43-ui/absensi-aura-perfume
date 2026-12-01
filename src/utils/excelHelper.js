@@ -3,35 +3,42 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import * as XLSX from 'xlsx';
-import { hitungRaporKaryawan } from './absenHelper';
+import { hitungRaporKaryawan, DEFAULT_BOBOT_POIN } from './absenHelper';
 
 export async function exportDataKeExcel({
   daftarLokasi,
   daftarKaryawan,
   riwayatAbsen,
   daftarLibur,
-  bulanFilter
+  bobotPoin = DEFAULT_BOBOT_POIN,
 }) {
   const wb = XLSX.utils.book_new();
-  const bulanStr = bulanFilter || new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  const skr = new Date();
+  const prefixBulan = `${skr.getFullYear()}-${String(skr.getMonth() + 1).padStart(2, '0')}`;
 
-  const dataRapor = daftarKaryawan.map((k) => {
-    const lok = daftarLokasi.find((l) => l.id === k.lokasiId);
-    const r = hitungRaporKaryawan(k, riwayatAbsen, daftarLibur, bulanStr);
-    return {
-      ID_Karyawan: k.id,
-      Nama_Karyawan: k.nama,
-      Penempatan: lok ? lok.nama : '-',
-      Total_Hadir: r.totalHadir,
-      Tepat_Waktu: r.jumlahTepatWaktu,
-      Kali_Telat: r.jumlahTerlambat,
-      Total_Menit_Telat: r.totalMenitTelat,
-      Libur_Terpakai: r.liburTerpakai,
-      Jatah_Libur: r.kuotaLibur,
-      Sisa_Libur: r.sisaLibur,
-      Skor_Disiplin: `${r.skorDisiplin}%`,
-    };
-  });
+  const dataRapor = (daftarKaryawan || [])
+    .filter((k) => k.status !== 'RESIGN')
+    .map((k) => {
+      const lok = (daftarLokasi || []).find(
+        (l) => String(l.id) === String(k.lokasiId) || String(l.nama) === String(k.lokasiId)
+      );
+      const r = hitungRaporKaryawan(k, riwayatAbsen, daftarLibur, prefixBulan, bobotPoin);
+      return {
+        ID_Karyawan: k.id,
+        Nama_Karyawan: k.nama,
+        Penempatan: lok ? lok.nama : (k.lokasiId || '-'),
+        Total_Hadir: r.totalHadir,
+        Ontime: r.jumlahOntime,
+        Kali_Telat: r.kaliTelat,
+        Total_Menit_Telat: r.totalTelatMenit,
+        Tutup_Cepat: r.kaliTutupCepat,
+        Tidak_Closing: r.kaliTidakClosing || 0,
+        Libur_Disetujui: r.liburTerpakai,
+        Tidak_Hadir: r.alphaTanpaKeterangan,
+        Total_Poin: r.totalPoin,
+      };
+    })
+    .sort((a, b) => b.Total_Poin - a.Total_Poin);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataRapor), 'Rapor_Kinerja');
 
   const dataLog = riwayatAbsen.map((r) => ({
