@@ -287,6 +287,7 @@ export default function App() {
     lok,
     tanggal,
     jenisSesi,
+    shift = 1,
     kodeStatus,
     logEksisting,
     karyawanBertugas,
@@ -378,10 +379,12 @@ export default function App() {
       lokasiId: lok.id,
       namaLokasi: lok.nama,
       jenis: jenisAbsen,
-      shift: 1,
+      shift: Number(shift) || 1,
       tanggal,
       bulanTahun: bulanTahunStr,
-      jam: isBuka ? rapikanJam(lok.jamBuka1, '10:00') : rapikanJam(lok.jamTutup1, '22:00'),
+      jam: isBuka
+        ? (Number(shift) === 2 ? rapikanJam(lok.jamBuka2, '13:00') : rapikanJam(lok.jamBuka1, '10:00'))
+        : (Number(shift) === 2 ? rapikanJam(lok.jamTutup2, '22:00') : rapikanJam(lok.jamTutup1, '22:00')),
       telatMenit: telatMenitBaru,
       statusTelat: statusTelatBaru,
       statusRadius: 'DIATUR ADMIN',
