@@ -417,22 +417,16 @@ export function PanelCabangAdmin({
                 </Text>
               </View>
               {st.isDuaShift ? (
-                <View style={styles.empatLampuWrap}>
-                  <View style={styles.lampuColMini}>
+                <View style={styles.duaBarisShiftWrap}>
+                  <View style={styles.barisShiftRow}>
+                    <Text style={styles.shiftSideLabel}>S1</Text>
                     <View style={[styles.dotMini, { backgroundColor: st.s1.openWarna }]} />
-                    <Text style={styles.lampuLabel}>S1 Op</Text>
-                  </View>
-                  <View style={styles.lampuColMini}>
                     <View style={[styles.dotMini, { backgroundColor: st.s1.closeWarna }]} />
-                    <Text style={styles.lampuLabel}>S1 Cl</Text>
                   </View>
-                  <View style={styles.lampuColMini}>
+                  <View style={styles.barisShiftRow}>
+                    <Text style={styles.shiftSideLabel}>S2</Text>
                     <View style={[styles.dotMini, { backgroundColor: st.s2.openWarna }]} />
-                    <Text style={styles.lampuLabel}>S2 Op</Text>
-                  </View>
-                  <View style={styles.lampuColMini}>
                     <View style={[styles.dotMini, { backgroundColor: st.s2.closeWarna }]} />
-                    <Text style={styles.lampuLabel}>S2 Cl</Text>
                   </View>
                 </View>
               ) : (
@@ -508,9 +502,10 @@ const styles = StyleSheet.create({
   dotMini: { width: 13, height: 13, borderRadius: 7 },
   dotLarge: { width: 18, height: 18, borderRadius: 9 },
   duaLampuWrap: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  empatLampuWrap: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  duaBarisShiftWrap: { flexDirection: 'column', gap: 6, alignItems: 'flex-end' },
+  barisShiftRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  shiftSideLabel: { fontSize: 10, fontWeight: 'bold', color: '#8c6239', width: 18 },
   lampuCol: { alignItems: 'center', width: 34 },
-  lampuColMini: { alignItems: 'center', width: 28 },
   lampuLabel: { fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 3 },
   cabangCard: { backgroundColor: '#fff', padding: 13, borderRadius: 10, marginBottom: 8, flexDirection: 'row', alignItems: 'center', elevation: 2 },
   card: { backgroundColor: '#fff', padding: 14, borderRadius: 12, marginBottom: 14, elevation: 2 },
