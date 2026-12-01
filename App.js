@@ -18,6 +18,7 @@ import {
   updateLogSingleKeSheets,
   hapusLogSingleKeSheets,
   simpanPengaturanAdminKeSheets,
+  ambilJumlahAntreanOffline,
 } from './src/utils/sheetsApi';
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
   const [bobotPoin, setBobotPoin] = useState(DEFAULT_BOBOT_POIN);
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
   const [sedangSyncData, setSedangSyncData] = useState(false);
+  const [jumlahAntreanOffline, setJumlahAntreanOffline] = useState(0);
 
   const [lokasiDipilih, setLokasiDipilih] = useState(null);
   const [lokasiPilihShift, setLokasiPilihShift] = useState(null);
@@ -125,6 +127,8 @@ export default function App() {
     try {
       if (!modeDiam) setSedangSyncData(true);
       const cloud = await tarikDataDariSheets();
+      const sisaAntrean = await ambilJumlahAntreanOffline();
+      setJumlahAntreanOffline(sisaAntrean);
       const sukses = await terapkanDataCloud(cloud);
       if (!modeDiam) {
         setSedangSyncData(false);
@@ -223,6 +227,7 @@ export default function App() {
   const updateBobotPoin = async (bobotBaru) => {
     setBobotPoin(bobotBaru);
     await AsyncStorage.setItem('AURA_V3_BOBOT_POIN', JSON.stringify(bobotBaru));
+    await kirimDenganKunci(() => simpanPengaturanAdminKeSheets(undefined, undefined, bobotBaru));
   };
 
   const tambahLogAbsen = async (logBaru) => {
@@ -230,6 +235,8 @@ export default function App() {
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
     await kirimDenganKunci(() => kirimAbsenSajaKeSheets(logBaru));
+    const sisaAntrean = await ambilJumlahAntreanOffline();
+    setJumlahAntreanOffline(sisaAntrean);
   };
 
   const ajukanBanyakLiburBaru = async (listReqBaru) => {
@@ -506,6 +513,7 @@ export default function App() {
         daftarLibur={daftarLibur}
         bobotPoin={bobotPoin}
         waktuSekarang={waktuSekarang}
+        jumlahAntreanOffline={jumlahAntreanOffline}
         onTambahAbsen={tambahLogAbsen}
         onAjukanResetAbsen={ajukanResetAbsenKaryawan}
         onAjukanBanyakLibur={ajukanBanyakLiburBaru}
