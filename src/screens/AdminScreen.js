@@ -6,7 +6,7 @@ import {
 import { PanelCabangAdmin } from './AdminCabangDanSetting';
 import { PanelLiburAdmin, PanelKaryawanAdmin } from './AdminLiburDanKaryawan';
 import { PanelRaporAdmin, PanelPengaturanAdmin } from './AdminRaporDanExcel';
-import { formatTanggalTampil } from '../utils/absenHelper';
+import { formatTanggalTampil, DEFAULT_BOBOT_POIN } from '../utils/absenHelper';
 
 export default function AdminScreen({
   daftarLokasi,
@@ -14,15 +14,14 @@ export default function AdminScreen({
   riwayatAbsen,
   daftarLibur,
   pinAdmin,
+  bobotPoin = DEFAULT_BOBOT_POIN,
   waktuSekarang,
   onUpdateLokasi,
   onUpdateKaryawan,
   onResponLibur,
   onTambahLiburAdmin,
-  onResetLogAbsen,
-  onKoreksiTelatLog,
-  onTambahMasukOntimeAdmin,
-  onTandaiTokoBukaNormal,
+  onAturStatusCabangAdmin,
+  onUpdateBobotPoin,
   onGantiPinAdmin,
   onSimpanSemuaAdmin,
   onTutupAdmin
@@ -54,6 +53,7 @@ export default function AdminScreen({
     const sub = BackHandler.addEventListener('hardwareBackPress', tanganiBack);
     return () => sub.remove();
   }, [modeNotifikasi, detailCabangAktif, onTutupAdmin]);
+
   const jalankanSimpanManual = async () => {
     if (sedangSimpan) return;
     setSedangSimpan(true);
@@ -72,7 +72,6 @@ export default function AdminScreen({
     });
     setTimeout(() => setBannerSimpan(null), 5000);
   };
-
   const handleTambahLokasi = () => {
     const baru = {
       id: 'LOK-' + Date.now(),
@@ -90,7 +89,7 @@ export default function AdminScreen({
       status: 'AKTIF'
     };
     onUpdateLokasi([...daftarLokasi, baru]);
-    Alert.alert('Cabang Ditambahkan', 'Silakan lengkapi nama, koordinat, dan jam operasionalnya.');
+    Alert.alert('Cabang Ditambahkan', 'Ketuk nama cabang baru tersebut untuk melengkapi datanya.');
   };
 
   const handleHapusLokasi = (idLok, namaLok) => {
@@ -113,7 +112,7 @@ export default function AdminScreen({
       status: 'AKTIF'
     };
     onUpdateKaryawan([baru, ...daftarKaryawan]);
-    Alert.alert('Karyawan Ditambahkan', `PIN awal: ${pinAcak}. Silakan ubah nama dan penempatannya.`);
+    Alert.alert('Karyawan Ditambahkan', `PIN awal: ${pinAcak}. Ketuk namanya untuk melengkapi data.`);
   };
 
   const handleHapusKaryawan = (idKry, namaKry) => {
@@ -124,6 +123,7 @@ export default function AdminScreen({
   };
 
   const sembunyikanHeaderUtama = !modeNotifikasi && tab === 'CABANG' && detailCabangAktif;
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#2c2520" />
@@ -187,7 +187,7 @@ export default function AdminScreen({
           {Array.of(
             { id: 'CABANG', label: '🏪 Cabang' },
             { id: 'LIBUR', label: `📅 Libur${liburMenungguList.length > 0 ? ` (${liburMenungguList.length})` : ''}` },
-            { id: 'RAPOR', label: '📊 Rapor' },
+            { id: 'RAPOR', label: '🏆 Rapor' },
             { id: 'PENGATURAN', label: '⚙️ Pengaturan' }
           ).map((t) => (
             <TouchableOpacity
@@ -200,173 +200,141 @@ export default function AdminScreen({
           ))}
         </View>
       )}
-      <ScrollView contentContainerStyle={[styles.content, sembunyikanHeaderUtama && { paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 12 : 16 }]}>
-        {modeNotifikasi ? (
-          <View>
-            {liburMenungguList.length === 0 ? (
-              <View style={styles.emptyNotifCard}>
-                <Text style={styles.emptyNotifTitle}>✅ Tidak Ada Pengajuan Libur Baru</Text>
-                <Text style={styles.emptyNotifSub}>Semua pengajuan dan pembatalan jadwal libur karyawan sudah diproses.</Text>
-              </View>
-            ) : (
-              <View style={styles.notifSection}>
-                <Text style={styles.notifSecTitle}>📅 Pengajuan & Pembatalan Jadwal Libur ({liburMenungguList.length})</Text>
-                {liburMenungguList.map((l) => {
-                  const namaKry = l.karyawanNama || l.namaKaryawan || 'Karyawan';
-                  const isHapus = l.status === 'AJUKAN HAPUS';
-                  return (
-                    <View key={l.id} style={styles.notifCard}>
-                      <Text style={styles.notifCardTitle}>
-                        {namaKry} ({l.namaLokasiAsal || l.namaLokasi || l.lokasiId || '-'}) — {isHapus ? 'Minta Batal Libur' : 'Ajukan Libur'}
-                      </Text>
-                      <Text style={styles.notifCardSub}>
-                        Tanggal: {formatTanggalTampil(l.tanggalDiminta || l.tanggal)}
-                      </Text>
-                      <View style={styles.notifBtnRow}>
-                        <TouchableOpacity
-                          style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
-                          onPress={() => onResponLibur(l.id, isHapus ? 'HAPUS_PERMANEN' : 'DISETUJUI')}
-                        >
-                          <Text style={styles.notifAksiText}>✅ {isHapus ? 'Setujui Batal' : 'Setujui Libur'}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.notifAksiBtn, { backgroundColor: '#c0392b' }]}
-                          onPress={() => onResponLibur(l.id, isHapus ? 'DISETUJUI' : 'DITOLAK')}
-                        >
-                          <Text style={styles.notifAksiText}>❌ Tolak</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-        ) : (
-          <View>
-            {tab === 'CABANG' && (
-              <PanelCabangAdmin
-                daftarLokasi={daftarLokasi}
-                daftarKaryawan={daftarKaryawan}
-                riwayatAbsen={riwayatAbsen}
-                daftarLibur={daftarLibur}
-                waktuSekarang={waktuSekarang}
-                onKoreksiTepatWaktu={onKoreksiTelatLog}
-                onResetAbsenLog={onResetLogAbsen}
-                onTandaiTokoBukaNormal={onTandaiTokoBukaNormal}
-                onModeDetailCabang={setDetailCabangAktif}
-              />
-            )}
-            {tab === 'LIBUR' && (
-              <PanelLiburAdmin
-                daftarLibur={daftarLibur}
-                daftarKaryawan={daftarKaryawan}
-                daftarLokasi={daftarLokasi}
-                waktuSekarang={waktuSekarang}
-                onSetujuiLibur={(id) => onResponLibur(id, 'DISETUJUI')}
-                onTolakLibur={(id) => onResponLibur(id, 'DITOLAK')}
-                onSetujuiHapusLibur={(id) => onResponLibur(id, 'HAPUS_PERMANEN')}
-                onTolakHapusLibur={(id) => onResponLibur(id, 'DISETUJUI')}
-                onTambahLiburAdmin={onTambahLiburAdmin}
-              />
-            )}
-            {tab === 'RAPOR' && (
-              <PanelRaporAdmin
-                daftarKaryawan={daftarKaryawan}
-                daftarLokasi={daftarLokasi}
-                riwayatAbsen={riwayatAbsen}
-                daftarLibur={daftarLibur}
-                onKoreksiTelatLog={onKoreksiTelatLog}
-                onTambahMasukOntimeAdmin={onTambahMasukOntimeAdmin}
-              />
-            )}
-            {tab === 'PENGATURAN' && (
-              <View>
-                <View style={styles.subBar}>
-                  {Array.of(
-                    { id: 'LOKASI', label: '📍 Lokasi' },
-                    { id: 'KARYAWAN', label: '👥 Karyawan' },
-                    { id: 'KOREKSI', label: '🛠️ Koreksi' },
-                    { id: 'SISTEM', label: '🔐 Excel & PIN' }
-                  ).map((s) => (
-                    <TouchableOpacity
-                      key={s.id}
-                      style={[styles.subBtn, subPengaturan === s.id && styles.subBtnAktif]}
-                      onPress={() => setSubPengaturan(s.id)}
-                    >
-                      <Text style={[styles.subText, subPengaturan === s.id && styles.subTextAktif]}>{s.label}</Text>
-                    </TouchableOpacity>
-                  ))}
+      {!modeNotifikasi && tab === 'CABANG' ? (
+        <View style={[{ flex: 1 }, sembunyikanHeaderUtama && { paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 6 : 10 }]}>
+          <PanelCabangAdmin
+            daftarLokasi={daftarLokasi}
+            daftarKaryawan={daftarKaryawan}
+            riwayatAbsen={riwayatAbsen}
+            daftarLibur={daftarLibur}
+            waktuSekarang={waktuSekarang}
+            onAturStatusCabangAdmin={onAturStatusCabangAdmin}
+            onModeDetailCabang={setDetailCabangAktif}
+          />
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          {modeNotifikasi ? (
+            <View>
+              {liburMenungguList.length === 0 ? (
+                <View style={styles.emptyNotifCard}>
+                  <Text style={styles.emptyNotifTitle}>✅ Tidak Ada Pengajuan Libur Baru</Text>
+                  <Text style={styles.emptyNotifSub}>Semua pengajuan dan pembatalan jadwal libur karyawan sudah diproses.</Text>
                 </View>
-                {subPengaturan === 'LOKASI' && (
-                  <PanelPengaturanAdmin
-                    mode="LOKASI"
-                    daftarLokasi={daftarLokasi}
-                    onUpdateLokasi={onUpdateLokasi}
-                    onTambahLokasi={handleTambahLokasi}
-                    onHapusLokasi={handleHapusLokasi}
-                  />
-                )}
-                {subPengaturan === 'KARYAWAN' && (
-                  <PanelKaryawanAdmin
-                    daftarKaryawan={daftarKaryawan}
-                    daftarLokasi={daftarLokasi}
-                    onUpdateKaryawan={onUpdateKaryawan}
-                    onTambahKaryawan={handleTambahKaryawan}
-                    onHapusKaryawan={handleHapusKaryawan}
-                  />
-                )}
-                {subPengaturan === 'KOREKSI' && (
-                  <View>
-                    <Text style={styles.notifSecTitle}>🛠️ Riwayat Absen Terbaru ({(riwayatAbsen || []).length})</Text>
-                    {(riwayatAbsen || []).slice(0, 20).map((lg) => (
-                      <View key={lg.id} style={styles.notifCard}>
+              ) : (
+                <View style={styles.notifSection}>
+                  <Text style={styles.notifSecTitle}>📅 Pengajuan & Pembatalan Jadwal Libur ({liburMenungguList.length})</Text>
+                  {liburMenungguList.map((l) => {
+                    const namaKry = l.karyawanNama || l.namaKaryawan || 'Karyawan';
+                    const isHapus = l.status === 'AJUKAN HAPUS';
+                    return (
+                      <View key={l.id} style={styles.notifCard}>
                         <Text style={styles.notifCardTitle}>
-                          {lg.karyawan || lg.karyawanNama || 'Karyawan'} • {lg.namaLokasi || lg.lokasiNama || '-'}
+                          {namaKry} ({l.namaLokasiAsal || l.namaLokasi || l.lokasiId || '-'}) — {isHapus ? 'Minta Batal Libur' : 'Ajukan Libur'}
                         </Text>
                         <Text style={styles.notifCardSub}>
-                          {formatTanggalTampil(lg.tanggal)} • {lg.jenis} ({lg.statusTelat || 'OK'})
+                          Tanggal: {formatTanggalTampil(l.tanggalDiminta || l.tanggal)}
                         </Text>
                         <View style={styles.notifBtnRow}>
-                          {onKoreksiTelatLog && (
-                            <TouchableOpacity
-                              style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
-                              onPress={() => onKoreksiTelatLog(lg.id)}
-                            >
-                              <Text style={styles.notifAksiText}>✅ Ubah Ontime / Normal</Text>
-                            </TouchableOpacity>
-                          )}
-                          {onResetLogAbsen && (
-                            <TouchableOpacity
-                              style={[styles.notifAksiBtn, { backgroundColor: '#c0392b' }]}
-                              onPress={() => onResetLogAbsen(lg.id, lg.karyawan || lg.karyawanNama)}
-                            >
-                              <Text style={styles.notifAksiText}>🔄 Reset Kunci Absen</Text>
-                            </TouchableOpacity>
-                          )}
+                          <TouchableOpacity
+                            style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
+                            onPress={() => onResponLibur(l.id, isHapus ? 'HAPUS_PERMANEN' : 'DISETUJUI')}
+                          >
+                            <Text style={styles.notifAksiText}>✅ {isHapus ? 'Setujui Batal' : 'Setujui Libur'}</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.notifAksiBtn, { backgroundColor: '#c0392b' }]}
+                            onPress={() => onResponLibur(l.id, isHapus ? 'DISETUJUI' : 'DITOLAK')}
+                          >
+                            <Text style={styles.notifAksiText}>❌ Tolak</Text>
+                          </TouchableOpacity>
                         </View>
                       </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          ) : (
+            <View>
+              {tab === 'LIBUR' && (
+                <PanelLiburAdmin
+                  daftarLibur={daftarLibur}
+                  daftarKaryawan={daftarKaryawan}
+                  daftarLokasi={daftarLokasi}
+                  waktuSekarang={waktuSekarang}
+                  onSetujuiLibur={(id) => onResponLibur(id, 'DISETUJUI')}
+                  onTolakLibur={(id) => onResponLibur(id, 'DITOLAK')}
+                  onSetujuiHapusLibur={(id) => onResponLibur(id, 'HAPUS_PERMANEN')}
+                  onTolakHapusLibur={(id) => onResponLibur(id, 'DISETUJUI')}
+                  onTambahLiburAdmin={onTambahLiburAdmin}
+                />
+              )}
+              {tab === 'RAPOR' && (
+                <PanelRaporAdmin
+                  daftarKaryawan={daftarKaryawan}
+                  daftarLokasi={daftarLokasi}
+                  riwayatAbsen={riwayatAbsen}
+                  daftarLibur={daftarLibur}
+                  bobotPoin={bobotPoin}
+                />
+              )}
+              {tab === 'PENGATURAN' && (
+                <View>
+                  <View style={styles.subBar}>
+                    {Array.of(
+                      { id: 'LOKASI', label: '📍 Lokasi' },
+                      { id: 'KARYAWAN', label: '👥 Karyawan' },
+                      { id: 'SISTEM', label: '🔐 Excel & PIN' }
+                    ).map((s) => (
+                      <TouchableOpacity
+                        key={s.id}
+                        style={[styles.subBtn, subPengaturan === s.id && styles.subBtnAktif]}
+                        onPress={() => setSubPengaturan(s.id)}
+                      >
+                        <Text style={[styles.subText, subPengaturan === s.id && styles.subTextAktif]}>{s.label}</Text>
+                      </TouchableOpacity>
                     ))}
                   </View>
-                )}
-                {subPengaturan === 'SISTEM' && (
-                  <PanelPengaturanAdmin
-                    mode="SISTEM"
-                    pinAdmin={pinAdmin}
-                    onGantiPinAdmin={onGantiPinAdmin}
-                    onUpdateLokasi={onUpdateLokasi}
-                    onUpdateKaryawan={onUpdateKaryawan}
-                    riwayatAbsen={riwayatAbsen}
-                    daftarKaryawan={daftarKaryawan}
-                    daftarLokasi={daftarLokasi}
-                    daftarLibur={daftarLibur}
-                  />
-                )}
-              </View>
-            )}
-          </View>
-        )}
-      </ScrollView>
+                  {subPengaturan === 'LOKASI' && (
+                    <PanelPengaturanAdmin
+                      mode="LOKASI"
+                      daftarLokasi={daftarLokasi}
+                      onUpdateLokasi={onUpdateLokasi}
+                      onTambahLokasi={handleTambahLokasi}
+                      onHapusLokasi={handleHapusLokasi}
+                    />
+                  )}
+                  {subPengaturan === 'KARYAWAN' && (
+                    <PanelKaryawanAdmin
+                      daftarKaryawan={daftarKaryawan}
+                      daftarLokasi={daftarLokasi}
+                      onUpdateKaryawan={onUpdateKaryawan}
+                      onTambahKaryawan={handleTambahKaryawan}
+                      onHapusKaryawan={handleHapusKaryawan}
+                    />
+                  )}
+                  {subPengaturan === 'SISTEM' && (
+                    <PanelPengaturanAdmin
+                      mode="SISTEM"
+                      pinAdmin={pinAdmin}
+                      onGantiPinAdmin={onGantiPinAdmin}
+                      bobotPoin={bobotPoin}
+                      onUpdateBobotPoin={onUpdateBobotPoin}
+                      onUpdateLokasi={onUpdateLokasi}
+                      onUpdateKaryawan={onUpdateKaryawan}
+                      riwayatAbsen={riwayatAbsen}
+                      daftarKaryawan={daftarKaryawan}
+                      daftarLokasi={daftarLokasi}
+                      daftarLibur={daftarLibur}
+                    />
+                  )}
+                </View>
+              )}
+            </View>
+          )}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
