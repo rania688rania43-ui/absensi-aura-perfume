@@ -9,6 +9,7 @@ import { DEFAULT_LOKASI, DEFAULT_KARYAWAN, PIN_ADMIN_DEFAULT } from './src/data/
 import KaryawanScreen from './src/screens/KaryawanScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import PinPadModal from './src/components/PinPadModal';
+import { DEFAULT_BOBOT_POIN } from './src/utils/absenHelper';
 import {
   tarikDataDariSheets,
   kirimSemuaKeSheets,
@@ -35,6 +36,7 @@ export default function App() {
   const [riwayatAbsen, setRiwayatAbsen] = useState([]);
   const [daftarLibur, setDaftarLibur] = useState([]);
   const [pinAdmin, setPinAdmin] = useState(PIN_ADMIN_DEFAULT);
+  const [bobotPoin, setBobotPoin] = useState(DEFAULT_BOBOT_POIN);
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
   const [sedangSyncData, setSedangSyncData] = useState(false);
 
@@ -113,6 +115,10 @@ export default function App() {
       setPinAdmin(pBaru);
       await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', pBaru);
     }
+    if (cloud.bobotPoin && typeof cloud.bobotPoin === 'object') {
+      setBobotPoin(cloud.bobotPoin);
+      await AsyncStorage.setItem('AURA_V3_BOBOT_POIN', JSON.stringify(cloud.bobotPoin));
+    }
     return true;
   };
 
@@ -145,11 +151,13 @@ export default function App() {
       const sAbs = await AsyncStorage.getItem('AURA_V3_ABSEN');
       const sLbr = await AsyncStorage.getItem('AURA_V3_LIBUR');
       const sPin = await AsyncStorage.getItem('AURA_V3_PIN_ADMIN');
+      const sBobot = await AsyncStorage.getItem('AURA_V3_BOBOT_POIN');
       if (sLok) setDaftarLokasi(JSON.parse(sLok));
       if (sKry) setDaftarKaryawan(JSON.parse(sKry));
       if (sAbs) setRiwayatAbsen(JSON.parse(sAbs));
       if (sLbr) setDaftarLibur(JSON.parse(sLbr));
       if (sPin) setPinAdmin(sPin);
+      if (sBobot) setBobotPoin(JSON.parse(sBobot));
 
       const cloud = await tarikDataDariSheets();
       await terapkanDataCloud(cloud);
@@ -179,13 +187,17 @@ export default function App() {
     await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, list, riwayatAbsen, daftarLibur));
   };
 
+  const updateBobotPoin = async (bobotBaru) => {
+    setBobotPoin(bobotBaru);
+    await AsyncStorage.setItem('AURA_V3_BOBOT_POIN', JSON.stringify(bobotBaru));
+  };
+
   const tambahLogAbsen = async (logBaru) => {
     const updated = [logBaru, ...riwayatAbsen];
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
     await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
   };
-
   const ajukanBanyakLiburBaru = async (listReqBaru) => {
     const updated = [...listReqBaru, ...daftarLibur];
     setDaftarLibur(updated);
@@ -209,6 +221,7 @@ export default function App() {
     await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
     Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke Admin.');
   };
+
   const tambahLiburLangsungAdmin = async (kry, lok, tglBaku) => {
     const d = new Date(`${tglBaku}T12:00:00`);
     const bulanTahunStr = !isNaN(d.getTime())
@@ -233,25 +246,6 @@ export default function App() {
     Alert.alert('Tersimpan ✅', `Jadwal libur ${kry.nama} berhasil ditambahkan.`);
   };
 
-  const eksekusiHapusLog = async (idLog, namaKry) => {
-    const updated = riwayatAbsen.filter((r) => r.id !== idLog);
-    setRiwayatAbsen(updated);
-    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    await kirimDenganKunci(() => hapusLogSingleKeSheets(idLog));
-    Alert.alert('Kunci Absen Direset ✅', `Catatan absen ${namaKry || 'karyawan'} telah dihapus. Tombol absen di HP karyawan sudah terbuka kembali.`);
-  };
-
-  const resetLogAbsenAdmin = (idLog, namaKry, langsung = false) => {
-    if (langsung || Platform.OS === 'web') {
-      eksekusiHapusLog(idLog, namaKry);
-      return;
-    }
-    Alert.alert('Reset Kunci Absen', `Hapus catatan ini agar ${namaKry || 'karyawan'} bisa foto ulang?`, [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Hapus & Buka Kunci', style: 'destructive', onPress: () => eksekusiHapusLog(idLog, namaKry) }
-    ]);
-  };
-
   const ajukanResetAbsenKaryawan = async (idLog) => {
     let itemDiubah = null;
     const updated = riwayatAbsen.map((r) => {
@@ -267,81 +261,114 @@ export default function App() {
     Alert.alert('Terkirim 🔔', 'Permintaan reset kunci absen sudah dicatat.');
   };
 
-  const koreksiTelatAdmin = async (idLog) => {
-    let itemTerkoreksi = null;
-    const updated = riwayatAbsen.map((r) => {
-      if (r.id === idLog) {
-        const isClosing = r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR';
-        itemTerkoreksi = {
-          ...r,
-          telatMenit: 0,
-          statusTelat: isClosing ? 'CLOSING NORMAL' : 'TEPAT WAKTU',
-          dikoreksiAdmin: true,
-        };
-        return itemTerkoreksi;
-      }
-      return r;
-    });
-    setRiwayatAbsen(updated);
-    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    if (itemTerkoreksi) {
-      await kirimDenganKunci(() => updateLogSingleKeSheets(itemTerkoreksi));
+  const aturStatusCabangAdmin = async ({
+    lok,
+    tanggal,
+    jenisSesi,
+    kodeStatus,
+    logEksisting,
+    karyawanBertugas,
+  }) => {
+    if (kodeStatus === 'BATAL') {
+      if (!logEksisting) return;
+      const updated = riwayatAbsen.filter((r) => r.id !== logEksisting.id);
+      setRiwayatAbsen(updated);
+      await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+      await kirimDenganKunci(() => hapusLogSingleKeSheets(logEksisting.id));
+      return;
     }
-    Alert.alert('Terkoreksi ✅', 'Catatan waktu berhasil diubah menjadi normal / ontime.');
-  };
 
-  const tandaiTokoBukaNormal = async (toko, tanggalStr) => {
-    const logManual = {
-      id: 'LOG-ADM-' + Date.now(),
-      karyawanId: 'ADMIN-MANUAL',
-      karyawan: 'Admin (Kendala HP Toko)',
-      roleKaryawan: 'TETAP',
-      lokasiId: toko.id,
-      namaLokasi: toko.nama,
-      jenis: 'BUKA TOKO',
-      shift: 1,
-      tanggal: tanggalStr,
-      bulanTahun: waktuSekarang.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
-      jam: rapikanJam(toko.jamBuka1, '10:00'),
-      telatMenit: 0,
-      statusTelat: 'TEPAT WAKTU (INPUT ADMIN)',
-      statusRadius: 'INPUT MANUAL ADMIN',
-      dikoreksiAdmin: true,
-    };
-    const updated = [logManual, ...riwayatAbsen];
-    setRiwayatAbsen(updated);
-    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
-  };
+    const isBuka = jenisSesi === 'BUKA';
+    const jenisAbsen = isBuka
+      ? (lok.tipe === 'KANTOR' ? 'MASUK KANTOR' : 'BUKA TOKO')
+      : (lok.tipe === 'KANTOR' ? 'PULANG KANTOR' : 'CLOSING TOKO');
 
-  const tambahMasukOntimeAdmin = async (kry, lok, tglBaku) => {
-    const d = new Date(`${tglBaku}T12:00:00`);
+    let statusTelatBaru = 'TEPAT WAKTU';
+    let telatMenitBaru = 0;
+    let dikoreksi = true;
+
+    if (isBuka) {
+      if (kodeStatus === 'NORMAL') {
+        statusTelatBaru = 'TEPAT WAKTU';
+        telatMenitBaru = 0;
+        dikoreksi = true;
+      } else if (kodeStatus === 'TELAT') {
+        statusTelatBaru = 'TERLAMBAT (DIATUR ADMIN)';
+        telatMenitBaru = Math.max(15, Number(logEksisting?.telatMenit) || 15);
+        dikoreksi = false;
+      } else if (kodeStatus === 'TIDAK_HADIR') {
+        statusTelatBaru = 'TIDAK HADIR';
+        telatMenitBaru = 0;
+        dikoreksi = false;
+      }
+    } else {
+      if (kodeStatus === 'NORMAL') {
+        statusTelatBaru = 'CLOSING NORMAL';
+        dikoreksi = true;
+      } else if (kodeStatus === 'TUTUP_CEPAT') {
+        statusTelatBaru = 'PULANG AWAL (DIATUR ADMIN)';
+        dikoreksi = false;
+      } else if (kodeStatus === 'TIDAK_CLOSING') {
+        statusTelatBaru = 'TIDAK CLOSING';
+        dikoreksi = false;
+      }
+    }
+
+    const isTidakMasuk = kodeStatus === 'TIDAK_HADIR' || kodeStatus === 'TIDAK_CLOSING';
+    const kryFinal = isTidakMasuk ? null : (karyawanBertugas || null);
+
+    if (logEksisting) {
+      let itemUbah = null;
+      const updated = riwayatAbsen.map((r) => {
+        if (r.id === logEksisting.id) {
+          itemUbah = {
+            ...r,
+            karyawanId: isTidakMasuk ? 'ADMIN-TIDAK-HADIR' : (kryFinal ? kryFinal.id : r.karyawanId),
+            karyawan: isTidakMasuk ? 'Tidak Hadir' : (kryFinal ? kryFinal.nama : r.karyawan),
+            karyawanNama: isTidakMasuk ? 'Tidak Hadir' : (kryFinal ? kryFinal.nama : r.karyawanNama),
+            telatMenit: telatMenitBaru,
+            statusTelat: statusTelatBaru,
+            dikoreksiAdmin: dikoreksi,
+          };
+          return itemUbah;
+        }
+        return r;
+      });
+      setRiwayatAbsen(updated);
+      await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+      if (itemUbah) {
+        await kirimDenganKunci(() => updateLogSingleKeSheets(itemUbah));
+      }
+      return;
+    }
+
+    const d = new Date(`${tanggal}T12:00:00`);
     const bulanTahunStr = !isNaN(d.getTime())
       ? d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
       : '';
-    const logOntime = {
-      id: 'LOG-ONTIME-' + Date.now(),
-      karyawanId: kry.id,
-      karyawanNama: kry.nama,
-      karyawan: kry.nama,
+
+    const logBaru = {
+      id: 'LOG-ADM-' + Date.now(),
+      karyawanId: kryFinal ? kryFinal.id : 'ADMIN-TIDAK-HADIR',
+      karyawan: kryFinal ? kryFinal.nama : 'Tidak Hadir',
+      karyawanNama: kryFinal ? kryFinal.nama : 'Tidak Hadir',
       roleKaryawan: 'TETAP',
-      lokasiId: lok ? lok.id : kry.lokasiId || '',
-      namaLokasi: lok ? lok.nama : kry.lokasiId || '-',
-      jenis: 'BUKA TOKO',
+      lokasiId: lok.id,
+      namaLokasi: lok.nama,
+      jenis: jenisAbsen,
       shift: 1,
-      tanggal: tglBaku,
+      tanggal,
       bulanTahun: bulanTahunStr,
-      jam: rapikanJam(lok?.jamBuka1, '10:00'),
-      telatMenit: 0,
-      statusTelat: 'TEPAT WAKTU (INPUT ADMIN)',
-      statusRadius: 'INPUT MANUAL ADMIN',
-      dikoreksiAdmin: true,
+      jam: isBuka ? rapikanJam(lok.jamBuka1, '10:00') : rapikanJam(lok.jamTutup1, '22:00'),
+      telatMenit: telatMenitBaru,
+      statusTelat: statusTelatBaru,
+      statusRadius: 'DIATUR ADMIN',
+      dikoreksiAdmin: dikoreksi,
     };
-    const updated = [logOntime, ...riwayatAbsen];
+    const updated = [logBaru, ...riwayatAbsen];
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
     await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
-    Alert.alert('Tersimpan ✅', `Kehadiran ontime ${kry.nama} tanggal ${tglBaku} berhasil ditambahkan ke Rapor.`);
   };
   const verifikasiPinAbsen = (pinMasuk) => {
     const cocok = daftarKaryawan.find((k) => String(k.pin) === String(pinMasuk).trim());
@@ -384,15 +411,14 @@ export default function App() {
         riwayatAbsen={riwayatAbsen}
         daftarLibur={daftarLibur}
         pinAdmin={pinAdmin}
+        bobotPoin={bobotPoin}
         waktuSekarang={waktuSekarang}
         onUpdateLokasi={updateLokasi}
         onUpdateKaryawan={updateKaryawan}
         onResponLibur={responLiburAdmin}
         onTambahLiburAdmin={tambahLiburLangsungAdmin}
-        onResetLogAbsen={resetLogAbsenAdmin}
-        onKoreksiTelatLog={koreksiTelatAdmin}
-        onTambahMasukOntimeAdmin={tambahMasukOntimeAdmin}
-        onTandaiTokoBukaNormal={tandaiTokoBukaNormal}
+        onAturStatusCabangAdmin={aturStatusCabangAdmin}
+        onUpdateBobotPoin={updateBobotPoin}
         onGantiPinAdmin={async (p) => {
           setPinAdmin(p);
           await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', p);
@@ -417,8 +443,10 @@ export default function App() {
         karyawan={karyawanAbsen}
         lokasiAktif={lokasiBersih}
         daftarLokasi={daftarLokasi}
+        daftarKaryawan={daftarKaryawan}
         riwayatAbsen={riwayatAbsen}
         daftarLibur={daftarLibur}
+        bobotPoin={bobotPoin}
         waktuSekarang={waktuSekarang}
         onTambahAbsen={tambahLogAbsen}
         onAjukanResetAbsen={ajukanResetAbsenKaryawan}
