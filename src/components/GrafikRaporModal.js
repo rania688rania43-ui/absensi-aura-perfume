@@ -1,7 +1,5 @@
-import React, { useState } from 'react';
-import {
-  StyleSheet, Text, View, TouchableOpacity, ScrollView, Modal, SafeAreaView, Platform, StatusBar
-} from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, View, ScrollView } from 'react-native';
 
 function GarisPenghubung({ x1, y1, x2, y2, warna, tebal = 2.5 }) {
   const dx = x2 - x1;
@@ -26,7 +24,7 @@ function GarisPenghubung({ x1, y1, x2, y2, warna, tebal = 2.5 }) {
   );
 }
 
-function KanvasGrafik({ dataGrafikHarian, tipe, lebarKolom, tinggiPlot, tampilLabelAngka }) {
+function KanvasGrafik({ dataGrafikHarian, tipe, lebarKolom, tinggiPlot }) {
   const isJam = tipe === 'JAM';
   const minJam = 7 * 60;
   const maxJam = 24 * 60;
@@ -34,13 +32,13 @@ function KanvasGrafik({ dataGrafikHarian, tipe, lebarKolom, tinggiPlot, tampilLa
   const yDariMenit = (m) => {
     const clamped = Math.max(minJam, Math.min(maxJam + 120, Number(m) || minJam));
     const rasio = (clamped - minJam) / (maxJam - minJam);
-    return Math.max(8, Math.min(tinggiPlot - 8, rasio * (tinggiPlot - 18) + 8));
+    return Math.max(10, Math.min(tinggiPlot - 10, rasio * (tinggiPlot - 22) + 10));
   };
 
   const yDariPoin = (p) => {
     const clamped = Math.max(-30, Math.min(100, Number(p) || 0));
     const rasio = (100 - clamped) / 100;
-    return Math.max(8, Math.min(tinggiPlot - 8, rasio * (tinggiPlot - 18) + 8));
+    return Math.max(10, Math.min(tinggiPlot - 10, rasio * (tinggiPlot - 22) + 10));
   };
 
   const yLibur = tinggiPlot * 0.5;
@@ -143,19 +141,15 @@ function KanvasGrafik({ dataGrafikHarian, tipe, lebarKolom, tinggiPlot, tampilLa
                 return (
                   <React.Fragment key={`wrk-${t.hari}`}>
                     <View style={[styles.dotWork, { left: t.x - 4, top: t.yOpen - 4, backgroundColor: '#16a34a' }]} />
-                    {tampilLabelAngka && (
-                      <Text style={[styles.pointValLabel, { left: t.x - 14, top: Math.max(0, t.yOpen - 15), color: '#15803d' }]}>
-                        {t.jamOpenStr}
-                      </Text>
-                    )}
+                    <Text style={[styles.pointValLabel, { left: t.x - 14, top: Math.max(0, t.yOpen - 15), color: '#15803d' }]}>
+                      {t.jamOpenStr}
+                    </Text>
                     {t.yClose !== null && (
                       <>
                         <View style={[styles.dotWork, { left: t.x - 4, top: t.yClose - 4, backgroundColor: '#2563eb' }]} />
-                        {tampilLabelAngka && (
-                          <Text style={[styles.pointValLabel, { left: t.x - 14, top: Math.min(tinggiPlot - 12, t.yClose + 5), color: '#1d4ed8' }]}>
-                            {t.jamCloseStr}
-                          </Text>
-                        )}
+                        <Text style={[styles.pointValLabel, { left: t.x - 14, top: Math.min(tinggiPlot - 12, t.yClose + 5), color: '#1d4ed8' }]}>
+                          {t.jamCloseStr}
+                        </Text>
                       </>
                     )}
                   </React.Fragment>
@@ -165,11 +159,9 @@ function KanvasGrafik({ dataGrafikHarian, tipe, lebarKolom, tinggiPlot, tampilLa
               return (
                 <React.Fragment key={`ptw-${t.hari}`}>
                   <View style={[styles.dotWork, { left: t.x - 4, top: t.yPoin - 4, backgroundColor: '#7c3aed' }]} />
-                  {tampilLabelAngka && (
-                    <Text style={[styles.pointValLabel, { left: t.x - 11, top: Math.max(0, t.yPoin - 15), color: '#6d28d9' }]}>
-                      {t.poinHari}
-                    </Text>
-                  )}
+                  <Text style={[styles.pointValLabel, { left: t.x - 11, top: Math.max(0, t.yPoin - 15), color: '#6d28d9' }]}>
+                    {t.poinHari}
+                  </Text>
                 </React.Fragment>
               );
             })}
@@ -187,6 +179,7 @@ function KanvasGrafik({ dataGrafikHarian, tipe, lebarKolom, tinggiPlot, tampilLa
     </View>
   );
 }
+
 function KeteranganGrafik({ tipe }) {
   const isJam = tipe === 'JAM';
   return (
@@ -225,93 +218,26 @@ function KeteranganGrafik({ tipe }) {
   );
 }
 
-export default function BagianGrafikRapor({ dataGrafikHarian, namaKaryawan, labelBulan }) {
-  const [fullScreenTipe, setFullScreenTipe] = useState(null);
-  const [skalaZoom, setSkalaZoom] = useState(1);
-
-  const bukaLayarPenuh = (tipe) => {
-    setSkalaZoom(1.4);
-    setFullScreenTipe(tipe);
-  };
-
-  const ubahZoom = (delta) => {
-    setSkalaZoom((prev) => Math.max(0.8, Math.min(2.6, Number((prev + delta).toFixed(1)))));
-  };
-
+export default function BagianGrafikRapor({ dataGrafikHarian }) {
   return (
     <View>
-      <TouchableOpacity style={styles.chartCard} activeOpacity={0.85} onPress={() => bukaLayarPenuh('JAM')}>
+      <View style={styles.chartCard}>
         <View style={styles.chartTopRow}>
           <Text style={styles.chartTitle}>📈 Grafik Jam Open & Close</Text>
-          <Text style={styles.zoomHint}>🔍 Perbesar</Text>
+          <Text style={styles.scrollHint}>◀ Geser kiri/kanan ▶</Text>
         </View>
-        <KanvasGrafik
-          dataGrafikHarian={dataGrafikHarian}
-          tipe="JAM"
-          lebarKolom={18}
-          tinggiPlot={120}
-          tampilLabelAngka={false}
-        />
+        <KanvasGrafik dataGrafikHarian={dataGrafikHarian} tipe="JAM" lebarKolom={32} tinggiPlot={155} />
         <KeteranganGrafik tipe="JAM" />
-      </TouchableOpacity>
+      </View>
 
-      <TouchableOpacity style={styles.chartCard} activeOpacity={0.85} onPress={() => bukaLayarPenuh('POIN')}>
+      <View style={styles.chartCard}>
         <View style={styles.chartTopRow}>
           <Text style={styles.chartTitle}>📊 Grafik Poin Harian</Text>
-          <Text style={styles.zoomHint}>🔍 Perbesar</Text>
+          <Text style={styles.scrollHint}>◀ Geser kiri/kanan ▶</Text>
         </View>
-        <KanvasGrafik
-          dataGrafikHarian={dataGrafikHarian}
-          tipe="POIN"
-          lebarKolom={18}
-          tinggiPlot={110}
-          tampilLabelAngka={false}
-        />
+        <KanvasGrafik dataGrafikHarian={dataGrafikHarian} tipe="POIN" lebarKolom={32} tinggiPlot={140} />
         <KeteranganGrafik tipe="POIN" />
-      </TouchableOpacity>
-
-      <Modal
-        visible={!!fullScreenTipe}
-        transparent={false}
-        animationType="slide"
-        onRequestClose={() => setFullScreenTipe(null)}
-      >
-        <SafeAreaView style={styles.fsContainer}>
-          <View style={styles.fsHeader}>
-            <TouchableOpacity style={styles.fsBackBtn} onPress={() => setFullScreenTipe(null)}>
-              <Text style={styles.fsBackText}>← Kembali</Text>
-            </TouchableOpacity>
-            <View style={{ flex: 1, marginHorizontal: 8 }}>
-              <Text style={styles.fsTitle} numberOfLines={1}>
-                {fullScreenTipe === 'JAM' ? '📈 Grafik Jam Kerja' : '📊 Grafik Poin Harian'}
-              </Text>
-              <Text style={styles.fsSub} numberOfLines={1}>{namaKaryawan} • {labelBulan}</Text>
-            </View>
-            <View style={styles.zoomControlRow}>
-              <TouchableOpacity style={styles.zoomBtn} onPress={() => ubahZoom(-0.3)}>
-                <Text style={styles.zoomBtnText}>−</Text>
-              </TouchableOpacity>
-              <Text style={styles.zoomPctText}>{Math.round(skalaZoom * 100)}%</Text>
-              <TouchableOpacity style={styles.zoomBtn} onPress={() => ubahZoom(0.3)}>
-                <Text style={styles.zoomBtnText}>+</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <ScrollView contentContainerStyle={styles.fsBody}>
-            <View style={styles.fsChartBox}>
-              <KanvasGrafik
-                dataGrafikHarian={dataGrafikHarian}
-                tipe={fullScreenTipe || 'JAM'}
-                lebarKolom={Math.round(28 * skalaZoom)}
-                tinggiPlot={Math.round(240 * Math.min(1.5, skalaZoom))}
-                tampilLabelAngka={skalaZoom >= 1.2}
-              />
-              <KeteranganGrafik tipe={fullScreenTipe || 'JAM'} />
-            </View>
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
+      </View>
     </View>
   );
 }
@@ -320,7 +246,7 @@ const styles = StyleSheet.create({
   chartCard: { backgroundColor: '#fff', borderRadius: 10, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: '#e5dcd2' },
   chartTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   chartTitle: { fontSize: 12, fontWeight: 'bold', color: '#2c2520' },
-  zoomHint: { fontSize: 10, fontWeight: 'bold', color: '#2980b9', backgroundColor: '#eff6ff', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 },
+  scrollHint: { fontSize: 10, fontWeight: 'bold', color: '#64748b' },
   yAxisText: { position: 'absolute', right: 4, fontSize: 9, color: '#64748b', fontWeight: '600' },
   plotArea: { backgroundColor: '#faf8f5', borderLeftWidth: 1, borderBottomWidth: 1, borderColor: '#cbd5e1', position: 'relative' },
   gridLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: '#e2e8f0' },
@@ -336,20 +262,4 @@ const styles = StyleSheet.create({
   legendLine: { width: 14, height: 3, borderRadius: 2 },
   legendDot: { width: 9, height: 9, borderRadius: 5 },
   legendText: { fontSize: 10, color: '#334155', fontWeight: '600' },
-  fsContainer: { flex: 1, backgroundColor: '#faf8f5' },
-  fsHeader: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#2c2520',
-    paddingHorizontal: 12, paddingBottom: 12,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 10 : 14,
-  },
-  fsBackBtn: { backgroundColor: '#8c6239', paddingVertical: 8, paddingHorizontal: 11, borderRadius: 8 },
-  fsBackText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
-  fsTitle: { color: '#f5d08a', fontWeight: 'bold', fontSize: 14 },
-  fsSub: { color: '#d7ccc8', fontSize: 11 },
-  zoomControlRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#3f352e', borderRadius: 8, padding: 3 },
-  zoomBtn: { backgroundColor: '#8c6239', width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  zoomBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  zoomPctText: { color: '#fff', fontSize: 11, fontWeight: 'bold', paddingHorizontal: 6 },
-  fsBody: { padding: 14 },
-  fsChartBox: { backgroundColor: '#fff', padding: 12, borderRadius: 12, elevation: 2 },
 });
