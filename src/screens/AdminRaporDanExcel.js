@@ -9,6 +9,7 @@ import {
   DEFAULT_BOBOT_POIN,
 } from '../utils/absenHelper';
 import { exportDataKeExcel, importDataDariExcel } from '../utils/excelHelper';
+import BagianGrafikRapor from '../components/GrafikRaporModal';
 
 const NAMA_BULAN_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -107,77 +108,91 @@ export function PanelRaporAdmin({
 
       <Modal visible={!!itemPopup} transparent animationType="fade" onRequestClose={() => setItemPopup(null)}>
         <View style={styles.modalBg}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxHeight: '90%', padding: 0, overflow: 'hidden' }]}>
             {itemPopup && (
-              <View>
-                <Text style={styles.sectionTitle}>
-                  🏆 Peringkat #{itemPopup.rank} — {itemPopup.karyawan.nama}
-                </Text>
-                <Text style={[styles.descSmall, { marginBottom: 10 }]}>
-                  Periode: {labelBulan} • Cabang: {itemPopup.namaLokasi}
-                </Text>
-
-                <View style={styles.rekapBox}>
-                  <Text style={styles.rekapHeader}>📋 Ringkasan Kehadiran</Text>
-                  <Text style={styles.rekapLine}>• Masuk Kerja: <Text style={styles.boldDark}>{itemPopup.rapor.totalHadir} hari</Text></Text>
-                  <Text style={styles.rekapLine}>• Libur Disetujui: <Text style={styles.boldDark}>{itemPopup.rapor.liburTerpakai} hari</Text></Text>
-                  <Text style={styles.rekapLine}>• Tidak Hadir / Alpha: <Text style={styles.boldDark}>{itemPopup.rapor.alphaTanpaKeterangan} hari</Text></Text>
-                </View>
-
-                <View style={styles.rekapBox}>
-                  <Text style={styles.rekapHeader}>⚖️ Rincian Perhitungan Poin</Text>
-                  <View style={styles.poinRow}>
-                    <Text style={styles.rekapLine}>
-                      Masuk Ontime ({itemPopup.rapor.jumlahOntime}x × {itemPopup.rapor.bobot.ontime >= 0 ? `+${itemPopup.rapor.bobot.ontime}` : itemPopup.rapor.bobot.ontime})
+              <View style={{ maxHeight: '100%' }}>
+                <View style={styles.stickyPopupHeader}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={styles.stickyHeaderTitle} numberOfLines={1}>
+                      🏆 #{itemPopup.rank} {itemPopup.karyawan.nama}
                     </Text>
-                    <Text style={[styles.poinVal, { color: '#15803d' }]}>
-                      {itemPopup.rapor.poinOntime >= 0 ? `+${itemPopup.rapor.poinOntime}` : itemPopup.rapor.poinOntime}
+                    <Text style={styles.stickyHeaderSub} numberOfLines={1}>
+                      {labelBulan} • {itemPopup.namaLokasi}
                     </Text>
                   </View>
-                  <View style={styles.poinRow}>
-                    <Text style={styles.rekapLine}>
-                      Masuk Telat ({itemPopup.rapor.kaliTelat}x × {itemPopup.rapor.bobot.telat >= 0 ? `+${itemPopup.rapor.bobot.telat}` : itemPopup.rapor.bobot.telat})
-                    </Text>
-                    <Text style={[styles.poinVal, { color: '#b45309' }]}>
-                      {itemPopup.rapor.poinTelat >= 0 ? `+${itemPopup.rapor.poinTelat}` : itemPopup.rapor.poinTelat}
-                    </Text>
-                  </View>
-                  <View style={styles.poinRow}>
-                    <Text style={styles.rekapLine}>
-                      Tutup Cepat ({itemPopup.rapor.kaliTutupCepat}x × {itemPopup.rapor.bobot.tutupCepat})
-                    </Text>
-                    <Text style={[styles.poinVal, { color: '#c0392b' }]}>
-                      {itemPopup.rapor.poinTutupCepat}
-                    </Text>
-                  </View>
-                  <View style={styles.poinRow}>
-                    <Text style={styles.rekapLine}>
-                      Tidak Closing ({itemPopup.rapor.kaliTidakClosing || 0}x × {itemPopup.rapor.bobot.tidakClosing ?? -30})
-                    </Text>
-                    <Text style={[styles.poinVal, { color: '#c0392b' }]}>
-                      {itemPopup.rapor.poinTidakClosing || 0}
-                    </Text>
-                  </View>
-                  <View style={styles.poinRow}>
-                    <Text style={styles.rekapLine}>
-                      Tidak Hadir / Alpha ({itemPopup.rapor.alphaTanpaKeterangan}x × {itemPopup.rapor.bobot.alpha})
-                    </Text>
-                    <Text style={[styles.poinVal, { color: '#475569' }]}>
-                      {itemPopup.rapor.poinAlpha}
-                    </Text>
-                  </View>
-                  <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>TOTAL SCORE AKHIR</Text>
-                    <Text style={styles.totalScoreText}>{itemPopup.rapor.totalPoin} Poin</Text>
+                  <View style={styles.stickyScorePill}>
+                    <Text style={styles.stickyScoreText}>{itemPopup.rapor.totalPoin} Poin</Text>
                   </View>
                 </View>
 
-                <TouchableOpacity
-                  style={[styles.btnPrimary, { marginTop: 12 }]}
-                  onPress={() => setItemPopup(null)}
-                >
-                  <Text style={styles.btnText}>Tutup Rincian</Text>
-                </TouchableOpacity>
+                <ScrollView contentContainerStyle={{ padding: 14 }}>
+                  <BagianGrafikRapor
+                    dataGrafikHarian={itemPopup.rapor.dataGrafikHarian}
+                    namaKaryawan={itemPopup.karyawan.nama}
+                    labelBulan={labelBulan}
+                  />
+
+                  <View style={styles.rekapBox}>
+                    <Text style={styles.rekapHeader}>📋 Ringkasan Kehadiran</Text>
+                    <Text style={styles.rekapLine}>• Masuk Kerja: <Text style={styles.boldDark}>{itemPopup.rapor.totalHadir} hari</Text></Text>
+                    <Text style={styles.rekapLine}>• Libur Disetujui: <Text style={styles.boldDark}>{itemPopup.rapor.liburTerpakai} hari</Text></Text>
+                    <Text style={styles.rekapLine}>• Libur Tanpa Persetujuan: <Text style={styles.boldDark}>{itemPopup.rapor.alphaTanpaKeterangan} hari</Text></Text>
+                  </View>
+
+                  <View style={styles.rekapBox}>
+                    <Text style={styles.rekapHeader}>⚖️ Rincian Perhitungan Poin</Text>
+                    <View style={styles.poinRow}>
+                      <Text style={styles.rekapLine}>
+                        Masuk Ontime ({itemPopup.rapor.jumlahOntime}x × {itemPopup.rapor.bobot.ontime >= 0 ? `+${itemPopup.rapor.bobot.ontime}` : itemPopup.rapor.bobot.ontime})
+                      </Text>
+                      <Text style={[styles.poinVal, { color: '#15803d' }]}>
+                        {itemPopup.rapor.poinOntime >= 0 ? `+${itemPopup.rapor.poinOntime}` : itemPopup.rapor.poinOntime}
+                      </Text>
+                    </View>
+                    <View style={styles.poinRow}>
+                      <Text style={styles.rekapLine}>
+                        Masuk Telat ({itemPopup.rapor.kaliTelat}x, {itemPopup.rapor.totalTelatMenit} mnt)
+                      </Text>
+                      <Text style={[styles.poinVal, { color: '#b45309' }]}>
+                        {itemPopup.rapor.poinTelat >= 0 ? `+${itemPopup.rapor.poinTelat}` : itemPopup.rapor.poinTelat}
+                      </Text>
+                    </View>
+                    <View style={styles.poinRow}>
+                      <Text style={styles.rekapLine}>
+                        Tutup Cepat ({itemPopup.rapor.kaliTutupCepat}x × {itemPopup.rapor.bobot.tutupCepat})
+                      </Text>
+                      <Text style={[styles.poinVal, { color: '#c0392b' }]}>
+                        {itemPopup.rapor.poinTutupCepat}
+                      </Text>
+                    </View>
+                    <View style={styles.poinRow}>
+                      <Text style={styles.rekapLine}>
+                        Tidak Closing ({itemPopup.rapor.kaliTidakClosing || 0}x × {itemPopup.rapor.bobot.tidakClosing ?? -30})
+                      </Text>
+                      <Text style={[styles.poinVal, { color: '#c0392b' }]}>
+                        {itemPopup.rapor.poinTidakClosing || 0}
+                      </Text>
+                    </View>
+                    <View style={styles.poinRow}>
+                      <Text style={styles.rekapLine}>
+                        Libur Tanpa Persetujuan ({itemPopup.rapor.alphaTanpaKeterangan}x × {itemPopup.rapor.bobot.alpha})
+                      </Text>
+                      <Text style={[styles.poinVal, { color: '#475569' }]}>
+                        {itemPopup.rapor.poinAlpha}
+                      </Text>
+                    </View>
+                    <View style={styles.totalRow}>
+                      <Text style={styles.totalLabel}>TOTAL SCORE AKHIR</Text>
+                      <Text style={styles.totalScoreText}>{itemPopup.rapor.totalPoin} Poin</Text>
+                    </View>
+                  </View>
+                </ScrollView>
+
+                <View style={{ padding: 12, borderTopWidth: 1, borderColor: '#eee', backgroundColor: '#fff' }}>
+                  <TouchableOpacity style={styles.btnPrimary} onPress={() => setItemPopup(null)}>
+                    <Text style={styles.btnText}>Tutup Rincian</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
           </View>
@@ -208,14 +223,16 @@ export function PanelPengaturanAdmin({
   const [pinBaru, setPinBaru] = useState('');
 
   const [bOntime, setBOntime] = useState(String(bobotPoin?.ontime ?? 100));
-  const [bTelat, setBTelat] = useState(String(bobotPoin?.telat ?? 60));
+  const [bTelatDasar, setBTelatDasar] = useState(String(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? 90));
+  const [bPotonganMenit, setBPotonganMenit] = useState(String(bobotPoin?.potonganPerMenit ?? 1));
   const [bTutupCepat, setBTutupCepat] = useState(String(bobotPoin?.tutupCepat ?? -30));
   const [bTidakClosing, setBTidakClosing] = useState(String(bobotPoin?.tidakClosing ?? -30));
   const [bAlpha, setBAlpha] = useState(String(bobotPoin?.alpha ?? 0));
 
   useEffect(() => {
     setBOntime(String(bobotPoin?.ontime ?? 100));
-    setBTelat(String(bobotPoin?.telat ?? 60));
+    setBTelatDasar(String(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? 90));
+    setBPotonganMenit(String(bobotPoin?.potonganPerMenit ?? 1));
     setBTutupCepat(String(bobotPoin?.tutupCepat ?? -30));
     setBTidakClosing(String(bobotPoin?.tidakClosing ?? -30));
     setBAlpha(String(bobotPoin?.alpha ?? 0));
@@ -308,7 +325,7 @@ export function PanelPengaturanAdmin({
     );
     setDraftLok(null);
     setFieldJamPopup(null);
-    if (onUpdateLokasi) onUpdateLokasi(updated);
+    if (onUpdateLokasi) onUpdateLokasi(updated, cabangFinal);
     Alert.alert('Tersimpan & Terkunci ✅', `Pengaturan ${cabangFinal.nama} berhasil dikunci dan dikirim ke Google Sheets.`);
   };
 
@@ -370,7 +387,7 @@ export function PanelPengaturanAdmin({
                   </View>
                   <TextInput
                     style={styles.input}
-                    placeholder="Contoh: -6.2699, 106.7835"
+                    placeholder="Contoh: -6,3056841, 106,7573949"
                     value={draftLok._teksKoord}
                     onChangeText={(v) => setDraftLok({ ...draftLok, _teksKoord: v })}
                   />
@@ -538,15 +555,11 @@ export function PanelPengaturanAdmin({
     );
   }
 
-  const bulanTahunStr = new Date().toLocaleDateString('id-ID', {
-    month: 'long',
-    year: 'numeric',
-  });
-
   const simpanBobotBaru = () => {
     const baru = {
       ontime: Number(bOntime) || 0,
-      telat: Number(bTelat) || 0,
+      telatDasar: Number(bTelatDasar) || 0,
+      potonganPerMenit: Number(bPotonganMenit) || 0,
       tutupCepat: Number(bTutupCepat) || 0,
       tidakClosing: Number(bTidakClosing) || 0,
       alpha: Number(bAlpha) || 0,
@@ -569,13 +582,12 @@ export function PanelPengaturanAdmin({
     setPinBaru('');
     Alert.alert('Tersimpan ✅', 'PIN Setup Admin berhasil diubah dan dikirim ke catatan Google.');
   };
-
   return (
     <View>
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>⚖️ Pengaturan Bobot Poin Rapor</Text>
         <Text style={[styles.descSmall, { marginBottom: 8 }]}>
-          Tentukan nilai poin untuk setiap status (gunakan tanda minus - untuk pengurangan):
+          Masuk telat dihitung dari Dasar Telat dikurangi potongan per menit (batas minimum 0):
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
@@ -583,23 +595,27 @@ export function PanelPengaturanAdmin({
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bOntime} onChangeText={setBOntime} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>MASUK TELAT:</Text>
-            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTelat} onChangeText={setBTelat} />
+            <Text style={styles.label}>DASAR POIN TELAT:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTelatDasar} onChangeText={setBTelatDasar} />
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>POTONGAN / MENIT TELAT:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bPotonganMenit} onChangeText={setBPotonganMenit} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>TUTUP CEPAT:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTutupCepat} onChangeText={setBTutupCepat} />
           </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>TIDAK CLOSING:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTidakClosing} onChangeText={setBTidakClosing} />
           </View>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>TIDAK HADIR (ALPHA):</Text>
+            <Text style={styles.label}>LIBUR TANPA IZIN:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bAlpha} onChangeText={setBAlpha} />
           </View>
         </View>
@@ -619,7 +635,7 @@ export function PanelPengaturanAdmin({
                 daftarKaryawan,
                 riwayatAbsen,
                 daftarLibur,
-                bulanFilter: bulanTahunStr,
+                bobotPoin,
               });
             } catch (e) {
               Alert.alert('Gagal Export', String(e?.message || e));
@@ -689,6 +705,11 @@ const styles = StyleSheet.create({
   rankBadgeText: { fontSize: 12, fontWeight: 'bold', color: '#2c2520' },
   poinPill: { backgroundColor: '#2c2520', paddingVertical: 6, paddingHorizontal: 11, borderRadius: 16 },
   poinPillText: { color: '#f5d08a', fontWeight: 'bold', fontSize: 12 },
+  stickyPopupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#2c2520', paddingHorizontal: 14, paddingVertical: 12 },
+  stickyHeaderTitle: { color: '#f5d08a', fontWeight: 'bold', fontSize: 14 },
+  stickyHeaderSub: { color: '#d7ccc8', fontSize: 11, marginTop: 2 },
+  stickyScorePill: { backgroundColor: '#8c6239', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 14 },
+  stickyScoreText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
   rekapBox: { backgroundColor: '#faf6f0', padding: 11, borderRadius: 10, marginBottom: 10, borderWidth: 1, borderColor: '#ebe1d5' },
   rekapHeader: { fontSize: 12, fontWeight: 'bold', color: '#8c6239', marginBottom: 6 },
   rekapLine: { fontSize: 12, color: '#334155', marginTop: 3 },
@@ -714,6 +735,6 @@ const styles = StyleSheet.create({
   btnText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
   btnHapus: { backgroundColor: '#fdecea', paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 },
   btnHapusText: { color: '#c0392b', fontSize: 12, fontWeight: 'bold' },
-  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 18 },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 14 },
   modalCard: { backgroundColor: '#fff', padding: 16, borderRadius: 14 },
 });
