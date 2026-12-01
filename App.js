@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  StyleSheet, Text, View, TouchableOpacity,
+  StyleSheet, Text, View, TouchableOpacity, Modal,
   ScrollView, Alert, SafeAreaView, StatusBar, Platform, BackHandler, AppState
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -31,6 +31,8 @@ export default function App() {
   const [sedangSyncData, setSedangSyncData] = useState(false);
 
   const [lokasiDipilih, setLokasiDipilih] = useState(null);
+  const [lokasiPilihShift, setLokasiPilihShift] = useState(null);
+  const [shiftTerpilihAwal, setShiftTerpilihAwal] = useState(1);
   const [karyawanAbsen, setKaryawanAbsen] = useState(null);
   const [modalAdmin, setModalAdmin] = useState(false);
   const [layarAdminAktif, setLayarAdminAktif] = useState(false);
@@ -64,18 +66,18 @@ export default function App() {
       subAppState.remove();
     };
   }, []);
-
   useEffect(() => {
     const tanganiTombolKembaliHp = () => {
       if (layarAdminAktif) return false;
       if (modalAdmin) { setModalAdmin(false); return true; }
       if (karyawanAbsen) { setKaryawanAbsen(null); setLokasiDipilih(null); return true; }
       if (lokasiDipilih) { setLokasiDipilih(null); return true; }
+      if (lokasiPilihShift) { setLokasiPilihShift(null); return true; }
       return false;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', tanganiTombolKembaliHp);
     return () => sub.remove();
-  }, [layarAdminAktif, modalAdmin, karyawanAbsen, lokasiDipilih]);
+  }, [layarAdminAktif, modalAdmin, karyawanAbsen, lokasiDipilih, lokasiPilihShift]);
 
   const cekUpdateOtomatis = async () => {
     if (Platform.OS === 'web') return;
@@ -87,6 +89,7 @@ export default function App() {
       }
     } catch (e) {}
   };
+
   const terapkanDataCloud = async (cloud) => {
     if (!cloud) return false;
     if (Array.isArray(cloud.lokasi) && cloud.lokasi.length > 0) {
@@ -138,7 +141,6 @@ export default function App() {
       }
     }
   };
-
   const muatDataLokal = async () => {
     try {
       const sLok = await AsyncStorage.getItem('AURA_V3_LOKASI');
@@ -212,7 +214,6 @@ export default function App() {
 
     await kirimDenganKunci(() => kirimSemuaKeSheets(list, daftarKaryawan, riwayatAbsen, daftarLibur));
   };
-
   const updateKaryawan = async (list) => {
     setDaftarKaryawan(list);
     await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(list));
@@ -230,6 +231,7 @@ export default function App() {
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
     await kirimDenganKunci(() => kirimAbsenSajaKeSheets(logBaru));
   };
+
   const ajukanBanyakLiburBaru = async (listReqBaru) => {
     const updated = [...listReqBaru, ...daftarLibur];
     setDaftarLibur(updated);
@@ -277,7 +279,6 @@ export default function App() {
     await kirimDenganKunci(() => kirimLiburSajaKeSheets(updated));
     Alert.alert('Tersimpan ✅', `Jadwal libur ${kry.nama} berhasil ditambahkan.`);
   };
-
   const ajukanResetAbsenKaryawan = async (idLog) => {
     let itemDiubah = null;
     const updated = riwayatAbsen.map((r) => {
@@ -341,7 +342,6 @@ export default function App() {
     let statusTelatBaru = 'TEPAT WAKTU';
     let telatMenitBaru = 0;
     let dikoreksi = true;
-
     if (isBuka) {
       if (kodeStatus === 'NORMAL') {
         statusTelatBaru = 'TEPAT WAKTU';
@@ -401,7 +401,6 @@ export default function App() {
     const bulanTahunStr = !isNaN(d.getTime())
       ? d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
       : '';
-
     const logBaru = {
       id: 'LOG-ADM-' + Date.now(),
       karyawanId: kryFinal ? kryFinal.id : 'ADMIN-TIDAK-HADIR',
@@ -427,6 +426,7 @@ export default function App() {
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
     await kirimDenganKunci(() => kirimAbsenSajaKeSheets(logBaru));
   };
+
   const verifikasiPinAbsen = (pinMasuk) => {
     const cocok = daftarKaryawan.find((k) => String(k.pin) === String(pinMasuk).trim());
     if (!cocok) {
@@ -458,7 +458,6 @@ export default function App() {
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(daftarLibur));
     return await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur));
   };
-
   if (layarAdminAktif) {
     return (
       <AdminScreen
@@ -500,6 +499,7 @@ export default function App() {
       <KaryawanScreen
         karyawan={karyawanAbsen}
         lokasiAktif={lokasiBersih}
+        shiftAwal={shiftTerpilihAwal}
         daftarLokasi={daftarLokasi}
         daftarKaryawan={daftarKaryawan}
         riwayatAbsen={riwayatAbsen}
@@ -510,11 +510,17 @@ export default function App() {
         onAjukanResetAbsen={ajukanResetAbsenKaryawan}
         onAjukanBanyakLibur={ajukanBanyakLiburBaru}
         onAjukanHapusLibur={ajukanHapusLiburKaryawan}
-        onKembali={() => { setKaryawanAbsen(null); setLokasiDipilih(null); }}
+        onKembali={() => { setKaryawanAbsen(null); setLokasiDipilih(null); setShiftTerpilihAwal(1); }}
       />
     );
   }
 
+  const labelShiftJudul =
+    shiftTerpilihAwal === '1_LEMBUR'
+      ? ' • Shift 1 + Lembur'
+      : Number(lokasiDipilih?.jumlahShift) === 2
+      ? ` • Shift ${shiftTerpilihAwal}`
+      : '';
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#8c6239" />
@@ -523,17 +529,10 @@ export default function App() {
           <Text style={styles.topTitle}>AURA PERFUME</Text>
           <Text style={styles.topSub}>Pilih Cabang Toko untuk Masuk</Text>
         </View>
-        <TouchableOpacity
-          style={styles.btnSyncHeader}
-          onPress={() => segarkanDataDariCloud(false)}
-          disabled={sedangSyncData}
-        >
+        <TouchableOpacity style={styles.btnSyncHeader} onPress={() => segarkanDataDariCloud(false)} disabled={sedangSyncData}>
           <Text style={styles.btnUpdateHeaderText}>{sedangSyncData ? '⏳' : '🔄 Data'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.btnAdminHeader}
-          onPress={() => setModalAdmin(true)}
-        >
+        <TouchableOpacity style={styles.btnAdminHeader} onPress={() => setModalAdmin(true)}>
           <Text style={styles.btnAdminHeaderText}>⚙️ Admin</Text>
         </TouchableOpacity>
       </View>
@@ -547,7 +546,14 @@ export default function App() {
             <TouchableOpacity
               key={lok.id}
               style={[styles.tokoBox, isKantor && { backgroundColor: '#f3e5d8', borderColor: '#8c6239' }]}
-              onPress={() => setLokasiDipilih(lok)}
+              onPress={() => {
+                if (Number(lok.jumlahShift) === 2) {
+                  setLokasiPilihShift(lok);
+                } else {
+                  setShiftTerpilihAwal(1);
+                  setLokasiDipilih(lok);
+                }
+              }}
             >
               <Text style={styles.tokoTitle}>{lok.nama}</Text>
               <Text style={styles.tokoSub}>
@@ -558,9 +564,46 @@ export default function App() {
         })}
       </ScrollView>
 
+      <Modal visible={!!lokasiPilihShift} transparent animationType="fade" onRequestClose={() => setLokasiPilihShift(null)}>
+        <View style={styles.shiftModalBg}>
+          <View style={styles.shiftModalCard}>
+            {lokasiPilihShift && (
+              <View>
+                <Text style={styles.shiftModalTitle}>📍 {lokasiPilihShift.nama}</Text>
+                <Text style={styles.shiftModalSub}>Pilih Shift Kerja Anda Hari Ini:</Text>
+                <TouchableOpacity
+                  style={styles.shiftOptionBtn}
+                  onPress={() => { const t = lokasiPilihShift; setLokasiPilihShift(null); setShiftTerpilihAwal(1); setLokasiDipilih(t); }}
+                >
+                  <Text style={styles.shiftOptionTitle}>☀️ SHIFT 1</Text>
+                  <Text style={styles.shiftOptionDesc}>Jadwal {formatJamBersih(lokasiPilihShift.jamBuka1, '08:00')} - {formatJamBersih(lokasiPilihShift.jamTutup1, '20:00')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.shiftOptionBtn}
+                  onPress={() => { const t = lokasiPilihShift; setLokasiPilihShift(null); setShiftTerpilihAwal(2); setLokasiDipilih(t); }}
+                >
+                  <Text style={styles.shiftOptionTitle}>🌙 SHIFT 2</Text>
+                  <Text style={styles.shiftOptionDesc}>Jadwal {formatJamBersih(lokasiPilihShift.jamBuka2, '10:00')} - {formatJamBersih(lokasiPilihShift.jamTutup2, '22:00')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.shiftOptionBtn, { backgroundColor: '#fef3c7', borderColor: '#d97706' }]}
+                  onPress={() => { const t = lokasiPilihShift; setLokasiPilihShift(null); setShiftTerpilihAwal('1_LEMBUR'); setLokasiDipilih(t); }}
+                >
+                  <Text style={[styles.shiftOptionTitle, { color: '#92400e' }]}>🔥 SHIFT 1 + LEMBUR</Text>
+                  <Text style={[styles.shiftOptionDesc, { color: '#b45309' }]}>Masuk {formatJamBersih(lokasiPilihShift.jamBuka1, '08:00')} • Closing {formatJamBersih(lokasiPilihShift.jamTutup2, '22:00')} (+{bobotPoin?.bonusLembur ?? 20} Poin)</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.shiftCancelBtn} onPress={() => setLokasiPilihShift(null)}>
+                  <Text style={styles.shiftCancelText}>Batal</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
+
       <PinPadModal
         visible={!!lokasiDipilih && !karyawanAbsen}
-        judul={lokasiDipilih?.nama || ''}
+        judul={`${lokasiDipilih?.nama || ''}${labelShiftJudul}`}
         subjudul="Ketuk 4 angka PIN Pribadi Anda"
         onClose={() => setLokasiDipilih(null)}
         onSubmitPin={verifikasiPinAbsen}
@@ -595,4 +638,13 @@ const styles = StyleSheet.create({
   tokoBox: { width: '48%', backgroundColor: '#fff', padding: 14, borderRadius: 10, marginBottom: 12, borderWidth: 1, borderColor: '#e5dcd2', elevation: 2 },
   tokoTitle: { fontSize: 13, fontWeight: 'bold', color: '#2c2520', marginBottom: 4 },
   tokoSub: { fontSize: 11, color: '#8c6239' },
+  shiftModalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 },
+  shiftModalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 18, elevation: 6 },
+  shiftModalTitle: { fontSize: 16, fontWeight: 'bold', color: '#2c2520', textAlign: 'center' },
+  shiftModalSub: { fontSize: 12, color: '#64748b', textAlign: 'center', marginTop: 4, marginBottom: 14 },
+  shiftOptionBtn: { backgroundColor: '#faf6f0', borderWidth: 1.5, borderColor: '#8c6239', borderRadius: 12, padding: 13, marginBottom: 10 },
+  shiftOptionTitle: { fontSize: 14, fontWeight: 'bold', color: '#2c2520' },
+  shiftOptionDesc: { fontSize: 11, color: '#8c6239', marginTop: 3, fontWeight: '600' },
+  shiftCancelBtn: { backgroundColor: '#e2e8f0', paddingVertical: 11, borderRadius: 10, alignItems: 'center', marginTop: 4 },
+  shiftCancelText: { color: '#334155', fontWeight: 'bold', fontSize: 13 },
 });
