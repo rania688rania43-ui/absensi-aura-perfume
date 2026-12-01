@@ -19,6 +19,7 @@ import {
   formatTanggalTampil,
   formatJamBersih,
   normalisasiTanggalStr,
+  keMenit,
   DEFAULT_BOBOT_POIN,
 } from '../utils/absenHelper';
 import KameraAbsen from '../components/KameraAbsen';
@@ -342,14 +343,32 @@ export default function KaryawanScreen({
                 <Text style={styles.btnAbsenTitle}>{isKantor ? '🏢 MASUK KANTOR' : '🔓 BUKA TOKO'}</Text>
                 <Text style={styles.btnAbsenSub}>{sudahBuka ? 'Sudah Absen Masuk' : `Jadwal ${jadwalAktif.buka}`}</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.btnAbsen, { backgroundColor: sudahTutup ? '#94a3b8' : '#8c6239' }]}
-                disabled={sudahTutup}
-                onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
-              >
-                <Text style={styles.btnAbsenTitle}>{isKantor ? '🏠 PULANG KANTOR' : '🔒 CLOSING TOKO'}</Text>
-                <Text style={styles.btnAbsenSub}>{sudahTutup ? 'Sudah Closing' : `Jadwal ${jadwalAktif.tutup}`}</Text>
-              </TouchableOpacity>
+              {(() => {
+                const mSkrgCek = waktuSekarang.getHours() * 60 + waktuSekarang.getMinutes();
+                const mTutupCek = keMenit(jadwalAktif.tutup);
+                const bolehJamClosing =
+                  mTutupCek >= 1080 && mSkrgCek < 420
+                    ? true
+                    : mSkrgCek >= mTutupCek - 30;
+                const kunciClosing = !sudahBuka || sudahTutup || !bolehJamClosing;
+                const ketClosing = sudahTutup
+                  ? 'Sudah Closing'
+                  : !sudahBuka
+                  ? 'Wajib Buka Toko Dulu'
+                  : !bolehJamClosing
+                  ? `Aktif 30 Mnt Sebelum ${jadwalAktif.tutup}`
+                  : `Jadwal ${jadwalAktif.tutup}`;
+                return (
+                  <TouchableOpacity
+                    style={[styles.btnAbsen, { backgroundColor: kunciClosing ? '#94a3b8' : '#8c6239' }]}
+                    disabled={kunciClosing}
+                    onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}
+                  >
+                    <Text style={styles.btnAbsenTitle}>{isKantor ? '🏠 PULANG KANTOR' : '🔒 CLOSING TOKO'}</Text>
+                    <Text style={styles.btnAbsenSub}>{ketClosing}</Text>
+                  </TouchableOpacity>
+                );
+              })()}
             </View>
           )}
 
