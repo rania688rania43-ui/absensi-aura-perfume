@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, Text, View, TextInput, TouchableOpacity, Alert, Modal, ScrollView
 } from 'react-native';
+import * as Location from 'expo-location';
 import {
   hitungRaporKaryawan,
   formatJamBersih,
@@ -12,6 +13,15 @@ import { exportDataKeExcel, importDataDariExcel } from '../utils/excelHelper';
 const NAMA_BULAN_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
+const DAFTAR_JAM_PILIHAN = [
+  '07:00', '07:30', '08:00', '08:30', '09:00', '09:30',
+  '10:00', '10:30', '11:00', '11:30', '12:00', '12:30',
+  '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
+  '16:00', '16:30', '17:00', '17:30', '18:00', '18:30',
+  '19:00', '19:30', '20:00', '20:30', '21:00', '21:30',
+  '22:00', '22:30', '23:00', '23:30'
 ];
 
 export function PanelRaporAdmin({
@@ -142,6 +152,14 @@ export function PanelRaporAdmin({
                   </View>
                   <View style={styles.poinRow}>
                     <Text style={styles.rekapLine}>
+                      Tidak Closing ({itemPopup.rapor.kaliTidakClosing || 0}x × {itemPopup.rapor.bobot.tidakClosing ?? -30})
+                    </Text>
+                    <Text style={[styles.poinVal, { color: '#c0392b' }]}>
+                      {itemPopup.rapor.poinTidakClosing || 0}
+                    </Text>
+                  </View>
+                  <View style={styles.poinRow}>
+                    <Text style={styles.rekapLine}>
                       Tidak Hadir / Alpha ({itemPopup.rapor.alphaTanpaKeterangan}x × {itemPopup.rapor.bobot.alpha})
                     </Text>
                     <Text style={[styles.poinVal, { color: '#475569' }]}>
@@ -183,41 +201,119 @@ export function PanelPengaturanAdmin({
   daftarKaryawan,
   daftarLibur,
 }) {
-  const [lokEditId, setLokEditId] = useState(null);
+  const [draftLok, setDraftLok] = useState(null);
   const [fieldJamPopup, setFieldJamPopup] = useState(null);
+  const [ambilGpsLoading, setAmbilGpsLoading] = useState(false);
   const [pinLama, setPinLama] = useState('');
   const [pinBaru, setPinBaru] = useState('');
-
-  const DAFTAR_JAM_PILIHAN = [
-    '07:00', '07:30', '08:00', '08:30', '09:00', '09:30',
-    '10:00', '10:30', '11:00', '11:30', '12:00', '12:30',
-    '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
-    '16:00', '16:30', '17:00', '17:30', '18:00', '18:30',
-    '19:00', '19:30', '20:00', '20:30', '21:00', '21:30',
-    '22:00', '22:30', '23:00', '23:30'
-  ];
 
   const [bOntime, setBOntime] = useState(String(bobotPoin?.ontime ?? 100));
   const [bTelat, setBTelat] = useState(String(bobotPoin?.telat ?? 60));
   const [bTutupCepat, setBTutupCepat] = useState(String(bobotPoin?.tutupCepat ?? -30));
+  const [bTidakClosing, setBTidakClosing] = useState(String(bobotPoin?.tidakClosing ?? -30));
   const [bAlpha, setBAlpha] = useState(String(bobotPoin?.alpha ?? 0));
 
   useEffect(() => {
     setBOntime(String(bobotPoin?.ontime ?? 100));
     setBTelat(String(bobotPoin?.telat ?? 60));
     setBTutupCepat(String(bobotPoin?.tutupCepat ?? -30));
+    setBTidakClosing(String(bobotPoin?.tidakClosing ?? -30));
     setBAlpha(String(bobotPoin?.alpha ?? 0));
   }, [bobotPoin]);
 
-  if (mode === 'LOKASI') {
-    const ubahLokasiField = (idLok, field, nilai) => {
-      const updated = (daftarLokasi || []).map((l) =>
-        String(l.id) === String(idLok) ? { ...l, [field]: nilai } : l
-      );
-      if (onUpdateLokasi) onUpdateLokasi(updated);
+  const bukaPopupCabang = (lok) => {
+    const latAda = Number(lok.latitude);
+    const lngAda = Number(lok.longitude);
+    const koordAwal =
+      !isNaN(latAda) && !isNaN(lngAda) && (latAda !== 0 || lngAda !== 0)
+        ? `${latAda}, ${lngAda}`
+        : '';
+    setFieldJamPopup(null);
+    setDraftLok({
+      ...lok,
+      _teksKoord: koordAwal,
+      _teksRadius: String(lok.radiusMeter ?? 50),
+      _teksToleransi: String(lok.toleransiTelat ?? 0),
+      jumlahShift: Number(lok.jumlahShift) === 2 ? 2 : 1,
+      jamBuka1: formatJamBersih(lok.jamBuka1, '10:00'),
+      jamTutup1: formatJamBersih(lok.jamTutup1, '22:00'),
+      jamBuka2: formatJamBersih(lok.jamBuka2, '13:00'),
+      jamTutup2: formatJamBersih(lok.jamTutup2, '22:00'),
+    });
+  };
+
+  const ambilGpsSekarangUntukCabang = async () => {
+    if (!draftLok || ambilGpsLoading) return;
+    setAmbilGpsLoading(true);
+    try {
+      const izin = await Location.requestForegroundPermissionsAsync();
+      if (izin.status !== 'granted') {
+        Alert.alert('Izin GPS Ditolak', 'Aktifkan izin lokasi di pengaturan HP terlebih dahulu.');
+        setAmbilGpsLoading(false);
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const latFixed = Number(pos.coords.latitude.toFixed(6));
+      const lngFixed = Number(pos.coords.longitude.toFixed(6));
+      setDraftLok({
+        ...draftLok,
+        latitude: latFixed,
+        longitude: lngFixed,
+        _teksKoord: `${latFixed}, ${lngFixed}`,
+      });
+    } catch (e) {
+      Alert.alert('Gagal Ambil GPS', 'Pastikan GPS aktif lalu coba lagi.');
+    }
+    setAmbilGpsLoading(false);
+  };
+
+  const simpanDraftCabang = () => {
+    if (!draftLok) return;
+    const namaBersih = String(draftLok.nama || '').trim();
+    if (!namaBersih) {
+      Alert.alert('Nama Kosong', 'Nama cabang tidak boleh kosong.');
+      return;
+    }
+    const teksK = String(draftLok._teksKoord || '').trim();
+    let latFinal = Number(draftLok.latitude) || 0;
+    let lngFinal = Number(draftLok.longitude) || 0;
+    if (teksK !== '') {
+      const bagian = teksK.split(',');
+      const latParsed = bagian.at(0) !== undefined ? Number(String(bagian.at(0)).trim()) : NaN;
+      const lngParsed = bagian.at(1) !== undefined ? Number(String(bagian.at(1)).trim()) : NaN;
+      if (isNaN(latParsed) || isNaN(lngParsed) || String(bagian.at(1) || '').trim() === '') {
+        Alert.alert('Format Koordinat Salah', 'Masukkan Latitude dan Longitude dipisah koma, contoh: -6.2699, 106.7835');
+        return;
+      }
+      latFinal = latParsed;
+      lngFinal = lngParsed;
+    } else {
+      latFinal = 0;
+      lngFinal = 0;
+    }
+
+    const { _teksKoord, _teksRadius, _teksToleransi, ...bersihObj } = draftLok;
+    const cabangFinal = {
+      ...bersihObj,
+      nama: namaBersih,
+      latitude: latFinal,
+      longitude: lngFinal,
+      radiusMeter: draftLok._teksRadius === '' ? 50 : Number(draftLok._teksRadius) || 50,
+      toleransiTelat: draftLok._teksToleransi === '' ? 0 : Number(draftLok._teksToleransi) || 0,
+      jumlahShift: Number(draftLok.jumlahShift) === 2 ? 2 : 1,
     };
 
-    const lokAktifEdit = (daftarLokasi || []).find((l) => String(l.id) === String(lokEditId));
+    const updated = (daftarLokasi || []).map((l) =>
+      String(l.id) === String(cabangFinal.id) ? cabangFinal : l
+    );
+    setDraftLok(null);
+    setFieldJamPopup(null);
+    if (onUpdateLokasi) onUpdateLokasi(updated);
+    Alert.alert('Tersimpan & Terkunci ✅', `Pengaturan ${cabangFinal.nama} berhasil dikunci dan dikirim ke Google Sheets.`);
+  };
+
+  if (mode === 'LOKASI') {
+    const isDuaShift = Number(draftLok?.jumlahShift) === 2;
 
     return (
       <View>
@@ -230,239 +326,211 @@ export function PanelPengaturanAdmin({
           )}
         </View>
 
-        {(daftarLokasi || []).map((lok) => (
-          <TouchableOpacity
-            key={lok.id}
-            style={styles.listRowCard}
-            onPress={() => setLokEditId(lok.id)}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={styles.valueBold}>{lok.nama}</Text>
-              <Text style={styles.descSmall}>
-                ⏰ {formatJamBersih(lok.jamBuka1, '10:00')} - {formatJamBersih(lok.jamTutup1, '22:00')} • {Number(lok.jumlahShift) === 2 ? '2 Shift' : '1 Shift'} • Toleransi {lok.toleransiTelat ?? 0} mnt
-              </Text>
-            </View>
-            <Text style={styles.editBadge}>Edit ✎</Text>
-          </TouchableOpacity>
-        ))}
-
-        <Modal visible={!!lokAktifEdit} transparent animationType="fade" onRequestClose={() => setLokEditId(null)}>
+        {(daftarLokasi || []).map((lok) => {
+          const adaKoord = Number(lok.latitude) !== 0 || Number(lok.longitude) !== 0;
+          return (
+            <TouchableOpacity
+              key={lok.id}
+              style={styles.listRowCard}
+              onPress={() => bukaPopupCabang(lok)}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.valueBold}>{lok.nama}</Text>
+                <Text style={styles.descSmall}>
+                  ⏰ {formatJamBersih(lok.jamBuka1, '10:00')} - {formatJamBersih(lok.jamTutup1, '22:00')} • {Number(lok.jumlahShift) === 2 ? '2 Shift' : '1 Shift'} • Toleransi {lok.toleransiTelat ?? 0} mnt
+                </Text>
+                <Text style={[styles.descSmall, { color: adaKoord ? '#15803d' : '#c0392b' }]}>
+                  {adaKoord ? `📍 ${lok.latitude}, ${lok.longitude}` : '⚠️ Titik koordinat belum diatur'}
+                </Text>
+              </View>
+              <Text style={styles.editBadge}>Edit ✎</Text>
+            </TouchableOpacity>
+          );
+        })}
+        <Modal visible={!!draftLok} transparent animationType="fade" onRequestClose={() => setDraftLok(null)}>
           <View style={styles.modalBg}>
             <View style={styles.modalCard}>
-              {lokAktifEdit && (() => {
-                const teksKoordinat =
-                  lokAktifEdit._rawKoord !== undefined
-                    ? lokAktifEdit._rawKoord
-                    : `${lokAktifEdit.latitude ?? ''}, ${lokAktifEdit.longitude ?? ''}`;
-                const teksRadius =
-                  lokAktifEdit._rawRadius !== undefined
-                    ? lokAktifEdit._rawRadius
-                    : String(lokAktifEdit.radiusMeter ?? 50);
-                const teksToleransi =
-                  lokAktifEdit._rawToleransi !== undefined
-                    ? lokAktifEdit._rawToleransi
-                    : String(lokAktifEdit.toleransiTelat ?? 0);
-                const isDuaShift = Number(lokAktifEdit.jumlahShift) === 2;
+              {draftLok && (
+                <ScrollView style={{ maxHeight: 500 }}>
+                  <Text style={styles.sectionTitle}>📍 Pengaturan Cabang</Text>
+                  <Text style={styles.label}>NAMA LOKASI / CABANG:</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={String(draftLok.nama || '')}
+                    onChangeText={(v) => setDraftLok({ ...draftLok, nama: v })}
+                  />
 
-                const updateMultiField = (objBaru) => {
-                  const updated = (daftarLokasi || []).map((l) =>
-                    String(l.id) === String(lokAktifEdit.id) ? { ...l, ...objBaru } : l
-                  );
-                  if (onUpdateLokasi) onUpdateLokasi(updated);
-                };
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.label}>KOORDINAT MAPS (LAT, LONG):</Text>
+                    <TouchableOpacity onPress={ambilGpsSekarangUntukCabang} disabled={ambilGpsLoading}>
+                      <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#2980b9' }}>
+                        {ambilGpsLoading ? '⏳ Mengambil...' : '📍 Pakai GPS Saat Ini'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Contoh: -6.2699, 106.7835"
+                    value={draftLok._teksKoord}
+                    onChangeText={(v) => setDraftLok({ ...draftLok, _teksKoord: v })}
+                  />
 
-                const ubahKoordinatGabungan = (teks) => {
-                  const bagian = String(teks).split(',');
-                  const latVal = bagian.at(0) !== undefined ? Number(String(bagian.at(0)).trim()) : NaN;
-                  const lngVal = bagian.at(1) !== undefined ? Number(String(bagian.at(1)).trim()) : NaN;
-                  updateMultiField({
-                    _rawKoord: teks,
-                    latitude: !isNaN(latVal) && String(bagian.at(0)).trim() !== '' ? latVal : lokAktifEdit.latitude,
-                    longitude: !isNaN(lngVal) && String(bagian.at(1)).trim() !== '' ? lngVal : lokAktifEdit.longitude,
-                  });
-                };
-                  return (
-                  <ScrollView style={{ maxHeight: 480 }}>
-                    <Text style={styles.sectionTitle}>📍 Pengaturan Cabang</Text>
-                    <Text style={styles.label}>NAMA LOKASI / CABANG:</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={String(lokAktifEdit.nama || '')}
-                      onChangeText={(v) => ubahLokasiField(lokAktifEdit.id, 'nama', v)}
-                    />
-                    <Text style={styles.label}>KOORDINAT GOOGLE MAPS (LATITUDE, LONGITUDE):</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Contoh: -6.2699, 106.7835"
-                      value={teksKoordinat}
-                      onChangeText={ubahKoordinatGabungan}
-                    />
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.label}>RADIUS (METER):</Text>
-                        <TextInput
-                          style={styles.input}
-                          keyboardType="numeric"
-                          value={teksRadius}
-                          onChangeText={(v) => {
-                            const bersih = v.replace(/[^0-9]/g, '');
-                            updateMultiField({
-                              _rawRadius: bersih,
-                              radiusMeter: bersih === '' ? 50 : Number(bersih),
-                            });
-                          }}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.label}>TOLERANSI TELAT (MENIT):</Text>
-                        <TextInput
-                          style={styles.input}
-                          keyboardType="numeric"
-                          value={teksToleransi}
-                          onChangeText={(v) => {
-                            const bersih = v.replace(/[^0-9]/g, '');
-                            updateMultiField({
-                              _rawToleransi: bersih,
-                              toleransiTelat: bersih === '' ? 0 : Number(bersih),
-                            });
-                          }}
-                        />
-                      </View>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.label}>RADIUS (METER):</Text>
+                      <TextInput
+                        style={styles.input}
+                        keyboardType="numeric"
+                        value={draftLok._teksRadius}
+                        onChangeText={(v) => setDraftLok({ ...draftLok, _teksRadius: v.replace(/[^0-9]/g, '') })}
+                      />
                     </View>
-
-                    <Text style={styles.label}>JUMLAH SHIFT OPERASIONAL:</Text>
-                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                      {[1, 2].map((sNum) => {
-                        const aktif = (isDuaShift ? 2 : 1) === sNum;
-                        return (
-                          <TouchableOpacity
-                            key={sNum}
-                            style={{
-                              flex: 1,
-                              paddingVertical: 10,
-                              borderRadius: 8,
-                              alignItems: 'center',
-                              backgroundColor: aktif ? '#8c6239' : '#f3e5d8',
-                            }}
-                            onPress={() => ubahLokasiField(lokAktifEdit.id, 'jumlahShift', sNum)}
-                          >
-                            <Text style={{ fontWeight: 'bold', fontSize: 12, color: aktif ? '#fff' : '#2c2520' }}>
-                              {sNum} Shift
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.label}>TOLERANSI TELAT (MENIT):</Text>
+                      <TextInput
+                        style={styles.input}
+                        keyboardType="numeric"
+                        value={draftLok._teksToleransi}
+                        onChangeText={(v) => setDraftLok({ ...draftLok, _teksToleransi: v.replace(/[^0-9]/g, '') })}
+                      />
                     </View>
+                  </View>
 
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.label}>JAM BUKA SHIFT 1:</Text>
+                  <Text style={styles.label}>JUMLAH SHIFT OPERASIONAL:</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                    {Array.of(1, 2).map((sNum) => {
+                      const aktif = (isDuaShift ? 2 : 1) === sNum;
+                      return (
                         <TouchableOpacity
-                          style={styles.input}
-                          onPress={() => setFieldJamPopup({ field: 'jamBuka1', label: 'Jam Buka Shift 1' })}
+                          key={sNum}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 10,
+                            borderRadius: 8,
+                            alignItems: 'center',
+                            backgroundColor: aktif ? '#8c6239' : '#f3e5d8',
+                          }}
+                          onPress={() => setDraftLok({ ...draftLok, jumlahShift: sNum })}
                         >
-                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
-                            ⏰ {formatJamBersih(lokAktifEdit.jamBuka1, '10:00')} ▼
+                          <Text style={{ fontWeight: 'bold', fontSize: 12, color: aktif ? '#fff' : '#2c2520' }}>
+                            {sNum} Shift
                           </Text>
                         </TouchableOpacity>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.label}>JAM TUTUP SHIFT 1:</Text>
-                        <TouchableOpacity
-                          style={styles.input}
-                          onPress={() => setFieldJamPopup({ field: 'jamTutup1', label: 'Jam Tutup Shift 1' })}
-                        >
-                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
-                            ⏰ {formatJamBersih(lokAktifEdit.jamTutup1, '22:00')} ▼
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                    {isDuaShift && (
-                      <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.label}>JAM BUKA SHIFT 2:</Text>
-                          <TouchableOpacity
-                            style={styles.input}
-                            onPress={() => setFieldJamPopup({ field: 'jamBuka2', label: 'Jam Buka Shift 2' })}
-                          >
-                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
-                              ⏰ {formatJamBersih(lokAktifEdit.jamBuka2, '13:00')} ▼
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.label}>JAM TUTUP SHIFT 2:</Text>
-                          <TouchableOpacity
-                            style={styles.input}
-                            onPress={() => setFieldJamPopup({ field: 'jamTutup2', label: 'Jam Tutup Shift 2' })}
-                          >
-                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
-                              ⏰ {formatJamBersih(lokAktifEdit.jamTutup2, '22:00')} ▼
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    )}
+                      );
+                    })}
+                  </View>
 
-                    {fieldJamPopup && (
-                      <View style={{ backgroundColor: '#faf6f0', padding: 10, borderRadius: 10, borderWidth: 1, borderColor: '#8c6239', marginTop: 6 }}>
-                        <View style={styles.rowBetween}>
-                          <Text style={styles.label}>PILIH {fieldJamPopup.label.toUpperCase()}:</Text>
-                          <TouchableOpacity onPress={() => setFieldJamPopup(null)}>
-                            <Text style={{ color: '#c0392b', fontWeight: 'bold', fontSize: 11 }}>Tutup ✕</Text>
-                          </TouchableOpacity>
-                        </View>
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                          {DAFTAR_JAM_PILIHAN.map((jamItem) => {
-                            const aktifJam = formatJamBersih(lokAktifEdit[fieldJamPopup.field], '') === jamItem;
-                            return (
-                              <TouchableOpacity
-                                key={jamItem}
-                                style={{
-                                  paddingVertical: 6,
-                                  paddingHorizontal: 9,
-                                  borderRadius: 6,
-                                  backgroundColor: aktifJam ? '#8c6239' : '#fff',
-                                  borderWidth: 1,
-                                  borderColor: '#d7c3ae',
-                                }}
-                                onPress={() => {
-                                  ubahLokasiField(lokAktifEdit.id, fieldJamPopup.field, jamItem);
-                                  setFieldJamPopup(null);
-                                }}
-                              >
-                                <Text style={{ fontSize: 12, fontWeight: 'bold', color: aktifJam ? '#fff' : '#2c2520' }}>
-                                  {jamItem}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </View>
-                      </View>
-                    )}
-
-                    <View style={[styles.rowBetween, { marginTop: 12 }]}>
-                      {onHapusLokasi ? (
-                        <TouchableOpacity
-                          style={styles.btnHapus}
-                          onPress={() => {
-                            const idHps = lokAktifEdit.id;
-                            const nmHps = lokAktifEdit.nama;
-                            setLokEditId(null);
-                            onHapusLokasi(idHps, nmHps);
-                          }}
-                        >
-                          <Text style={styles.btnHapusText}>🗑️ Hapus</Text>
-                        </TouchableOpacity>
-                      ) : <View />}
-                      <TouchableOpacity style={styles.btnSelesai} onPress={() => setLokEditId(null)}>
-                        <Text style={styles.btnText}>Selesai ✓</Text>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.label}>JAM BUKA SHIFT 1:</Text>
+                      <TouchableOpacity
+                        style={styles.input}
+                        onPress={() => setFieldJamPopup({ field: 'jamBuka1', label: 'Jam Buka Shift 1' })}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                          ⏰ {draftLok.jamBuka1} ▼
+                        </Text>
                       </TouchableOpacity>
                     </View>
-                  </ScrollView>
-                );
-              })()}
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.label}>JAM TUTUP SHIFT 1:</Text>
+                      <TouchableOpacity
+                        style={styles.input}
+                        onPress={() => setFieldJamPopup({ field: 'jamTutup1', label: 'Jam Tutup Shift 1' })}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                          ⏰ {draftLok.jamTutup1} ▼
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {isDuaShift && (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.label}>JAM BUKA SHIFT 2:</Text>
+                        <TouchableOpacity
+                          style={styles.input}
+                          onPress={() => setFieldJamPopup({ field: 'jamBuka2', label: 'Jam Buka Shift 2' })}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                            ⏰ {draftLok.jamBuka2} ▼
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.label}>JAM TUTUP SHIFT 2:</Text>
+                        <TouchableOpacity
+                          style={styles.input}
+                          onPress={() => setFieldJamPopup({ field: 'jamTutup2', label: 'Jam Tutup Shift 2' })}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                            ⏰ {draftLok.jamTutup2} ▼
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
+                  {fieldJamPopup && (
+                    <View style={{ backgroundColor: '#faf6f0', padding: 10, borderRadius: 10, borderWidth: 1, borderColor: '#8c6239', marginTop: 6 }}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.label}>PILIH {fieldJamPopup.label.toUpperCase()}:</Text>
+                        <TouchableOpacity onPress={() => setFieldJamPopup(null)}>
+                          <Text style={{ color: '#c0392b', fontWeight: 'bold', fontSize: 11 }}>Tutup ✕</Text>
+                        </TouchableOpacity>
+                      </View>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                        {DAFTAR_JAM_PILIHAN.map((jamItem) => {
+                          const aktifJam = draftLok[fieldJamPopup.field] === jamItem;
+                          return (
+                            <TouchableOpacity
+                              key={jamItem}
+                              style={{
+                                paddingVertical: 6,
+                                paddingHorizontal: 9,
+                                borderRadius: 6,
+                                backgroundColor: aktifJam ? '#8c6239' : '#fff',
+                                borderWidth: 1,
+                                borderColor: '#d7c3ae',
+                              }}
+                              onPress={() => {
+                                setDraftLok({ ...draftLok, [fieldJamPopup.field]: jamItem });
+                                setFieldJamPopup(null);
+                              }}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: 'bold', color: aktifJam ? '#fff' : '#2c2520' }}>
+                                {jamItem}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  <View style={[styles.rowBetween, { marginTop: 14, gap: 6 }]}>
+                    {onHapusLokasi ? (
+                      <TouchableOpacity
+                        style={styles.btnHapus}
+                        onPress={() => {
+                          const idHps = draftLok.id;
+                          const nmHps = draftLok.nama;
+                          setDraftLok(null);
+                          onHapusLokasi(idHps, nmHps);
+                        }}
+                      >
+                        <Text style={styles.btnHapusText}>🗑️</Text>
+                      </TouchableOpacity>
+                    ) : <View />}
+                    <TouchableOpacity style={styles.btnBatal} onPress={() => setDraftLok(null)}>
+                      <Text style={styles.btnBatalText}>❌ Batal</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.btnSelesai} onPress={simpanDraftCabang}>
+                      <Text style={styles.btnText}>💾 Simpan</Text>
+                    </TouchableOpacity>
+                  </View>
+                </ScrollView>
+              )}
             </View>
           </View>
         </Modal>
@@ -480,6 +548,7 @@ export function PanelPengaturanAdmin({
       ontime: Number(bOntime) || 0,
       telat: Number(bTelat) || 0,
       tutupCepat: Number(bTutupCepat) || 0,
+      tidakClosing: Number(bTidakClosing) || 0,
       alpha: Number(bAlpha) || 0,
     };
     if (onUpdateBobotPoin) onUpdateBobotPoin(baru);
@@ -506,7 +575,7 @@ export function PanelPengaturanAdmin({
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>⚖️ Pengaturan Bobot Poin Rapor</Text>
         <Text style={[styles.descSmall, { marginBottom: 8 }]}>
-          Tentukan nilai poin untuk setiap status kehadiran karyawan (gunakan tanda minus - untuk pengurangan):
+          Tentukan nilai poin untuk setiap status (gunakan tanda minus - untuk pengurangan):
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
@@ -523,6 +592,12 @@ export function PanelPengaturanAdmin({
             <Text style={styles.label}>TUTUP CEPAT:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTutupCepat} onChangeText={setBTutupCepat} />
           </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>TIDAK CLOSING:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bTidakClosing} onChangeText={setBTidakClosing} />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>TIDAK HADIR (ALPHA):</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bAlpha} onChangeText={setBAlpha} />
@@ -602,7 +677,6 @@ export function PanelPengaturanAdmin({
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   monthBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: 10, borderRadius: 10, marginBottom: 12, elevation: 2 },
@@ -633,7 +707,9 @@ const styles = StyleSheet.create({
   label: { fontSize: 10, fontWeight: 'bold', color: '#8c6239', marginTop: 6, marginBottom: 3 },
   input: { backgroundColor: '#faf8f5', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10, marginBottom: 8, fontSize: 13 },
   btnTambah: { backgroundColor: '#27ae60', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 8 },
-  btnSelesai: { backgroundColor: '#8c6239', paddingVertical: 9, paddingHorizontal: 18, borderRadius: 8 },
+  btnBatal: { backgroundColor: '#e2e8f0', paddingVertical: 9, paddingHorizontal: 14, borderRadius: 8 },
+  btnBatalText: { color: '#334155', fontSize: 12, fontWeight: 'bold' },
+  btnSelesai: { backgroundColor: '#27ae60', paddingVertical: 9, paddingHorizontal: 18, borderRadius: 8 },
   btnPrimary: { backgroundColor: '#8c6239', padding: 14, borderRadius: 8, alignItems: 'center' },
   btnText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
   btnHapus: { backgroundColor: '#fdecea', paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 },
