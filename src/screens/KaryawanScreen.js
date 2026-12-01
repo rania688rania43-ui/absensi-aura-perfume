@@ -19,16 +19,20 @@ import {
   formatTanggalTampil,
   formatJamBersih,
   normalisasiTanggalStr,
+  DEFAULT_BOBOT_POIN,
 } from '../utils/absenHelper';
 import KameraAbsen from '../components/KameraAbsen';
 import JadwalLiburKaryawan from '../../JadwalLiburKaryawan';
+import { PanelRaporAdmin } from './AdminRaporDanExcel';
 
 export default function KaryawanScreen({
   karyawan,
   lokasiAktif,
   daftarLokasi,
+  daftarKaryawan = [],
   riwayatAbsen,
   daftarLibur,
+  bobotPoin = DEFAULT_BOBOT_POIN,
   waktuSekarang,
   jumlahAntreanOffline = 0,
   onTambahAbsen,
@@ -215,7 +219,7 @@ export default function KaryawanScreen({
           onPress={() => setTabAktif('ABSEN')}
         >
           <Text style={[styles.subTabText, tabAktif === 'ABSEN' && styles.subTabTextAktif]}>
-            📸 Absen Toko
+            📸 Absen
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -223,7 +227,15 @@ export default function KaryawanScreen({
           onPress={() => setTabAktif('LIBUR')}
         >
           <Text style={[styles.subTabText, tabAktif === 'LIBUR' && styles.subTabTextAktif]}>
-            📅 Jadwal Libur
+            📅 Libur
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.subTabBtn, tabAktif === 'RAPOR' && styles.subTabBtnAktif]}
+          onPress={() => setTabAktif('RAPOR')}
+        >
+          <Text style={[styles.subTabText, tabAktif === 'RAPOR' && styles.subTabTextAktif]}>
+            🏆 Rapor
           </Text>
         </TouchableOpacity>
       </View>
@@ -237,6 +249,17 @@ export default function KaryawanScreen({
           onAjukanBanyakLibur={onAjukanBanyakLibur}
           onAjukanHapusLibur={onAjukanHapusLibur}
         />
+      ) : tabAktif === 'RAPOR' ? (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <PanelRaporAdmin
+            daftarKaryawan={daftarKaryawan}
+            daftarLokasi={daftarLokasi}
+            riwayatAbsen={riwayatAbsen}
+            daftarLibur={daftarLibur}
+            bobotPoin={bobotPoin}
+            karyawanLoginId={karyawan.id}
+          />
+        </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.cardProfil}>
