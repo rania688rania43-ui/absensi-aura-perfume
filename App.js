@@ -261,6 +261,28 @@ export default function App() {
     Alert.alert('Terkirim 🔔', 'Permintaan reset kunci absen sudah dicatat.');
   };
 
+  const resetLogAbsenAdmin = async (idLog, namaKry) => {
+    const updated = riwayatAbsen.filter((r) => r.id !== idLog);
+    setRiwayatAbsen(updated);
+    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    await kirimDenganKunci(() => hapusLogSingleKeSheets(idLog));
+    Alert.alert('Kunci Absen Dibuka ✅', `Catatan absen ${namaKry || 'karyawan'} dihapus sehingga bisa foto ulang.`);
+  };
+
+  const tolakResetAbsenAdmin = async (idLog) => {
+    let itemDiubah = null;
+    const updated = riwayatAbsen.map((r) => {
+      if (r.id === idLog) {
+        itemDiubah = { ...r, statusReset: '' };
+        return itemDiubah;
+      }
+      return r;
+    });
+    setRiwayatAbsen(updated);
+    await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+    if (itemDiubah) await kirimDenganKunci(() => updateLogSingleKeSheets(itemDiubah));
+  };
+
   const aturStatusCabangAdmin = async ({
     lok,
     tanggal,
@@ -418,6 +440,8 @@ export default function App() {
         onResponLibur={responLiburAdmin}
         onTambahLiburAdmin={tambahLiburLangsungAdmin}
         onAturStatusCabangAdmin={aturStatusCabangAdmin}
+        onResetLogAbsen={resetLogAbsenAdmin}
+        onTolakResetAbsen={tolakResetAbsenAdmin}
         onUpdateBobotPoin={updateBobotPoin}
         onGantiPinAdmin={async (p) => {
           setPinAdmin(p);
