@@ -9,7 +9,7 @@ import { DEFAULT_LOKASI, DEFAULT_KARYAWAN, PIN_ADMIN_DEFAULT } from './src/data/
 import KaryawanScreen from './src/screens/KaryawanScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import PinPadModal from './src/components/PinPadModal';
-import { DEFAULT_BOBOT_POIN, formatJamBersih } from './src/utils/absenHelper';
+import { DEFAULT_BOBOT_POIN, formatJamBersih, evaluasiWaktuAbsen, normalisasiTanggalStr } from './src/utils/absenHelper';
 import {
   tarikDataDariSheets,
   kirimSemuaKeSheets,
@@ -170,9 +170,46 @@ export default function App() {
     }
   };
 
-  const updateLokasi = async (list) => {
+  const updateLokasi = async (list, cabangDiedit = null) => {
     setDaftarLokasi(list);
     await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(list));
+
+    if (cabangDiedit) {
+      const skr = new Date();
+      const prefixBulan = `${skr.getFullYear()}-${String(skr.getMonth() + 1).padStart(2, '0')}`;
+      const logDiubahList = [];
+      const absenTerkoreksi = riwayatAbsen.map((r) => {
+        const cocokLok =
+          String(r.lokasiId) === String(cabangDiedit.id) ||
+          String(r.namaLokasi || r.lokasiNama) === String(cabangDiedit.nama);
+        if (!cocokLok || !normalisasiTanggalStr(r.tanggal).startsWith(prefixBulan)) return r;
+        if (r.dikoreksiAdmin || String(r.statusRadius || '').toUpperCase().includes('DIATUR ADMIN')) return r;
+
+        const shiftLog = Number(r.shift || 1);
+        const jBuka = shiftLog === 2
+          ? formatJamBersih(cabangDiedit.jamBuka2, '13:00')
+          : formatJamBersih(cabangDiedit.jamBuka1, '10:00');
+        const jTutup = shiftLog === 2
+          ? formatJamBersih(cabangDiedit.jamTutup2, '22:00')
+          : formatJamBersih(cabangDiedit.jamTutup1, '22:00');
+        const jamLog = formatJamBersih(r.jamServer || r.jam, '10:00');
+        const hasilEval = evaluasiWaktuAbsen(r.jenis, jamLog, jBuka, jTutup, Number(cabangDiedit.toleransiTelat) || 0);
+        if (hasilEval.telatMenit !== (Number(r.telatMenit) || 0) || hasilEval.statusTelat !== r.statusTelat) {
+          const baru = { ...r, telatMenit: hasilEval.telatMenit, statusTelat: hasilEval.statusTelat };
+          logDiubahList.push(baru);
+          return baru;
+        }
+        return r;
+      });
+      if (logDiubahList.length > 0) {
+        setRiwayatAbsen(absenTerkoreksi);
+        await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(absenTerkoreksi));
+        for (const itemLog of logDiubahList) {
+          await updateLogSingleKeSheets(itemLog);
+        }
+      }
+    }
+
     await kirimDenganKunci(() => kirimSemuaKeSheets(list, daftarKaryawan, riwayatAbsen, daftarLibur));
   };
 
