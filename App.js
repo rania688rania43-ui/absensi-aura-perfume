@@ -9,26 +9,16 @@ import { DEFAULT_LOKASI, DEFAULT_KARYAWAN, PIN_ADMIN_DEFAULT } from './src/data/
 import KaryawanScreen from './src/screens/KaryawanScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import PinPadModal from './src/components/PinPadModal';
-import { DEFAULT_BOBOT_POIN } from './src/utils/absenHelper';
+import { DEFAULT_BOBOT_POIN, formatJamBersih } from './src/utils/absenHelper';
 import {
   tarikDataDariSheets,
   kirimSemuaKeSheets,
+  kirimAbsenSajaKeSheets,
+  kirimLiburSajaKeSheets,
   updateLogSingleKeSheets,
   hapusLogSingleKeSheets,
   simpanPengaturanAdminKeSheets,
 } from './src/utils/sheetsApi';
-
-const rapikanJam = (val, fallback = '10:00') => {
-  if (!val) return fallback;
-  const str = String(val).trim();
-  if (str.includes('T')) {
-    const d = new Date(str);
-    if (!isNaN(d.getTime())) {
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    }
-  }
-  return str.slice(0, 5);
-};
 
 export default function App() {
   const [daftarLokasi, setDaftarLokasi] = useState(DEFAULT_LOKASI);
@@ -45,6 +35,11 @@ export default function App() {
   const [modalAdmin, setModalAdmin] = useState(false);
   const [layarAdminAktif, setLayarAdminAktif] = useState(false);
   const sedangMenulisCloud = useRef(false);
+  const adminAktifRef = useRef(false);
+
+  useEffect(() => {
+    adminAktifRef.current = layarAdminAktif;
+  }, [layarAdminAktif]);
 
   useEffect(() => {
     const timer = setInterval(() => setWaktuSekarang(new Date()), 1000);
@@ -52,13 +47,13 @@ export default function App() {
     cekUpdateOtomatis();
 
     const intervalSync = setInterval(() => {
-      if (!sedangMenulisCloud.current) {
+      if (!sedangMenulisCloud.current && !adminAktifRef.current) {
         segarkanDataDariCloud(true);
       }
     }, 15000);
 
     const subAppState = AppState.addEventListener('change', (stateBerikut) => {
-      if (stateBerikut === 'active' && !sedangMenulisCloud.current) {
+      if (stateBerikut === 'active' && !sedangMenulisCloud.current && !adminAktifRef.current) {
         segarkanDataDariCloud(true);
       }
     });
@@ -196,13 +191,13 @@ export default function App() {
     const updated = [logBaru, ...riwayatAbsen];
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
+    await kirimDenganKunci(() => kirimAbsenSajaKeSheets(logBaru));
   };
   const ajukanBanyakLiburBaru = async (listReqBaru) => {
     const updated = [...listReqBaru, ...daftarLibur];
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
-    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
+    await kirimDenganKunci(() => kirimLiburSajaKeSheets(updated));
   };
 
   const responLiburAdmin = async (idLibur, statusBaru) => {
@@ -211,14 +206,14 @@ export default function App() {
       : daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: statusBaru } : l));
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
-    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
+    await kirimDenganKunci(() => kirimLiburSajaKeSheets(updated));
   };
 
   const ajukanHapusLiburKaryawan = async (idLibur) => {
     const updated = daftarLibur.map((l) => (l.id === idLibur ? { ...l, status: 'AJUKAN HAPUS' } : l));
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
-    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
+    await kirimDenganKunci(() => kirimLiburSajaKeSheets(updated));
     Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke Admin.');
   };
 
@@ -242,7 +237,7 @@ export default function App() {
     const updated = [itemBaru, ...daftarLibur];
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
-    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, updated));
+    await kirimDenganKunci(() => kirimLiburSajaKeSheets(updated));
     Alert.alert('Tersimpan ✅', `Jadwal libur ${kry.nama} berhasil ditambahkan.`);
   };
 
@@ -383,8 +378,8 @@ export default function App() {
       tanggal,
       bulanTahun: bulanTahunStr,
       jam: isBuka
-        ? (Number(shift) === 2 ? rapikanJam(lok.jamBuka2, '13:00') : rapikanJam(lok.jamBuka1, '10:00'))
-        : (Number(shift) === 2 ? rapikanJam(lok.jamTutup2, '22:00') : rapikanJam(lok.jamTutup1, '22:00')),
+        ? (Number(shift) === 2 ? formatJamBersih(lok.jamBuka2, '13:00') : formatJamBersih(lok.jamBuka1, '10:00'))
+        : (Number(shift) === 2 ? formatJamBersih(lok.jamTutup2, '22:00') : formatJamBersih(lok.jamTutup1, '22:00')),
       telatMenit: telatMenitBaru,
       statusTelat: statusTelatBaru,
       statusRadius: 'DIATUR ADMIN',
@@ -393,7 +388,7 @@ export default function App() {
     const updated = [logBaru, ...riwayatAbsen];
     setRiwayatAbsen(updated);
     await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
-    await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, updated, daftarLibur));
+    await kirimDenganKunci(() => kirimAbsenSajaKeSheets(logBaru));
   };
   const verifikasiPinAbsen = (pinMasuk) => {
     const cocok = daftarKaryawan.find((k) => String(k.pin) === String(pinMasuk).trim());
@@ -416,7 +411,6 @@ export default function App() {
     }
     setModalAdmin(false);
     setLayarAdminAktif(true);
-    segarkanDataDariCloud(true);
     return true;
   };
 
@@ -460,10 +454,10 @@ export default function App() {
   if (lokasiDipilih && karyawanAbsen) {
     const lokasiBersih = {
       ...lokasiDipilih,
-      jamBuka1: rapikanJam(lokasiDipilih.jamBuka1, '10:00'),
-      jamTutup1: rapikanJam(lokasiDipilih.jamTutup1, '22:00'),
-      jamBuka2: rapikanJam(lokasiDipilih.jamBuka2, '13:00'),
-      jamTutup2: rapikanJam(lokasiDipilih.jamTutup2, '22:00'),
+      jamBuka1: formatJamBersih(lokasiDipilih.jamBuka1, '10:00'),
+      jamTutup1: formatJamBersih(lokasiDipilih.jamTutup1, '22:00'),
+      jamBuka2: formatJamBersih(lokasiDipilih.jamBuka2, '13:00'),
+      jamTutup2: formatJamBersih(lokasiDipilih.jamTutup2, '22:00'),
     };
     return (
       <KaryawanScreen
@@ -510,8 +504,8 @@ export default function App() {
       <ScrollView contentContainerStyle={styles.gridContainer}>
         {daftarLokasi.map((lok) => {
           const isKantor = lok.tipe === 'KANTOR';
-          const buka = rapikanJam(lok.jamBuka1, '10:00');
-          const tutup = rapikanJam(lok.jamTutup1, '22:00');
+          const buka = formatJamBersih(lok.jamBuka1, '10:00');
+          const tutup = formatJamBersih(lok.jamTutup1, '22:00');
           return (
             <TouchableOpacity
               key={lok.id}
