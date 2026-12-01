@@ -219,76 +219,78 @@ export default function AdminScreen({
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-        {modeNotifikasi ? (
-          <View>
-            {totalNotif === 0 ? (
-              <View style={styles.emptyNotifCard}>
-                <Text style={styles.emptyNotifTitle}>✅ Tidak Ada Pengajuan Baru</Text>
-                <Text style={styles.emptyNotifSub}>Semua pengajuan libur dan reset kunci absen karyawan sudah diproses.</Text>
-              </View>
-            ) : (
-              <View>
-                {resetMenungguList.length > 0 && (
-                  <View style={styles.notifSection}>
-                    <Text style={styles.notifSecTitle}>🔄 Pengajuan Reset Kunci Absen ({resetMenungguList.length})</Text>
-                    {resetMenungguList.map((r) => (
-                      <View key={r.id} style={[styles.notifCard, { borderColor: '#c0392b' }]}>
-                        <Text style={styles.notifCardTitle}>
-                          {r.karyawan || r.karyawanNama || 'Karyawan'} • {r.namaLokasi || r.lokasiNama || '-'}
-                        </Text>
-                        <Text style={styles.notifCardSub}>
-                          Minta Reset: {r.jenis} ({formatTanggalTampil(r.tanggal)})
-                        </Text>
-                        <View style={styles.notifBtnRow}>
-                          <TouchableOpacity
-                            style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
-                            onPress={() => onResetLogAbsen && onResetLogAbsen(r.id, r.karyawan || r.karyawanNama, true)}
-                          >
-                            <Text style={styles.notifAksiText}>✅ Setujui Reset (Buka Kunci)</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={[styles.notifAksiBtn, { backgroundColor: '#64748b' }]}
-                            onPress={() => onTolakResetAbsen && onTolakResetAbsen(r.id)}
-                          >
-                            <Text style={styles.notifAksiText}>❌ Tolak</Text>
-                          </TouchableOpacity>
+          {modeNotifikasi ? (
+            <View>
+              {totalNotif === 0 ? (
+                <View style={styles.emptyNotifCard}>
+                  <Text style={styles.emptyNotifTitle}>✅ Tidak Ada Pengajuan Baru</Text>
+                  <Text style={styles.emptyNotifSub}>Semua pengajuan libur dan reset kunci absen karyawan sudah diproses.</Text>
+                </View>
+              ) : (
+                <View>
+                  {resetMenungguList.length > 0 && (
+                    <View style={styles.notifSection}>
+                      <Text style={styles.notifSecTitle}>🔄 Pengajuan Reset Kunci Absen ({resetMenungguList.length})</Text>
+                      {resetMenungguList.map((r) => (
+                        <View key={r.id} style={[styles.notifCard, { borderColor: '#c0392b' }]}>
+                          <Text style={styles.notifCardTitle}>
+                            {r.karyawan || r.karyawanNama || 'Karyawan'} • {r.namaLokasi || r.lokasiNama || '-'}
+                          </Text>
+                          <Text style={styles.notifCardSub}>
+                            Minta Reset: {r.jenis} ({formatTanggalTampil(r.tanggal)})
+                          </Text>
+                          <View style={styles.notifBtnRow}>
+                            <TouchableOpacity
+                              style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
+                              onPress={() => onResetLogAbsen && onResetLogAbsen(r.id, r.karyawan || r.karyawanNama, true)}
+                            >
+                              <Text style={styles.notifAksiText}>✅ Setujui Reset (Buka Kunci)</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[styles.notifAksiBtn, { backgroundColor: '#64748b' }]}
+                              onPress={() => onTolakResetAbsen && onTolakResetAbsen(r.id)}
+                            >
+                              <Text style={styles.notifAksiText}>❌ Tolak</Text>
+                            </TouchableOpacity>
+                          </View>
                         </View>
-                      </View>
-                    ))}
-                  </View>
-                )}
+                      ))}
+                    </View>
+                  )}
 
-                {liburMenungguList.length > 0 && (
-                  <View style={styles.notifSection}>
-                  <Text style={styles.notifSecTitle}>📅 Pengajuan & Pembatalan Jadwal Libur ({liburMenungguList.length})</Text>
-                  {liburMenungguList.map((l) => {
-                    const namaKry = l.karyawanNama || l.namaKaryawan || 'Karyawan';
-                    const isHapus = l.status === 'AJUKAN HAPUS';
-                    return (
-                      <View key={l.id} style={styles.notifCard}>
-                        <Text style={styles.notifCardTitle}>
-                          {namaKry} ({l.namaLokasiAsal || l.namaLokasi || l.lokasiId || '-'}) — {isHapus ? 'Minta Batal Libur' : 'Ajukan Libur'}
-                        </Text>
-                        <Text style={styles.notifCardSub}>
-                          Tanggal: {formatTanggalTampil(l.tanggalDiminta || l.tanggal)}
-                        </Text>
-                        <View style={styles.notifBtnRow}>
-                          <TouchableOpacity
-                            style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
-                            onPress={() => onResponLibur(l.id, isHapus ? 'HAPUS_PERMANEN' : 'DISETUJUI')}
-                          >
-                            <Text style={styles.notifAksiText}>✅ {isHapus ? 'Setujui Batal' : 'Setujui Libur'}</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={[styles.notifAksiBtn, { backgroundColor: '#c0392b' }]}
-                            onPress={() => onResponLibur(l.id, isHapus ? 'DISETUJUI' : 'DITOLAK')}
-                          >
-                            <Text style={styles.notifAksiText}>❌ Tolak</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    );
-                  })}
+                  {liburMenungguList.length > 0 && (
+                    <View style={styles.notifSection}>
+                      <Text style={styles.notifSecTitle}>📅 Pengajuan & Pembatalan Jadwal Libur ({liburMenungguList.length})</Text>
+                      {liburMenungguList.map((l) => {
+                        const namaKry = l.karyawanNama || l.namaKaryawan || 'Karyawan';
+                        const isHapus = l.status === 'AJUKAN HAPUS';
+                        return (
+                          <View key={l.id} style={styles.notifCard}>
+                            <Text style={styles.notifCardTitle}>
+                              {namaKry} ({l.namaLokasiAsal || l.namaLokasi || l.lokasiId || '-'}) — {isHapus ? 'Minta Batal Libur' : 'Ajukan Libur'}
+                            </Text>
+                            <Text style={styles.notifCardSub}>
+                              Tanggal: {formatTanggalTampil(l.tanggalDiminta || l.tanggal)}
+                            </Text>
+                            <View style={styles.notifBtnRow}>
+                              <TouchableOpacity
+                                style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
+                                onPress={() => onResponLibur(l.id, isHapus ? 'HAPUS_PERMANEN' : 'DISETUJUI')}
+                              >
+                                <Text style={styles.notifAksiText}>✅ {isHapus ? 'Setujui Batal' : 'Setujui Libur'}</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={[styles.notifAksiBtn, { backgroundColor: '#c0392b' }]}
+                                onPress={() => onResponLibur(l.id, isHapus ? 'DISETUJUI' : 'DITOLAK')}
+                              >
+                                <Text style={styles.notifAksiText}>❌ Tolak</Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
                 </View>
               )}
             </View>
