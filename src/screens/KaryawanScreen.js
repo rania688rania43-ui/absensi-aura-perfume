@@ -4,7 +4,7 @@ import {
   Alert, ActivityIndicator, Platform, StatusBar, Image
 } from 'react-native';
 import * as Location from 'expo-location';
-import * as ImagePicker from 'expo-image-picker';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import {
   hitungJarakMeter,
   evaluasiWaktuAbsen,
@@ -52,6 +52,9 @@ export default function KaryawanScreen({
   const [dataSiapFoto, setDataSiapFoto] = useState(null);
   const [modePusat, setModePusat] = useState(false);
   const [modeRenovasi, setModeRenovasi] = useState(false);
+  const [izinKamera, mintaIzinKamera] = useCameraPermissions();
+  const kameraBersihRef = React.useRef(null);
+  const [areaKameraAktif, setAreaKameraAktif] = useState(null); // { key, label, berurutan }
   const [fotoKebersihan, setFotoKebersihan] = useState({
     mejaRacik: '',
     etalaseBibit: '',
@@ -111,35 +114,45 @@ export default function KaryawanScreen({
   const wajibFotoKebersihan = !isKantor && !modeRenovasi && shiftAngka === 1 && !sudahBuka;
   const jumlahFotoKebersihan = DAFTAR_AREA_BERSIH.filter((a) => Boolean(fotoKebersihan[a.key])).length;
   const kebersihanLengkap = !wajibFotoKebersihan || jumlahFotoKebersihan === 4;
-  const ambilSatuFotoKebersihan = async (keyArea) => {
-    try {
-      const izin = await ImagePicker.requestCameraPermissionsAsync();
-      if (izin.status !== 'granted') {
+  const bukaKameraArea = async (areaObj, berurutan = false) => {
+    if (!izinKamera?.granted) {
+      const res = await mintaIzinKamera();
+      if (!res?.granted) {
         Alert.alert('Izin Kamera Ditolak', 'Aktifkan izin kamera untuk mengambil foto kebersihan toko.');
-        return false;
+        return;
       }
-      const res = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.65,
-        allowsEditing: false,
-      });
-      if (res.canceled || !res.assets || res.assets.length === 0) return false;
-      const uri = res.assets.at(0)?.uri || '';
-      if (!uri) return false;
-      setFotoKebersihan((prev) => ({ ...prev, [keyArea]: uri }));
-      return true;
-    } catch (e) {
-      Alert.alert('Kamera Gagal', 'Gagal membuka kamera, silakan coba lagi.');
-      return false;
     }
+    setAreaKameraAktif({ ...areaObj, berurutan });
   };
 
-  const mulaiFotoKebersihanBerurutan = async () => {
-    for (const area of DAFTAR_AREA_BERSIH) {
-      if (!fotoKebersihan[area.key]) {
-        const lanjut = await ambilSatuFotoKebersihan(area.key);
-        if (!lanjut) break;
+  const ambilSatuFotoKebersihan = (keyArea) => {
+    const found = DAFTAR_AREA_BERSIH.find((a) => a.key === keyArea);
+    if (found) bukaKameraArea(found, false);
+  };
+
+  const mulaiFotoKebersihanBerurutan = () => {
+    const pertamaKosong = DAFTAR_AREA_BERSIH.find((a) => !fotoKebersihan[a.key]) || DAFTAR_AREA_BERSIH.at(0);
+    if (pertamaKosong) bukaKameraArea(pertamaKosong, true);
+  };
+
+  const jepretFotoKebersihanSekarang = async () => {
+    if (!kameraBersihRef.current || !areaKameraAktif) return;
+    try {
+      const hasil = await kameraBersihRef.current.takePictureAsync({ quality: 0.55 });
+      const uri = hasil?.uri || '';
+      if (!uri) return;
+      const mapBaru = { ...fotoKebersihan, [areaKameraAktif.key]: uri };
+      setFotoKebersihan(mapBaru);
+      if (areaKameraAktif.berurutan) {
+        const berikut = DAFTAR_AREA_BERSIH.find((a) => !mapBaru[a.key]);
+        if (berikut) {
+          setAreaKameraAktif({ ...berikut, berurutan: true });
+          return;
+        }
       }
+      setAreaKameraAktif(null);
+    } catch (e) {
+      Alert.alert('Gagal Memotret', 'Coba ketuk tombol potret sekali lagi.');
     }
   };
 
@@ -260,7 +273,29 @@ export default function KaryawanScreen({
       ]
     );
   };
-
+  if (areaKameraAktif) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#000' }}>
+        <CameraView ref={kameraBersihRef} style={{ flex: 1 }} facing="back" />
+        <View style={{ position: 'absolute', top: 44, left: 16, right: 16, backgroundColor: 'rgba(0,0,0,0.7)', padding: 12, borderRadius: 10 }}>
+          <Text style={{ color: '#f5d08a', fontWeight: 'bold', fontSize: 15, textAlign: 'center' }}>
+            {areaKameraAktif.ikon} Foto Kebersihan: {areaKameraAktif.label}
+          </Text>
+          <Text style={{ color: '#fff', fontSize: 11, textAlign: 'center', marginTop: 3 }}>
+            Arahkan kamera ke area yang sudah dibersihkan lalu ketuk tombol potret
+          </Text>
+        </View>
+        <View style={{ position: 'absolute', bottom: 32, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <TouchableOpacity onPress={() => setAreaKameraAktif(null)} style={{ backgroundColor: '#dc2626', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10 }}>
+            <Text style={{ color: '#fff', fontWeight: 'bold' }}>✕ Batal</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={jepretFotoKebersihanSekarang} style={{ backgroundColor: '#16a34a', paddingVertical: 14, paddingHorizontal: 26, borderRadius: 30, borderWidth: 3, borderColor: '#fff' }}>
+            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 14 }}>📸 POTRET</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
   if (dataSiapFoto) {
     return <KameraAbsen infoAbsen={dataSiapFoto} onSelesai={handleSelesaiFoto} onBatal={() => setDataSiapFoto(null)} />;
   }
