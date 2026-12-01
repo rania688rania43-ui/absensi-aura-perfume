@@ -420,17 +420,26 @@ export function PanelCabangAdmin({
                 <View style={styles.duaBarisShiftWrap}>
                   <View style={styles.barisShiftRow}>
                     <Text style={styles.shiftSideLabel}>S1</Text>
-                    <View style={[styles.dotMini, { backgroundColor: st.s1.openWarna }]} />
-                    <View style={[styles.dotMini, { backgroundColor: st.s1.closeWarna }]} />
+                    <View style={styles.lampuCol}>
+                      <View style={[styles.dot, { backgroundColor: st.s1.openWarna }]} />
+                    </View>
+                    <View style={styles.lampuCol}>
+                      <View style={[styles.dot, { backgroundColor: st.s1.closeWarna }]} />
+                    </View>
                   </View>
                   <View style={styles.barisShiftRow}>
                     <Text style={styles.shiftSideLabel}>S2</Text>
-                    <View style={[styles.dotMini, { backgroundColor: st.s2.openWarna }]} />
-                    <View style={[styles.dotMini, { backgroundColor: st.s2.closeWarna }]} />
+                    <View style={styles.lampuCol}>
+                      <View style={[styles.dot, { backgroundColor: st.s2.openWarna }]} />
+                    </View>
+                    <View style={styles.lampuCol}>
+                      <View style={[styles.dot, { backgroundColor: st.s2.closeWarna }]} />
+                    </View>
                   </View>
                 </View>
               ) : (
-                <View style={styles.duaLampuWrap}>
+                <View style={styles.barisShiftRow}>
+                  <Text style={styles.shiftSideLabel} />
                   <View style={styles.lampuCol}>
                     <View style={[styles.dot, { backgroundColor: st.s1.openWarna }]} />
                     <Text style={styles.lampuLabel}>Open</Text>
@@ -501,13 +510,12 @@ const styles = StyleSheet.create({
   dot: { width: 15, height: 15, borderRadius: 8 },
   dotMini: { width: 13, height: 13, borderRadius: 7 },
   dotLarge: { width: 18, height: 18, borderRadius: 9 },
-  duaLampuWrap: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  duaBarisShiftWrap: { flexDirection: 'column', gap: 6, alignItems: 'flex-end' },
-  barisShiftRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  shiftSideLabel: { fontSize: 10, fontWeight: 'bold', color: '#8c6239', width: 18 },
+  duaBarisShiftWrap: { flexDirection: 'column', gap: 8 },
+  barisShiftRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  shiftSideLabel: { fontSize: 10, fontWeight: 'bold', color: '#8c6239', width: 20, textAlign: 'right' },
   lampuCol: { alignItems: 'center', width: 34 },
   lampuLabel: { fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 3 },
-  cabangCard: { backgroundColor: '#fff', padding: 13, borderRadius: 10, marginBottom: 8, flexDirection: 'row', alignItems: 'center', elevation: 2 },
+  cabangCard: { backgroundColor: '#fff', paddingHorizontal: 13, paddingVertical: 12, minHeight: 68, borderRadius: 10, marginBottom: 8, flexDirection: 'row', alignItems: 'center', elevation: 2 },
   card: { backgroundColor: '#fff', padding: 14, borderRadius: 12, marginBottom: 14, elevation: 2 },
   selectStatusBtn: { backgroundColor: '#f3e5d8', borderWidth: 1, borderColor: '#8c6239', paddingVertical: 8, paddingHorizontal: 11, borderRadius: 8 },
   selectStatusText: { color: '#8c6239', fontWeight: 'bold', fontSize: 12 },
