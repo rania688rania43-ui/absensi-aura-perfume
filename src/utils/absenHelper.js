@@ -1,6 +1,7 @@
 export const DEFAULT_BOBOT_POIN = {
   ontime: 100,
-  telat: 60,
+  telatDasar: 90,
+  potonganPerMenit: 1,
   tutupCepat: -30,
   tidakClosing: -30,
   alpha: 0,
@@ -127,7 +128,8 @@ export function hitungRaporKaryawan(
 
   const bobot = {
     ontime: Number(bobotPoin?.ontime ?? DEFAULT_BOBOT_POIN.ontime),
-    telat: Number(bobotPoin?.telat ?? DEFAULT_BOBOT_POIN.telat),
+    telatDasar: Number(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? DEFAULT_BOBOT_POIN.telatDasar),
+    potonganPerMenit: Number(bobotPoin?.potonganPerMenit ?? DEFAULT_BOBOT_POIN.potonganPerMenit),
     tutupCepat: Number(bobotPoin?.tutupCepat ?? DEFAULT_BOBOT_POIN.tutupCepat),
     tidakClosing: Number(bobotPoin?.tidakClosing ?? DEFAULT_BOBOT_POIN.tidakClosing),
     alpha: Number(bobotPoin?.alpha ?? DEFAULT_BOBOT_POIN.alpha),
@@ -155,8 +157,9 @@ export function hitungRaporKaryawan(
       normalisasiTanggalStr(l.tanggalDiminta || l.tanggal).startsWith(prefixBaku)
   );
 
+  const setTglLibur = new Set(liburBulan.map((l) => normalisasiTanggalStr(l.tanggalDiminta || l.tanggal)));
   const hariMasuk = new Set(absenMasukBulan.map((a) => normalisasiTanggalStr(a.tanggal))).size;
-  const hariLibur = new Set(liburBulan.map((l) => normalisasiTanggalStr(l.tanggalDiminta || l.tanggal))).size;
+  const hariLibur = setTglLibur.size;
 
   const [thnStr, blnStr] = prefixBaku.split('-');
   const thnNum = Number(thnStr);
@@ -169,12 +172,15 @@ export function hitungRaporKaryawan(
   const tidakMasukTotal = Math.max(0, hariBerjalan - hariMasuk);
   const alphaTanpaKeterangan = Math.max(0, tidakMasukTotal - hariLibur);
 
-  const kaliTelat = absenMasukBulan.filter((a) => (Number(a.telatMenit) || 0) > 0 && !a.dikoreksiAdmin).length;
+  const logTelatList = absenMasukBulan.filter((a) => (Number(a.telatMenit) || 0) > 0 && !a.dikoreksiAdmin);
+  const kaliTelat = logTelatList.length;
   const jumlahOntime = Math.max(0, absenMasukBulan.length - kaliTelat);
-  const totalTelatMenit = absenMasukBulan.reduce(
-    (acc, a) => acc + (a.dikoreksiAdmin ? 0 : Number(a.telatMenit) || 0),
+  const totalTelatMenit = logTelatList.reduce((acc, a) => acc + (Number(a.telatMenit) || 0), 0);
+  const poinTelat = logTelatList.reduce(
+    (acc, a) => acc + Math.max(0, bobot.telatDasar - (Number(a.telatMenit) || 0) * bobot.potonganPerMenit),
     0
   );
+
   const kaliTutupCepat = absenClosingBulan.filter(
     (a) => !a.dikoreksiAdmin && String(a.statusTelat || '').toUpperCase().includes('PULANG AWAL')
   ).length;
@@ -183,6 +189,7 @@ export function hitungRaporKaryawan(
   const batasSudahLewatBaku = skr.getHours() < 7 ? formatTanggalBaku(dKemarin) : formatTanggalBaku(skr);
 
   let kaliTidakClosing = 0;
+  const setTglTidakClosing = new Set();
   absenMasukBulan.forEach((masukLog) => {
     const tglMasuk = normalisasiTanggalStr(masukLog.tanggal);
     const shiftMasuk = Number(masukLog.shift || 1);
@@ -197,14 +204,62 @@ export function hitungRaporKaryawan(
     if (closingCocok) {
       if (String(closingCocok.statusTelat || '').toUpperCase().includes('TIDAK CLOSING')) {
         kaliTidakClosing += 1;
+        setTglTidakClosing.add(tglMasuk);
       }
     } else if (tglMasuk < batasSudahLewatBaku) {
       kaliTidakClosing += 1;
+      setTglTidakClosing.add(tglMasuk);
     }
   });
 
+  const dataGrafikHarian = [];
+  for (let h = 1; h <= totalHariBulan; h += 1) {
+    const tglStr = `${prefixBaku}-${String(h).padStart(2, '0')}`;
+    const masukHari = absenMasukBulan.find((a) => normalisasiTanggalStr(a.tanggal) === tglStr);
+    const tutupHari = absenClosingBulan.find((a) => normalisasiTanggalStr(a.tanggal) === tglStr);
+
+    if (masukHari) {
+      const jamOpenStr = formatJamBersih(masukHari.jamServer || masukHari.jam, '10:00');
+      const mOpen = keMenit(jamOpenStr);
+      const tlt = masukHari.dikoreksiAdmin ? 0 : Number(masukHari.telatMenit) || 0;
+      let poinHari = tlt > 0
+        ? Math.max(0, bobot.telatDasar - tlt * bobot.potonganPerMenit)
+        : bobot.ontime;
+
+      let jamCloseStr = null;
+      let mClose = null;
+      if (tutupHari && !String(tutupHari.statusTelat || '').toUpperCase().includes('TIDAK CLOSING')) {
+        jamCloseStr = formatJamBersih(tutupHari.jamServer || tutupHari.jam, '22:00');
+        let mc = keMenit(jamCloseStr);
+        if (mc < 420) mc += 1440;
+        mClose = mc;
+        if (!tutupHari.dikoreksiAdmin && String(tutupHari.statusTelat || '').toUpperCase().includes('PULANG AWAL')) {
+          poinHari += bobot.tutupCepat;
+        }
+      } else if (setTglTidakClosing.has(tglStr)) {
+        poinHari += bobot.tidakClosing;
+      }
+
+      dataGrafikHarian.push({
+        hari: h,
+        tglStr,
+        statusHari: 'KERJA',
+        jamOpenStr,
+        mOpen,
+        jamCloseStr,
+        mClose,
+        poinHari,
+      });
+    } else if (setTglLibur.has(tglStr)) {
+      dataGrafikHarian.push({ hari: h, tglStr, statusHari: 'LIBUR' });
+    } else if (!isBulanDepan && h <= hariBerjalan) {
+      dataGrafikHarian.push({ hari: h, tglStr, statusHari: 'ALPHA', poinHari: bobot.alpha });
+    } else {
+      dataGrafikHarian.push({ hari: h, tglStr, statusHari: 'BELUM' });
+    }
+  }
+
   const poinOntime = jumlahOntime * bobot.ontime;
-  const poinTelat = kaliTelat * bobot.telat;
   const poinTutupCepat = kaliTutupCepat * bobot.tutupCepat;
   const poinTidakClosing = kaliTidakClosing * bobot.tidakClosing;
   const poinAlpha = alphaTanpaKeterangan * bobot.alpha;
@@ -232,6 +287,7 @@ export function hitungRaporKaryawan(
     poinAlpha,
     totalPoin,
     skorDisiplin: totalPoin,
+    dataGrafikHarian,
     logBulanIni: absenBulanIni,
   };
 }
