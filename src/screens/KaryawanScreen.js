@@ -130,9 +130,17 @@ export default function KaryawanScreen({
       const toleransiCabang = Number(lokasiAktif.toleransiTelat) || 0;
       const infoWaktu = evaluasiWaktuAbsen(jenis, jamSaatIni, jadwalAktif.buka, jadwalAktif.tutup, toleransiCabang);
 
+      const waktuAbsenObj = new Date();
+      const isClosingLewatTengahMalam =
+        (jenis === 'CLOSING TOKO' || jenis === 'PULANG KANTOR') &&
+        waktuAbsenObj.getHours() < 7;
+      if (isClosingLewatTengahMalam) {
+        waktuAbsenObj.setDate(waktuAbsenObj.getDate() - 1);
+      }
+
       setDataSiapFoto({
         jenis,
-        tanggal: formatTanggalBaku(new Date()),
+        tanggal: formatTanggalBaku(waktuAbsenObj),
         jam: jamSaatIni,
         jamJadwalBuka: jadwalAktif.buka,
         jamJadwalTutup: jadwalAktif.tutup,
