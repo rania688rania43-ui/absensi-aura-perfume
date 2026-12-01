@@ -69,9 +69,11 @@ export default function KaryawanScreen({
       : { buka: buka1, tutup: tutup1 };
 
   const namaBersihKaryawan = String(karyawan.nama || '').replace(/\s*\(Jaga dari [^)]+\)/gi, '').trim();
+  const dKemarin = new Date(waktuSekarang.getFullYear(), waktuSekarang.getMonth(), waktuSekarang.getDate() - 1);
+  const tglEfektifCek = waktuSekarang.getHours() < 7 ? formatTanggalBaku(dKemarin) : tglHariIni;
   const logHariIniDiLokasi = (riwayatAbsen || []).filter(
     (r) =>
-      normalisasiTanggalStr(r.tanggal) === tglHariIni &&
+      normalisasiTanggalStr(r.tanggal) === tglEfektifCek &&
       (String(r.lokasiId) === String(lokasiAktif.id) ||
         String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama))
   );
