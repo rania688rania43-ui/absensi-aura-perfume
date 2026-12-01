@@ -76,10 +76,14 @@ export default function KaryawanScreen({
         String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama))
   );
 
-  const sudahBuka = logHariIniDiLokasi.some(
+  const isDuaShiftToko = Number(lokasiAktif.jumlahShift) === 2;
+  const logSesuaiShift = isDuaShiftToko
+    ? logHariIniDiLokasi.filter((r) => Number(r.shift || 1) === Number(shiftDipilih))
+    : logHariIniDiLokasi;
+  const sudahBuka = logSesuaiShift.some(
     (r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR'
   );
-  const sudahTutup = logHariIniDiLokasi.some(
+  const sudahTutup = logSesuaiShift.some(
     (r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR'
   );
 
