@@ -135,6 +135,23 @@ export async function prosesAntreanOffline() {
   }
 }
 
+export async function kirimAbsenSajaKeSheets(logBaru) {
+  if (logBaru) {
+    await kirimLogAbsenDenganAntrean(logBaru);
+  }
+  await prosesAntreanOffline();
+}
+
+export async function kirimLiburSajaKeSheets(libur) {
+  try {
+    if (!libur) return false;
+    const res = await postKeSheets({ action: 'SYNC_LIBUR', data: libur });
+    return Boolean(res && res.ok);
+  } catch (e) {
+    return false;
+  }
+}
+
 export async function updateLogSingleKeSheets(logItem) {
   try {
     await postKeSheets({ action: 'UPDATE_LOG_SINGLE', data: logItem });
@@ -189,6 +206,20 @@ export async function tarikDataDariSheets() {
     if (!json || typeof json !== 'object') return null;
     if (json.pengaturan && json.pengaturan.pinAdmin) {
       json.pinAdmin = String(json.pengaturan.pinAdmin);
+    }
+    if (Array.isArray(json.lokasi)) {
+      json.lokasi = json.lokasi.map((lok) => {
+        const latNum = Number(lok.latitude ?? lok.lat ?? 0);
+        const lngNum = Number(lok.longitude ?? lok.lon ?? 0);
+        return {
+          ...lok,
+          latitude: isNaN(latNum) ? 0 : latNum,
+          longitude: isNaN(lngNum) ? 0 : lngNum,
+          radiusMeter: Number(lok.radiusMeter) || 50,
+          toleransiTelat: Number(lok.toleransiTelat) || 0,
+          jumlahShift: Number(lok.jumlahShift) === 2 ? 2 : 1,
+        };
+      });
     }
     if (Array.isArray(json.absen)) {
       json.absen = json.absen.map((item) => ({
