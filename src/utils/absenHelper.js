@@ -2,6 +2,7 @@ export const DEFAULT_BOBOT_POIN = {
   ontime: 100,
   telat: 60,
   tutupCepat: -30,
+  tidakClosing: -30,
   alpha: 0,
 };
 
@@ -46,6 +47,11 @@ export function formatJamBersih(jamVal, fallback = '00:00') {
   if (s.includes('T')) {
     const d = new Date(s);
     if (!isNaN(d.getTime())) {
+      if (s.startsWith('1899-') || s.startsWith('1900-')) {
+        const wibMs = d.getTime() + 7 * 3600000 + 30000;
+        const wibDate = new Date(wibMs);
+        return `${String(wibDate.getUTCHours()).padStart(2, '0')}:${String(wibDate.getUTCMinutes()).padStart(2, '0')}`;
+      }
       return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
   }
@@ -123,8 +129,10 @@ export function hitungRaporKaryawan(
     ontime: Number(bobotPoin?.ontime ?? DEFAULT_BOBOT_POIN.ontime),
     telat: Number(bobotPoin?.telat ?? DEFAULT_BOBOT_POIN.telat),
     tutupCepat: Number(bobotPoin?.tutupCepat ?? DEFAULT_BOBOT_POIN.tutupCepat),
+    tidakClosing: Number(bobotPoin?.tidakClosing ?? DEFAULT_BOBOT_POIN.tidakClosing),
     alpha: Number(bobotPoin?.alpha ?? DEFAULT_BOBOT_POIN.alpha),
   };
+
   const absenBulanIni = (daftarAbsen || []).filter(
     (a) =>
       String(a.karyawanId) === String(karyawan.id) &&
@@ -132,7 +140,9 @@ export function hitungRaporKaryawan(
   );
 
   const absenMasukBulan = absenBulanIni.filter(
-    (a) => a.jenis === 'BUKA TOKO' || a.jenis === 'MASUK KANTOR'
+    (a) =>
+      (a.jenis === 'BUKA TOKO' || a.jenis === 'MASUK KANTOR') &&
+      !String(a.statusTelat || '').toUpperCase().includes('TIDAK HADIR')
   );
   const absenClosingBulan = absenBulanIni.filter(
     (a) => a.jenis === 'CLOSING TOKO' || a.jenis === 'PULANG KANTOR'
@@ -169,11 +179,36 @@ export function hitungRaporKaryawan(
     (a) => !a.dikoreksiAdmin && String(a.statusTelat || '').toUpperCase().includes('PULANG AWAL')
   ).length;
 
+  const dKemarin = new Date(skr.getFullYear(), skr.getMonth(), skr.getDate() - 1);
+  const batasSudahLewatBaku = skr.getHours() < 7 ? formatTanggalBaku(dKemarin) : formatTanggalBaku(skr);
+
+  let kaliTidakClosing = 0;
+  absenMasukBulan.forEach((masukLog) => {
+    const tglMasuk = normalisasiTanggalStr(masukLog.tanggal);
+    const shiftMasuk = Number(masukLog.shift || 1);
+    const closingCocok = (daftarAbsen || []).find(
+      (c) =>
+        (c.jenis === 'CLOSING TOKO' || c.jenis === 'PULANG KANTOR') &&
+        normalisasiTanggalStr(c.tanggal) === tglMasuk &&
+        Number(c.shift || 1) === shiftMasuk &&
+        (String(c.lokasiId) === String(masukLog.lokasiId) ||
+          String(c.namaLokasi) === String(masukLog.namaLokasi))
+    );
+    if (closingCocok) {
+      if (String(closingCocok.statusTelat || '').toUpperCase().includes('TIDAK CLOSING')) {
+        kaliTidakClosing += 1;
+      }
+    } else if (tglMasuk < batasSudahLewatBaku) {
+      kaliTidakClosing += 1;
+    }
+  });
+
   const poinOntime = jumlahOntime * bobot.ontime;
   const poinTelat = kaliTelat * bobot.telat;
   const poinTutupCepat = kaliTutupCepat * bobot.tutupCepat;
+  const poinTidakClosing = kaliTidakClosing * bobot.tidakClosing;
   const poinAlpha = alphaTanpaKeterangan * bobot.alpha;
-  const totalPoin = poinOntime + poinTelat + poinTutupCepat + poinAlpha;
+  const totalPoin = poinOntime + poinTelat + poinTutupCepat + poinTidakClosing + poinAlpha;
 
   return {
     hariHadir: hariMasuk,
@@ -186,12 +221,14 @@ export function hitungRaporKaryawan(
     kaliTelat,
     jumlahTerlambat: kaliTelat,
     kaliTutupCepat,
+    kaliTidakClosing,
     totalTelatMenit,
     totalMenitTelat: totalTelatMenit,
     bobot,
     poinOntime,
     poinTelat,
     poinTutupCepat,
+    poinTidakClosing,
     poinAlpha,
     totalPoin,
     skorDisiplin: totalPoin,
