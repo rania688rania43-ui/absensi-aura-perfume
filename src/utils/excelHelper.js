@@ -3,7 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import * as XLSX from 'xlsx';
-import { hitungRaporKaryawan, DEFAULT_BOBOT_POIN } from './absenHelper';
+import { hitungRaporKaryawan, formatJamBersih, DEFAULT_BOBOT_POIN } from './absenHelper';
 
 export async function exportDataKeExcel({
   daftarLokasi,
@@ -68,11 +68,12 @@ export async function exportDataKeExcel({
     Latitude_EDIT: l.latitude,
     Longitude_EDIT: l.longitude,
     Radius_Meter_EDIT: l.radiusMeter || 50,
+    Toleransi_Telat_EDIT: l.toleransiTelat ?? 0,
     Jumlah_Shift_EDIT: l.jumlahShift || 1,
-    Shift1_Buka_EDIT: l.jamBuka1 || '10:00',
-    Shift1_Tutup_EDIT: l.jamTutup1 || '22:00',
-    Shift2_Buka_EDIT: l.jamBuka2 || '10:00',
-    Shift2_Tutup_EDIT: l.jamTutup2 || '22:00',
+    Shift1_Buka_EDIT: formatJamBersih(l.jamBuka1, '10:00'),
+    Shift1_Tutup_EDIT: formatJamBersih(l.jamTutup1, '22:00'),
+    Shift2_Buka_EDIT: formatJamBersih(l.jamBuka2, '10:00'),
+    Shift2_Tutup_EDIT: formatJamBersih(l.jamTutup2, '22:00'),
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(masterLokasi), 'Master_Cabang');
 
