@@ -200,16 +200,28 @@ export function PanelKaryawanAdmin({
   onTambahKaryawan,
   onHapusKaryawan,
 }) {
-  const [kryEditId, setKryEditId] = useState(null);
+  const [draftKry, setDraftKry] = useState(null);
 
-  const ubahField = (idKry, field, nilai) => {
+  const simpanDraftKaryawan = () => {
+    if (!draftKry) return;
+    const namaBersih = String(draftKry.nama || '').trim();
+    if (!namaBersih) {
+      Alert.alert('Nama Kosong', 'Nama karyawan tidak boleh kosong.');
+      return;
+    }
+    if (!/^\d{4}$/.test(String(draftKry.pin || '').trim())) {
+      Alert.alert('PIN Harus 4 Angka', 'Masukkan 4 angka PIN pribadi untuk karyawan ini.');
+      return;
+    }
     const updated = (daftarKaryawan || []).map((k) =>
-      String(k.id) === String(idKry) ? { ...k, [field]: nilai } : k
+      String(k.id) === String(draftKry.id)
+        ? { ...draftKry, nama: namaBersih, pin: String(draftKry.pin).trim() }
+        : k
     );
+    setDraftKry(null);
     onUpdateKaryawan(updated);
+    Alert.alert('Tersimpan ✅', `Data ${namaBersih} berhasil disimpan.`);
   };
-
-  const kryAktifEdit = (daftarKaryawan || []).find((k) => String(k.id) === String(kryEditId));
 
   return (
     <View>
@@ -228,7 +240,7 @@ export function PanelKaryawanAdmin({
           <TouchableOpacity
             key={k.id}
             style={styles.listRowCard}
-            onPress={() => setKryEditId(k.id)}
+            onPress={() => setDraftKry({ ...k })}
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.valueBold}>{k.nama}</Text>
@@ -238,43 +250,42 @@ export function PanelKaryawanAdmin({
           </TouchableOpacity>
         );
       })}
-
       <Modal
-        visible={!!kryAktifEdit}
+        visible={!!draftKry}
         transparent
         animationType="fade"
-        onRequestClose={() => setKryEditId(null)}
+        onRequestClose={() => setDraftKry(null)}
       >
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
-            {kryAktifEdit && (
+            {draftKry && (
               <View>
                 <Text style={styles.sectionTitle}>👤 Pengaturan Karyawan</Text>
                 <Text style={styles.label}>NAMA KARYAWAN:</Text>
                 <TextInput
                   style={styles.input}
-                  value={String(kryAktifEdit.nama || '')}
-                  onChangeText={(v) => ubahField(kryAktifEdit.id, 'nama', v)}
+                  value={String(draftKry.nama || '')}
+                  onChangeText={(v) => setDraftKry({ ...draftKry, nama: v })}
                 />
                 <Text style={styles.label}>PIN (4 ANGKA):</Text>
                 <TextInput
                   style={styles.input}
                   keyboardType="numeric"
                   maxLength={4}
-                  value={String(kryAktifEdit.pin || '')}
-                  onChangeText={(v) => ubahField(kryAktifEdit.id, 'pin', v)}
+                  value={String(draftKry.pin || '')}
+                  onChangeText={(v) => setDraftKry({ ...draftKry, pin: v.replace(/[^0-9]/g, '') })}
                 />
                 <Text style={styles.label}>CABANG UTAMA:</Text>
                 <ScrollView style={{ maxHeight: 210, marginTop: 4 }}>
                   {(daftarLokasi || []).map((l) => {
                     const aktif =
-                      String(kryAktifEdit.lokasiId) === String(l.id) ||
-                      String(kryAktifEdit.lokasiId) === String(l.nama);
+                      String(draftKry.lokasiId) === String(l.id) ||
+                      String(draftKry.lokasiId) === String(l.nama);
                     return (
                       <TouchableOpacity
                         key={l.id}
                         style={[styles.popupItem, aktif && styles.popupItemAktif]}
-                        onPress={() => ubahField(kryAktifEdit.id, 'lokasiId', l.id)}
+                        onPress={() => setDraftKry({ ...draftKry, lokasiId: l.id })}
                       >
                         <Text style={[styles.popupItemText, aktif && { color: '#fff' }]}>
                           {aktif ? '✓ ' : ''}{l.nama}
@@ -284,20 +295,23 @@ export function PanelKaryawanAdmin({
                   })}
                 </ScrollView>
 
-                <View style={[styles.rowBetween, { marginTop: 14 }]}>
+                <View style={[styles.rowBetween, { marginTop: 14, gap: 6 }]}>
                   <TouchableOpacity
                     style={styles.btnHapus}
                     onPress={() => {
-                      const idHapus = kryAktifEdit.id;
-                      const namaHapus = kryAktifEdit.nama;
-                      setKryEditId(null);
+                      const idHapus = draftKry.id;
+                      const namaHapus = draftKry.nama;
+                      setDraftKry(null);
                       onHapusKaryawan(idHapus, namaHapus);
                     }}
                   >
-                    <Text style={styles.btnHapusText}>🗑️ Hapus</Text>
+                    <Text style={styles.btnHapusText}>🗑️</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.btnSelesai} onPress={() => setKryEditId(null)}>
-                    <Text style={styles.btnTambahText}>Selesai ✓</Text>
+                  <TouchableOpacity style={styles.btnBatal} onPress={() => setDraftKry(null)}>
+                    <Text style={styles.btnBatalText}>❌ Batal</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.btnSelesai} onPress={simpanDraftKaryawan}>
+                    <Text style={styles.btnTambahText}>💾 Simpan</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -340,7 +354,9 @@ const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   btnTambah: { backgroundColor: '#27ae60', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 8 },
   btnTambahText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
-  btnSelesai: { backgroundColor: '#8c6239', paddingVertical: 9, paddingHorizontal: 18, borderRadius: 8 },
+  btnBatal: { backgroundColor: '#e2e8f0', paddingVertical: 9, paddingHorizontal: 14, borderRadius: 8 },
+  btnBatalText: { color: '#334155', fontSize: 12, fontWeight: 'bold' },
+  btnSelesai: { backgroundColor: '#27ae60', paddingVertical: 9, paddingHorizontal: 18, borderRadius: 8 },
   btnHapus: { backgroundColor: '#fdecea', paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 },
   btnHapusText: { color: '#c0392b', fontSize: 12, fontWeight: 'bold' },
   modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 18 },
@@ -349,3 +365,4 @@ const styles = StyleSheet.create({
   popupItemAktif: { backgroundColor: '#8c6239', borderColor: '#8c6239' },
   popupItemText: { fontSize: 13, fontWeight: 'bold', color: '#2c2520' },
 });
+
