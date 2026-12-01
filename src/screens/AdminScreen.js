@@ -21,6 +21,8 @@ export default function AdminScreen({
   onResponLibur,
   onTambahLiburAdmin,
   onAturStatusCabangAdmin,
+  onResetLogAbsen,
+  onTolakResetAbsen,
   onUpdateBobotPoin,
   onGantiPinAdmin,
   onSimpanSemuaAdmin,
@@ -36,7 +38,10 @@ export default function AdminScreen({
   const liburMenungguList = (daftarLibur || []).filter(
     (l) => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS'
   );
-  const totalNotif = liburMenungguList.length;
+  const resetMenungguList = (riwayatAbsen || []).filter(
+    (r) => r.statusReset === 'AJUKAN_RESET'
+  );
+  const totalNotif = liburMenungguList.length + resetMenungguList.length;
 
   useEffect(() => {
     const tanganiBack = () => {
@@ -214,15 +219,47 @@ export default function AdminScreen({
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          {modeNotifikasi ? (
-            <View>
-              {liburMenungguList.length === 0 ? (
-                <View style={styles.emptyNotifCard}>
-                  <Text style={styles.emptyNotifTitle}>✅ Tidak Ada Pengajuan Libur Baru</Text>
-                  <Text style={styles.emptyNotifSub}>Semua pengajuan dan pembatalan jadwal libur karyawan sudah diproses.</Text>
-                </View>
-              ) : (
-                <View style={styles.notifSection}>
+        {modeNotifikasi ? (
+          <View>
+            {totalNotif === 0 ? (
+              <View style={styles.emptyNotifCard}>
+                <Text style={styles.emptyNotifTitle}>✅ Tidak Ada Pengajuan Baru</Text>
+                <Text style={styles.emptyNotifSub}>Semua pengajuan libur dan reset kunci absen karyawan sudah diproses.</Text>
+              </View>
+            ) : (
+              <View>
+                {resetMenungguList.length > 0 && (
+                  <View style={styles.notifSection}>
+                    <Text style={styles.notifSecTitle}>🔄 Pengajuan Reset Kunci Absen ({resetMenungguList.length})</Text>
+                    {resetMenungguList.map((r) => (
+                      <View key={r.id} style={[styles.notifCard, { borderColor: '#c0392b' }]}>
+                        <Text style={styles.notifCardTitle}>
+                          {r.karyawan || r.karyawanNama || 'Karyawan'} • {r.namaLokasi || r.lokasiNama || '-'}
+                        </Text>
+                        <Text style={styles.notifCardSub}>
+                          Minta Reset: {r.jenis} ({formatTanggalTampil(r.tanggal)})
+                        </Text>
+                        <View style={styles.notifBtnRow}>
+                          <TouchableOpacity
+                            style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
+                            onPress={() => onResetLogAbsen && onResetLogAbsen(r.id, r.karyawan || r.karyawanNama, true)}
+                          >
+                            <Text style={styles.notifAksiText}>✅ Setujui Reset (Buka Kunci)</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.notifAksiBtn, { backgroundColor: '#64748b' }]}
+                            onPress={() => onTolakResetAbsen && onTolakResetAbsen(r.id)}
+                          >
+                            <Text style={styles.notifAksiText}>❌ Tolak</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {liburMenungguList.length > 0 && (
+                  <View style={styles.notifSection}>
                   <Text style={styles.notifSecTitle}>📅 Pengajuan & Pembatalan Jadwal Libur ({liburMenungguList.length})</Text>
                   {liburMenungguList.map((l) => {
                     const namaKry = l.karyawanNama || l.namaKaryawan || 'Karyawan';
