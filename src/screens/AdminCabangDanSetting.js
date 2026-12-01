@@ -70,21 +70,21 @@ export function PanelCabangAdmin({
   const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
   const isHariIni = tglDipilih === tglHariIniBaku;
 
-  const hitungLampuPerShift = (lok, logTgl, shiftNum) => {
+  const hitungLampuPerShift = (lok, logOperasional, shiftNum, modeLemburFull = false) => {
     const isDuaShift = Number(lok.jumlahShift) === 2;
-    const logShift = isDuaShift
-      ? logTgl.filter((r) => Number(r.shift || 1) === Number(shiftNum))
-      : logTgl;
+    const logShift = modeLemburFull || !isDuaShift
+      ? logOperasional
+      : logOperasional.filter((r) => Number(r.shift || 1) === Number(shiftNum));
 
     const logBuka = logShift.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
     const logClosing = logShift.find((r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR');
 
     const jamJadwalBuka =
-      shiftNum === 2
+      shiftNum === 2 && !modeLemburFull
         ? formatJamBersih(lok.jamBuka2, '13:00')
         : formatJamBersih(lok.jamBuka1, '10:00');
     const jamJadwalTutup =
-      shiftNum === 2
+      shiftNum === 2 || modeLemburFull
         ? formatJamBersih(lok.jamTutup2, '22:00')
         : formatJamBersih(lok.jamTutup1, '22:00');
 
@@ -137,10 +137,15 @@ export function PanelCabangAdmin({
           String(r.namaLokasi || r.lokasiNama) === String(lok.nama)) &&
         normalisasiTanggalStr(r.tanggal) === tglDipilih
     );
+    const logOperasional = logTgl.filter((r) => !r.modeRenovasi);
+    const logRenovasiList = logTgl.filter((r) => r.modeRenovasi);
     const isDuaShift = Number(lok.jumlahShift) === 2;
-    const s1 = hitungLampuPerShift(lok, logTgl, 1);
-    const s2 = isDuaShift ? hitungLampuPerShift(lok, logTgl, 2) : null;
-    return { isDuaShift, s1, s2 };
+    const isModeLemburShift = isDuaShift && logOperasional.some(
+      (r) => r.isShiftLembur || String(r.keterangan || '').toUpperCase().includes('SHIFT 1 + LEMBUR')
+    );
+    const s1 = hitungLampuPerShift(lok, logOperasional, 1, isModeLemburShift);
+    const s2 = isDuaShift && !isModeLemburShift ? hitungLampuPerShift(lok, logOperasional, 2, false) : null;
+    return { isDuaShift, isModeLemburShift, s1, s2, logRenovasiList };
   };
 
   const jalankanPilihanPopup = (jenisSesi, shiftNum, kodeStatus, karyawanTerpilih = null) => {
@@ -234,6 +239,24 @@ export function PanelCabangAdmin({
                   <Text style={styles.lihatFotoLink}>🔍 Ketuk foto untuk memperbesar</Text>
                 </TouchableOpacity>
               ) : null}
+              {(logData.fotoMejaRacik || logData.fotoEtalaseBibit || logData.fotoRuangTengah || logData.fotoRuangCustomer) && (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={[styles.bold, { fontSize: 12, marginBottom: 6 }]}>🧹 Foto Kebersihan Pagi:</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {[
+                      ['1. Meja Racik', logData.fotoMejaRacik],
+                      ['2. Etalase Bibit', logData.fotoEtalaseBibit],
+                      ['3. Ruang Tengah', logData.fotoRuangTengah],
+                      ['4. Ruang Customer', logData.fotoRuangCustomer],
+                    ].filter(([, uri]) => Boolean(uri)).map(([lblArea, uriArea]) => (
+                      <TouchableOpacity key={lblArea} style={{ width: '48%' }} onPress={() => setFotoModal({ ...logData, fotoTokoUri: uriArea, fotoWajahUri: '', jenis: lblArea })}>
+                        <Image source={{ uri: uriArea }} style={{ width: '100%', height: 95, borderRadius: 6, backgroundColor: '#eee' }} />
+                        <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#475569', marginTop: 2 }}>{lblArea}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              )}
             </View>
           ) : (
             <Text style={[styles.sub, { marginTop: 10, fontStyle: 'italic' }]}>
@@ -252,12 +275,12 @@ export function PanelCabangAdmin({
           </TouchableOpacity>
           <Text style={styles.detailStoreTitle}>{lok.nama}</Text>
           <Text style={styles.sub}>
-            📅 Tanggal: {formatLabelTanggal(tglDipilih)} • {st.isDuaShift ? '2 Shift' : '1 Shift'}
+            📅 Tanggal: {formatLabelTanggal(tglDipilih)} • {st.isModeLemburShift ? '🔥 Shift 1 + Lembur' : st.isDuaShift ? '2 Shift' : '1 Shift'}
           </Text>
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollBody}>
-          {st.isDuaShift ? (
+          {st.isDuaShift && !st.isModeLemburShift ? (
             <View>
               {renderKartuSesi('BUKA SHIFT 1', '🔓', 'BUKA', 1, st.s1.openWarna, st.s1.openLabel, st.s1.logBuka)}
               {renderKartuSesi('CLOSING SHIFT 1', '🔒', 'CLOSING', 1, st.s1.closeWarna, st.s1.closeLabel, st.s1.logClosing)}
@@ -411,12 +434,14 @@ export function PanelCabangAdmin({
               <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text style={styles.bold}>{lok.nama}</Text>
                 <Text style={styles.sub}>
-                  {st.isDuaShift
+                  {st.isModeLemburShift
+                    ? `🔥 1 Shift + Lembur • Open: ${st.s1.openLabel}`
+                    : st.isDuaShift
                     ? `S1: ${st.s1.openLabel} • S2: ${st.s2.openLabel}`
                     : `Open: ${st.s1.openLabel} • Closing: ${st.s1.closeLabel}`}
                 </Text>
               </View>
-              {st.isDuaShift ? (
+              {st.isDuaShift && !st.isModeLemburShift ? (
                 <View style={styles.duaBarisShiftWrap}>
                   <View style={styles.barisShiftRow}>
                     <Text style={styles.shiftSideLabel}>S1</Text>
@@ -437,9 +462,9 @@ export function PanelCabangAdmin({
                     </View>
                   </View>
                 </View>
-              ) : (
-                <View style={styles.barisShiftRow}>
-                  <Text style={styles.shiftSideLabel} />
+                ) : (
+                  <View style={styles.barisShiftRow}>
+                    <Text style={styles.shiftSideLabel}>{st.isModeLemburShift ? 'S1+L' : ''}</Text>
                   <View style={styles.lampuCol}>
                     <View style={[styles.dot, { backgroundColor: st.s1.openWarna }]} />
                     <Text style={styles.lampuLabel}>Open</Text>
