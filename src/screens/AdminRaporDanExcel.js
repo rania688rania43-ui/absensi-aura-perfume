@@ -278,11 +278,11 @@ export function PanelPengaturanAdmin({
     let latFinal = Number(draftLok.latitude) || 0;
     let lngFinal = Number(draftLok.longitude) || 0;
     if (teksK !== '') {
-      const bagian = teksK.split(',');
-      const latParsed = bagian.at(0) !== undefined ? Number(String(bagian.at(0)).trim()) : NaN;
-      const lngParsed = bagian.at(1) !== undefined ? Number(String(bagian.at(1)).trim()) : NaN;
-      if (isNaN(latParsed) || isNaN(lngParsed) || String(bagian.at(1) || '').trim() === '') {
-        Alert.alert('Format Koordinat Salah', 'Masukkan Latitude dan Longitude dipisah koma, contoh: -6.2699, 106.7835');
+      const cocokKoord = teksK.match(/(-?\d+[.,]\d+)\s*[,;\s]\s*(-?\d+[.,]\d+)/);
+      const latParsed = cocokKoord ? Number(cocokKoord.at(1).replace(',', '.')) : NaN;
+      const lngParsed = cocokKoord ? Number(cocokKoord.at(2).replace(',', '.')) : NaN;
+      if (isNaN(latParsed) || isNaN(lngParsed)) {
+        Alert.alert('Format Koordinat Salah', 'Tempel koordinat dari Google Maps, contoh: -6,3056841, 106,7573949');
         return;
       }
       latFinal = latParsed;
