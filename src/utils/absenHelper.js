@@ -48,7 +48,7 @@ export function formatJamBersih(jamVal, fallback = '00:00') {
     const d = new Date(s);
     if (!isNaN(d.getTime())) {
       if (s.startsWith('1899-') || s.startsWith('1900-')) {
-        const wibMs = d.getTime() + 7 * 3600000 + 30000;
+        const wibMs = d.getTime() + 7 * 3600000 + 7 * 60000 + 12000;
         const wibDate = new Date(wibMs);
         return `${String(wibDate.getUTCHours()).padStart(2, '0')}:${String(wibDate.getUTCMinutes()).padStart(2, '0')}`;
       }
