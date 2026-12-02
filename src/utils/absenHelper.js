@@ -222,10 +222,17 @@ export function hitungRaporKaryawan(
   );
   const kaliPerbaikanSelesai = perbaikanSelesaiBulan.length;
   const poinPerbaikan = kaliPerbaikanSelesai * bobot.bonusPerbaikan;
+  const setTglAdaPerbaikan = new Set(
+    perbaikanSelesaiBulan.map((p) => normalisasiTanggalStr(p.tanggalSelesai || p.tanggalLapor))
+  );
 
   const logStandbyPusatList = absenMasukBulan.filter((a) => !isLogRenovasi(a) && a.jenis === 'MASUK KANTOR');
-  const kaliStandbyPusat = logStandbyPusatList.length;
+  const kaliKantorJadiLapangan = logStandbyPusatList.filter((a) =>
+    setTglAdaPerbaikan.has(normalisasiTanggalStr(a.tanggal))
+  ).length;
+  const kaliStandbyPusat = Math.max(0, logStandbyPusatList.length - kaliKantorJadiLapangan);
   const poinStandbyPusat = kaliStandbyPusat * bobot.standbyPusat;
+  const poinDinasTotalGabung = poinDinasLapangan + kaliKantorJadiLapangan * bobot.dinasLapangan;
 
   const logTelatList = absenMasukBulan.filter(
     (a) => !isLogRenovasi(a) && a.jenis !== 'MASUK KANTOR' && (Number(a.telatMenit) || 0) > 0 && !a.dikoreksiAdmin
@@ -284,19 +291,21 @@ export function hitungRaporKaryawan(
       const jamOpenStr = formatJamBersih(masukHari.jamServer || masukHari.jam, '10:00');
       const mOpen = keMenit(jamOpenStr);
       const tlt = isLogRenovasi(masukHari) || masukHari.dikoreksiAdmin ? 0 : Number(masukHari.telatMenit) || 0;
+      const prbHariIni = perbaikanSelesaiBulan.filter(
+        (p) => normalisasiTanggalStr(p.tanggalSelesai || p.tanggalLapor) === tglStr
+      ).length;
       let poinHari = isLogRenovasi(masukHari)
         ? isLogBantuan(masukHari)
           ? bobot.bantuanToko
           : bobot.dinasLapangan
         : masukHari.jenis === 'MASUK KANTOR'
-        ? bobot.standbyPusat
+        ? prbHariIni > 0
+          ? bobot.dinasLapangan
+          : bobot.standbyPusat
         : tlt > 0
         ? Math.max(0, bobot.telatDasar - tlt * bobot.potonganPerMenit)
         : bobot.ontime;
       if (isLogLemburShift(masukHari)) poinHari += bobot.bonusLembur;
-      const prbHariIni = perbaikanSelesaiBulan.filter(
-        (p) => normalisasiTanggalStr(p.tanggalSelesai || p.tanggalLapor) === tglStr
-      ).length;
       if (prbHariIni > 0) poinHari += prbHariIni * bobot.bonusPerbaikan;
 
       let jamCloseStr = null;
@@ -338,7 +347,7 @@ export function hitungRaporKaryawan(
   const poinAlpha = alphaTanpaKeterangan * bobot.alpha;
   const totalPoin =
     poinOntime +
-    poinDinasLapangan +
+    poinDinasTotalGabung +
     poinBantuanToko +
     poinPerbaikan +
     poinStandbyPusat +
