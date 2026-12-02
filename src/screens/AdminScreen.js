@@ -225,6 +225,20 @@ export default function AdminScreen({
             onModeDetailCabang={setDetailCabangAktif}
           />
         </View>
+      ) : !modeNotifikasi && tab === 'LIBUR' ? (
+        <View style={{ flex: 1, paddingHorizontal: 14, paddingTop: 10 }}>
+          <PanelLiburAdmin
+            daftarLibur={daftarLibur}
+            daftarKaryawan={daftarKaryawan}
+            daftarLokasi={daftarLokasi}
+            waktuSekarang={waktuSekarang}
+            onSetujuiLibur={(id) => onResponLibur(id, 'DISETUJUI')}
+            onTolakLibur={(id) => onResponLibur(id, 'DITOLAK')}
+            onSetujuiHapusLibur={(id) => onResponLibur(id, 'HAPUS_PERMANEN')}
+            onTolakHapusLibur={(id) => onResponLibur(id, 'DISETUJUI')}
+            onTambahLiburAdmin={onTambahLiburAdmin}
+          />
+        </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           {modeNotifikasi ? (
@@ -304,19 +318,6 @@ export default function AdminScreen({
             </View>
           ) : (
             <View>
-              {tab === 'LIBUR' && (
-                <PanelLiburAdmin
-                  daftarLibur={daftarLibur}
-                  daftarKaryawan={daftarKaryawan}
-                  daftarLokasi={daftarLokasi}
-                  waktuSekarang={waktuSekarang}
-                  onSetujuiLibur={(id) => onResponLibur(id, 'DISETUJUI')}
-                  onTolakLibur={(id) => onResponLibur(id, 'DITOLAK')}
-                  onSetujuiHapusLibur={(id) => onResponLibur(id, 'HAPUS_PERMANEN')}
-                  onTolakHapusLibur={(id) => onResponLibur(id, 'DISETUJUI')}
-                  onTambahLiburAdmin={onTambahLiburAdmin}
-                />
-              )}
               {tab === 'PERBAIKAN' && (
                 <PanelPerbaikanToko
                   modeAdmin={true}
