@@ -294,7 +294,12 @@ export function PanelCabangAdmin({
                       <Text style={[styles.sub, { color: '#92400e', fontWeight: 'bold' }]}>
                         🏪 Lokasi: {rDinas.namaLokasi || rDinas.lokasiNama || lok.nama}
                       </Text>
-                      <Text style={styles.sub}>⏰ Jam: {formatJamBersih(rDinas.jamServer || rDinas.jam, '-')} | {rDinas.statusTelat || 'DINAS / TUGAS LAPANGAN'}</Text>
+                                      <Text style={styles.sub}>⏰ Jam: {formatJamBersih(rDinas.jamServer || rDinas.jam, '-')} | {rDinas.statusTelat || 'DINAS / TUGAS LAPANGAN'}</Text>
+                      {rDinas.keterangan ? (
+                        <Text style={[styles.sub, { color: '#78350f', fontWeight: 'bold', marginTop: 3 }]}>
+                          📝 {rDinas.keterangan}
+                        </Text>
+                      ) : null}
                     </View>
                     {onAturStatusCabangAdmin && (
                       <TouchableOpacity
