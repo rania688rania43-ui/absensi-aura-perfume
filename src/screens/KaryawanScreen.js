@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView, StyleSheet,
-  Alert, ActivityIndicator, Platform, StatusBar, Image
+  Alert, ActivityIndicator, Platform, StatusBar, Image, Modal, TextInput
 } from 'react-native';
 import * as Location from 'expo-location';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -50,7 +50,11 @@ export default function KaryawanScreen({
   const [sedangCekGps, setSedangCekGps] = useState(false);
   const [sedangKirim, setSedangKirim] = useState(false);
   const [dataSiapFoto, setDataSiapFoto] = useState(null);
-  const [modeRenovasi, setModeRenovasi] = useState(false);
+  const [modeTugas, setModeTugas] = useState(null); // null | 'RENOVASI' | 'CEK_STOK' | 'BANTUAN'
+  const [modalPilihTugas, setModalPilihTugas] = useState(false);
+  const [modalLaporanRenovasi, setModalLaporanRenovasi] = useState(false);
+  const [catatanRenovasi, setCatatanRenovasi] = useState('');
+  const modeRenovasi = Boolean(modeTugas);
   const [izinKamera, mintaIzinKamera] = useCameraPermissions();
   const kameraBersihRef = React.useRef(null);
   const [areaKameraAktif, setAreaKameraAktif] = useState(null); // { key, label, berurutan }
@@ -106,12 +110,40 @@ export default function KaryawanScreen({
         String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama))
   );
 
+  const logRenovasiHariIniSemua = logKaryawanHariIniSemuaCabang.filter(
+    (r) => r.modeRenovasi && String(r.statusTelat || '').toUpperCase().includes('RENOVASI')
+  );
+  const logRenovasiLokasiIni = logRenovasiHariIniSemua.filter(
+    (r) =>
+      String(r.lokasiId) === String(lokasiAktif.id) ||
+      String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama)
+  );
+  const adaRenovasiDiLokasiIni = logRenovasiLokasiIni.length > 0;
+  const sudahClosingRenovasiLokasiIni = (riwayatAbsen || []).some(
+    (r) =>
+      normalisasiTanggalStr(r.tanggal) === tglEfektifCek &&
+      String(r.karyawanId) === String(karyawan.id) &&
+      (r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR') &&
+      (String(r.lokasiId) === String(lokasiAktif.id) ||
+        String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama))
+  );
+
   const sudahMasukDiCabangLain =
     !isShiftLembur &&
+    modeTugas !== 'CEK_STOK' &&
     logKaryawanHariIniSemuaCabang.some(
       (r) =>
         String(r.lokasiId) !== String(lokasiAktif.id) &&
         String(r.namaLokasi || r.lokasiNama) !== String(lokasiAktif.nama)
+    );
+
+  const sudahAbsenModeIniDiLokasi =
+    modeRenovasi &&
+    modeTugas !== 'CEK_STOK' &&
+    logKaryawanHariIniSemuaCabang.some(
+      (r) =>
+        String(r.lokasiId) === String(lokasiAktif.id) ||
+        String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama)
     );
 
   const logSesuaiShift = isDuaShiftToko
@@ -119,13 +151,17 @@ export default function KaryawanScreen({
     : logHariIniDiLokasi;
   const sudahBuka =
     sudahMasukDiCabangLain ||
+    sudahAbsenModeIniDiLokasi ||
     (!modeRenovasi &&
       logSesuaiShift.some((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR'));
-  const sudahTutup = !modeRenovasi && logSesuaiShift.some(
-    (r) =>
-      (r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR') &&
-      (isShiftLembur ? Number(r.shift || 1) === 2 || r.isShiftLembur : Number(r.shift || 1) === shiftAngka)
-  );
+  const sudahTutup = adaRenovasiDiLokasiIni
+    ? sudahClosingRenovasiLokasiIni
+    : !modeRenovasi &&
+      logSesuaiShift.some(
+        (r) =>
+          (r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR') &&
+          (isShiftLembur ? Number(r.shift || 1) === 2 || r.isShiftLembur : Number(r.shift || 1) === shiftAngka)
+      );
 
   const wajibFotoKebersihan = !isKantor && !modeRenovasi && shiftAngka === 1 && !sudahBuka;
   const jumlahFotoKebersihan = DAFTAR_AREA_BERSIH.filter((a) => Boolean(fotoKebersihan[a.key])).length;
@@ -212,11 +248,27 @@ export default function KaryawanScreen({
         );
         return;
       }
+      const isClosingRenovasi = !isJenisBuka && (modeTugas === 'RENOVASI' || adaRenovasiDiLokasiIni);
+      if (isClosingRenovasi && !catatanRenovasi.trim()) {
+        setSedangCekGps(false);
+        setModalLaporanRenovasi(true);
+        return;
+      }
+
       const jamSaatIni = new Date().toTimeString().slice(0, 5);
       const toleransiCabang = Number(lokasiAktif.toleransiTelat) || 0;
-      const infoWaktu = modeRenovasi
-        ? { telatMenit: 0, statusTelat: 'DINAS / TUGAS LAPANGAN', diLuarJam: false }
-        : evaluasiWaktuAbsen(jenis, jamSaatIni, jadwalAktif.buka, jadwalAktif.tutup, toleransiCabang);
+      const labelStatusTugas =
+        modeTugas === 'RENOVASI' || isClosingRenovasi
+          ? 'DINAS: RENOVASI'
+          : modeTugas === 'CEK_STOK'
+          ? 'DINAS: CEK STOK'
+          : modeTugas === 'BANTUAN'
+          ? 'DINAS: BANTUAN TOKO'
+          : 'DINAS / TUGAS LAPANGAN';
+      const infoWaktu =
+        modeRenovasi || isClosingRenovasi
+          ? { telatMenit: 0, statusTelat: labelStatusTugas, diLuarJam: false }
+          : evaluasiWaktuAbsen(jenis, jamSaatIni, jadwalAktif.buka, jadwalAktif.tutup, toleransiCabang);
 
       const waktuAbsenObj = new Date();
       const isClosingLewatTengahMalam =
@@ -227,7 +279,12 @@ export default function KaryawanScreen({
 
       const ketList = [];
       if (isShiftLembur) ketList.push('Shift 1 + Lembur');
-      if (modeRenovasi) ketList.push('Dinas / Tugas Lapangan');
+      if (modeTugas === 'RENOVASI' || isClosingRenovasi) ketList.push('Mode Renovasi');
+      else if (modeTugas === 'CEK_STOK') ketList.push('Mode Cek Stok (Auto-Closing)');
+      else if (modeTugas === 'BANTUAN') ketList.push('Mode Bantuan Toko (Auto-Closing)');
+      if (isClosingRenovasi && catatanRenovasi.trim()) {
+        ketList.push(`Laporan: ${catatanRenovasi.trim()}`);
+      }
 
       setDataSiapFoto({
         jenis,
@@ -244,10 +301,11 @@ export default function KaryawanScreen({
         karyawan: karyawan.nama,
         shift: shiftAngka,
         isShiftLembur,
-        modeRenovasi,
+        modeRenovasi: modeRenovasi || isClosingRenovasi,
         telatMenit: infoWaktu.telatMenit,
         statusTelat: infoWaktu.statusTelat,
-        statusRadius: modeRenovasi ? `DINAS / TUGAS LAPANGAN (${jarak}m)` : `DALAM RADIUS (${jarak}m)`,
+        statusRadius:
+          modeRenovasi || isClosingRenovasi ? `${labelStatusTugas} (${jarak}m)` : `DALAM RADIUS (${jarak}m)`,
         keterangan: ketList.join(' • '),
         fotoMejaRacik: isJenisBuka ? fotoKebersihan.mejaRacik : '',
         fotoEtalaseBibit: isJenisBuka ? fotoKebersihan.etalaseBibit : '',
@@ -319,14 +377,27 @@ export default function KaryawanScreen({
     ? `${shiftAngka === 2 ? '🌙 Shift 2' : '☀️ Shift 1'} (${jadwalAktif.buka} - ${jadwalAktif.tutup})`
     : `⏰ Jadwal ${jadwalAktif.buka} - ${jadwalAktif.tutup}`;
 
+  const wajibClosingRenovasi = modeTugas === 'RENOVASI' || adaRenovasiDiLokasiIni;
+  const isAutoClosingMode = modeTugas === 'CEK_STOK' || modeTugas === 'BANTUAN';
   const mSkrgCek = waktuSekarang.getHours() * 60 + waktuSekarang.getMinutes();
   const mTutupCek = keMenit(jadwalAktif.tutup);
-  const bolehJamClosing = modeRenovasi || (mTutupCek >= 1080 && mSkrgCek < 420 ? true : mSkrgCek >= mTutupCek - 30);
+  const bolehJamClosing =
+    wajibClosingRenovasi || (mTutupCek >= 1080 && mSkrgCek < 420 ? true : mSkrgCek >= mTutupCek - 30);
   const kunciBuka = sudahBuka || !kebersihanLengkap;
-  const kunciClosing = (!modeRenovasi && !sudahBuka) || sudahTutup || !bolehJamClosing;
-  const ketClosing = sudahTutup
+  const kunciClosing = isAutoClosingMode
+    ? true
+    : wajibClosingRenovasi
+    ? !adaRenovasiDiLokasiIni || sudahTutup
+    : !sudahBuka || sudahTutup || !bolehJamClosing;
+  const ketClosing = isAutoClosingMode
+    ? 'Auto-Closing Malam Ini'
+    : sudahTutup
     ? 'Sudah Closing'
-    : !modeRenovasi && !sudahBuka
+    : wajibClosingRenovasi
+    ? adaRenovasiDiLokasiIni
+      ? 'Wajib Foto & Keterangan Akhir'
+      : 'Absen Masuk Renovasi Dulu'
+    : !sudahBuka
     ? 'Wajib Buka Toko Dulu'
     : !bolehJamClosing
     ? `Aktif 30 Mnt Sebelum ${jadwalAktif.tutup}`
@@ -373,9 +444,135 @@ export default function KaryawanScreen({
             </View>
           </View>
 
-          <TouchableOpacity style={[styles.togglePusat, modeRenovasi && { backgroundColor: '#b45309', borderColor: '#b45309' }]} onPress={() => setModeRenovasi(!modeRenovasi)}>
-            <Text style={[styles.togglePusatText, modeRenovasi && { color: '#fff' }]}>{modeRenovasi ? '✓ Mode Dinas / Tugas Lapangan Aktif (Bebas Jam Operasional)' : '🚗 Dinas / Tugas Lapangan / Bantuan Toko? (Renovasi, Stok, Setoran, Belanja)'}</Text>
+          <TouchableOpacity
+            style={[styles.togglePusat, modeRenovasi && { backgroundColor: '#b45309', borderColor: '#b45309' }]}
+            onPress={() => {
+              if (modeRenovasi) {
+                setModeTugas(null);
+              } else {
+                setModalPilihTugas(true);
+              }
+            }}
+          >
+            <Text style={[styles.togglePusatText, modeRenovasi && { color: '#fff' }]}>
+              {modeTugas === 'RENOVASI'
+                ? '✓ Mode Renovasi Aktif (Wajib Closing + Laporan Kerja) • Ketuk Batal'
+                : modeTugas === 'CEK_STOK'
+                ? '✓ Mode Cek Stok / Keliling Aktif (Multi-Toko & Auto-Closing) • Ketuk Batal'
+                : modeTugas === 'BANTUAN'
+                ? '✓ Mode Bantuan Toko Aktif (Auto-Closing Malam) • Ketuk Batal'
+                : '🚗 Dinas / Tugas Lapangan? (Renovasi, Cek Stok, Bantuan Toko)'}
+            </Text>
           </TouchableOpacity>
+
+          <Modal visible={modalPilihTugas} transparent animationType="fade" onRequestClose={() => setModalPilihTugas(false)}>
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 }}>
+              <View style={{ backgroundColor: '#fff', borderRadius: 14, padding: 16 }}>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#2c2520', marginBottom: 4 }}>
+                  🚗 Pilih Jenis Tugas Lapangan
+                </Text>
+                <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>
+                  Pilih sesuai kegiatan hari ini agar aturan absen & closing menyesuaikan:
+                </Text>
+
+                {[
+                  {
+                    kode: 'RENOVASI',
+                    judul: '🛠️ Renovasi Toko',
+                    ket: 'Absen masuk & wajib closing di toko yang sama + isi foto & catatan hasil kerja.',
+                  },
+                  {
+                    kode: 'CEK_STOK',
+                    judul: '📦 Cek Stok / Keliling / Belanja',
+                    ket: 'Bisa absen kunjungan berkali-kali di beberapa toko berbeda, otomatis ter-closing malam.',
+                  },
+                  {
+                    kode: 'BANTUAN',
+                    judul: '🤝 Bantuan Pusat / Toko',
+                    ket: 'Membantu jaga di 1 toko, otomatis ter-closing malam tanpa perlu pencet closing.',
+                  },
+                ].map((item) => (
+                  <TouchableOpacity
+                    key={item.kode}
+                    style={{
+                      backgroundColor: '#faf8f5',
+                      borderWidth: 1,
+                      borderColor: '#e5dcd2',
+                      borderLeftWidth: 4,
+                      borderLeftColor: '#b45309',
+                      borderRadius: 10,
+                      padding: 12,
+                      marginBottom: 8,
+                    }}
+                    onPress={() => {
+                      setModeTugas(item.kode);
+                      setModalPilihTugas(false);
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>{item.judul}</Text>
+                    <Text style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>{item.ket}</Text>
+                  </TouchableOpacity>
+                ))}
+
+                <TouchableOpacity
+                  style={{ backgroundColor: '#e9dfd4', padding: 10, borderRadius: 8, marginTop: 4 }}
+                  onPress={() => setModalPilihTugas(false)}
+                >
+                  <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#2c2520' }}>Tutup</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
+
+          <Modal visible={modalLaporanRenovasi} transparent animationType="fade" onRequestClose={() => setModalLaporanRenovasi(false)}>
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 }}>
+              <View style={{ backgroundColor: '#fff', borderRadius: 14, padding: 16 }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#2c2520', marginBottom: 4 }}>
+                  🛠️ Laporan Penyelesaian Renovasi
+                </Text>
+                <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 10 }}>
+                  Tulis ringkasan hasil pengerjaan renovasi hari ini sebelum mengambil foto hasil akhir:
+                </Text>
+                <TextInput
+                  style={{
+                    borderWidth: 1,
+                    borderColor: '#cbd5e1',
+                    borderRadius: 8,
+                    padding: 10,
+                    minHeight: 80,
+                    textAlignVertical: 'top',
+                    backgroundColor: '#faf8f5',
+                    marginBottom: 12,
+                  }}
+                  placeholder="Contoh: Pemasangan rak bibit selesai, lanjut perapian kabel besok..."
+                  multiline
+                  value={catatanRenovasi}
+                  onChangeText={setCatatanRenovasi}
+                />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    style={{ flex: 1, backgroundColor: '#e9dfd4', padding: 11, borderRadius: 8 }}
+                    onPress={() => setModalLaporanRenovasi(false)}
+                  >
+                    <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#2c2520' }}>Batal</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={{ flex: 1, backgroundColor: '#15803d', padding: 11, borderRadius: 8 }}
+                    onPress={() => {
+                      if (!catatanRenovasi.trim()) {
+                        Alert.alert('Keterangan Wajib Diisi', 'Tuliskan keterangan pekerjaan renovasi terlebih dahulu.');
+                        return;
+                      }
+                      setModalLaporanRenovasi(false);
+                      mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO');
+                    }}
+                  >
+                    <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#fff' }}>Lanjut Foto Akhir 📸</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
           {wajibFotoKebersihan && (
             <View style={styles.cleanCard}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
