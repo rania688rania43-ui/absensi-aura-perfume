@@ -237,6 +237,7 @@ export function PanelPengaturanAdmin({
   const [bPotonganMenit, setBPotonganMenit] = useState(String(bobotPoin?.potonganPerMenit ?? 1));
   const [bBonusLembur, setBBonusLembur] = useState(String(bobotPoin?.bonusLembur ?? 20));
   const [bDinasLapangan, setBDinasLapangan] = useState(String(bobotPoin?.dinasLapangan ?? 100));
+  const [bStandbyPusat, setBStandbyPusat] = useState(String(bobotPoin?.standbyPusat ?? 50));
   const [bTutupCepat, setBTutupCepat] = useState(String(bobotPoin?.tutupCepat ?? -30));
   const [bTidakClosing, setBTidakClosing] = useState(String(bobotPoin?.tidakClosing ?? -30));
   const [bAlpha, setBAlpha] = useState(String(bobotPoin?.alpha ?? 0));
@@ -247,6 +248,7 @@ export function PanelPengaturanAdmin({
     setBPotonganMenit(String(bobotPoin?.potonganPerMenit ?? 1));
     setBBonusLembur(String(bobotPoin?.bonusLembur ?? 20));
     setBDinasLapangan(String(bobotPoin?.dinasLapangan ?? 100));
+    setBStandbyPusat(String(bobotPoin?.standbyPusat ?? 50));
     setBTutupCepat(String(bobotPoin?.tutupCepat ?? -30));
     setBTidakClosing(String(bobotPoin?.tidakClosing ?? -30));
     setBAlpha(String(bobotPoin?.alpha ?? 0));
@@ -576,6 +578,7 @@ export function PanelPengaturanAdmin({
       potonganPerMenit: Number(bPotonganMenit) || 0,
       bonusLembur: Number(bBonusLembur) || 0,
       dinasLapangan: Number(bDinasLapangan) || 0,
+      standbyPusat: Number(bStandbyPusat) || 0,
       tutupCepat: Number(bTutupCepat) || 0,
       tidakClosing: Number(bTidakClosing) || 0,
       alpha: Number(bAlpha) || 0,
