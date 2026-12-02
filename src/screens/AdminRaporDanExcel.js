@@ -264,6 +264,7 @@ export function PanelPengaturanAdmin({
     setFieldJamPopup(null);
     setDraftLok({
       ...lok,
+      tipe: String(lok.tipe || 'TOKO').toUpperCase() === 'KANTOR' ? 'KANTOR' : 'TOKO',
       _teksKoord: koordAwal,
       _teksRadius: String(lok.radiusMeter ?? 50),
       _teksToleransi: String(lok.toleransiTelat ?? 0),
@@ -386,6 +387,30 @@ export function PanelPengaturanAdmin({
               {draftLok && (
                 <ScrollView style={{ maxHeight: 500 }}>
                   <Text style={styles.sectionTitle}>📍 Pengaturan Cabang</Text>
+                  <Text style={styles.label}>JENIS LOKASI:</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                    {Array.of(['TOKO', '🏪 Toko Cabang'], ['KANTOR', '🏢 Kantor Pusat']).map(([kodeTipe, lblTipe]) => {
+                      const aktifTipe = (draftLok.tipe || 'TOKO') === kodeTipe;
+                      return (
+                        <TouchableOpacity
+                          key={kodeTipe}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 10,
+                            borderRadius: 8,
+                            alignItems: 'center',
+                            backgroundColor: aktifTipe ? '#8c6239' : '#f3e5d8',
+                          }}
+                          onPress={() => setDraftLok({ ...draftLok, tipe: kodeTipe })}
+                        >
+                          <Text style={{ fontWeight: 'bold', fontSize: 12, color: aktifTipe ? '#fff' : '#2c2520' }}>
+                            {lblTipe}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
                   <Text style={styles.label}>NAMA LOKASI / CABANG:</Text>
                   <TextInput
                     style={styles.input}
