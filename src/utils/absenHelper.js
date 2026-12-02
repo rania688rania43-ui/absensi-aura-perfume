@@ -3,6 +3,7 @@ export const DEFAULT_BOBOT_POIN = {
   telatDasar: 90,
   potonganPerMenit: 1,
   bonusLembur: 20,
+  dinasLapangan: 100,
   tutupCepat: -30,
   tidakClosing: -30,
   alpha: 0,
@@ -115,7 +116,9 @@ export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup, tolera
 }
 
 const isLogRenovasi = (a) =>
-  Boolean(a?.modeRenovasi) || String(a?.statusTelat || '').toUpperCase().includes('RENOVASI');
+  Boolean(a?.modeRenovasi) ||
+  String(a?.statusTelat || '').toUpperCase().includes('RENOVASI') ||
+  String(a?.statusTelat || '').toUpperCase().includes('DINAS');
 
 const isLogLemburShift = (a) =>
   Boolean(a?.isShiftLembur) || String(a?.keterangan || '').toUpperCase().includes('SHIFT 1 + LEMBUR');
@@ -138,8 +141,9 @@ export function hitungRaporKaryawan(
     telatDasar: Number(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? DEFAULT_BOBOT_POIN.telatDasar),
     potonganPerMenit: Number(bobotPoin?.potonganPerMenit ?? DEFAULT_BOBOT_POIN.potonganPerMenit),
     bonusLembur: Number(bobotPoin?.bonusLembur ?? DEFAULT_BOBOT_POIN.bonusLembur),
-    tutupCepat: Number(bobotPoin?.tutupCepat ?? DEFAULT_BOBOT_POIN.tutupCepat),
-    tidakClosing: Number(bobotPoin?.tidakClosing ?? DEFAULT_BOBOT_POIN.tidakClosing),
+    dinasLapangan: Number(bobotPoin?.dinasLapangan ?? DEFAULT_BOBOT_POIN.dinasLapangan),
+    tutupCepat: Number(bobotPoin?.tutupCepat ?? -30),
+    tidakClosing: Number(bobotPoin?.tidakClosing ?? -30),
     alpha: Number(bobotPoin?.alpha ?? DEFAULT_BOBOT_POIN.alpha),
   };
 
@@ -185,11 +189,15 @@ export function hitungRaporKaryawan(
   const tidakMasukTotal = Math.max(0, hariBerjalan - hariMasuk);
   const alphaTanpaKeterangan = isPengganti ? 0 : Math.max(0, tidakMasukTotal - hariLibur);
 
+  const logDinasList = absenMasukBulan.filter((a) => isLogRenovasi(a));
+  const kaliDinasLapangan = logDinasList.length;
+  const poinDinasLapangan = kaliDinasLapangan * bobot.dinasLapangan;
+
   const logTelatList = absenMasukBulan.filter(
     (a) => !isLogRenovasi(a) && (Number(a.telatMenit) || 0) > 0 && !a.dikoreksiAdmin
   );
   const kaliTelat = logTelatList.length;
-  const jumlahOntime = Math.max(0, absenMasukBulan.length - kaliTelat);
+  const jumlahOntime = Math.max(0, absenMasukBulan.length - kaliTelat - kaliDinasLapangan);
   const totalTelatMenit = logTelatList.reduce((acc, a) => acc + (Number(a.telatMenit) || 0), 0);
   const poinTelat = logTelatList.reduce(
     (acc, a) => acc + Math.max(0, bobot.telatDasar - (Number(a.telatMenit) || 0) * bobot.potonganPerMenit),
@@ -242,7 +250,9 @@ export function hitungRaporKaryawan(
       const jamOpenStr = formatJamBersih(masukHari.jamServer || masukHari.jam, '10:00');
       const mOpen = keMenit(jamOpenStr);
       const tlt = isLogRenovasi(masukHari) || masukHari.dikoreksiAdmin ? 0 : Number(masukHari.telatMenit) || 0;
-      let poinHari = tlt > 0
+      let poinHari = isLogRenovasi(masukHari)
+        ? bobot.dinasLapangan
+        : tlt > 0
         ? Math.max(0, bobot.telatDasar - tlt * bobot.potonganPerMenit)
         : bobot.ontime;
       if (isLogLemburShift(masukHari)) poinHari += bobot.bonusLembur;
@@ -284,7 +294,7 @@ export function hitungRaporKaryawan(
   const poinTutupCepat = kaliTutupCepat * bobot.tutupCepat;
   const poinTidakClosing = kaliTidakClosing * bobot.tidakClosing;
   const poinAlpha = alphaTanpaKeterangan * bobot.alpha;
-  const totalPoin = poinOntime + poinTelat + poinLembur + poinTutupCepat + poinTidakClosing + poinAlpha;
+  const totalPoin = poinOntime + poinDinasLapangan + poinTelat + poinLembur + poinTutupCepat + poinTidakClosing + poinAlpha;
 
   return {
     hariHadir: hariMasuk,
