@@ -546,7 +546,9 @@ export default function App() {
       </View>
 
       <ScrollView contentContainerStyle={styles.gridContainer}>
-        {daftarLokasi.map((lok) => {
+        {[...daftarLokasi]
+          .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { numeric: true }))
+          .map((lok) => {
           const isKantor = lok.tipe === 'KANTOR';
           const buka = formatJamBersih(lok.jamBuka1, '10:00');
           const tutup = formatJamBersih(lok.jamTutup1, '22:00');
