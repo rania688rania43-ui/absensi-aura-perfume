@@ -334,6 +334,7 @@ export default function AdminScreen({
                   daftarLokasi={daftarLokasi}
                   riwayatAbsen={riwayatAbsen}
                   daftarLibur={daftarLibur}
+                  daftarPerbaikan={daftarPerbaikan}
                   bobotPoin={bobotPoin}
                 />
               )}
