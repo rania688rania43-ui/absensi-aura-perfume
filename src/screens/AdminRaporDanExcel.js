@@ -30,6 +30,7 @@ export function PanelRaporAdmin({
   daftarLokasi,
   riwayatAbsen,
   daftarLibur,
+  daftarPerbaikan = [],
   bobotPoin = DEFAULT_BOBOT_POIN,
   karyawanLoginId = null,
 }) {
@@ -54,7 +55,7 @@ export function PanelRaporAdmin({
 
   const peringkatList = listKry
     .map((k) => {
-      const r = hitungRaporKaryawan(k, riwayatAbsen, daftarLibur, prefixBulan, bobotPoin);
+      const r = hitungRaporKaryawan(k, riwayatAbsen, daftarLibur, prefixBulan, bobotPoin, daftarPerbaikan);
       const lok = (daftarLokasi || []).find(
         (l) => String(l.id) === String(k.lokasiId) || String(l.nama) === String(k.lokasiId)
       );
@@ -237,6 +238,8 @@ export function PanelPengaturanAdmin({
   const [bPotonganMenit, setBPotonganMenit] = useState(String(bobotPoin?.potonganPerMenit ?? 1));
   const [bBonusLembur, setBBonusLembur] = useState(String(bobotPoin?.bonusLembur ?? 20));
   const [bDinasLapangan, setBDinasLapangan] = useState(String(bobotPoin?.dinasLapangan ?? 100));
+  const [bBantuanToko, setBBantuanToko] = useState(String(bobotPoin?.bantuanToko ?? 70));
+  const [bBonusPerbaikan, setBBonusPerbaikan] = useState(String(bobotPoin?.bonusPerbaikan ?? 15));
   const [bStandbyPusat, setBStandbyPusat] = useState(String(bobotPoin?.standbyPusat ?? 50));
   const [bTutupCepat, setBTutupCepat] = useState(String(bobotPoin?.tutupCepat ?? -30));
   const [bTidakClosing, setBTidakClosing] = useState(String(bobotPoin?.tidakClosing ?? -30));
@@ -248,6 +251,8 @@ export function PanelPengaturanAdmin({
     setBPotonganMenit(String(bobotPoin?.potonganPerMenit ?? 1));
     setBBonusLembur(String(bobotPoin?.bonusLembur ?? 20));
     setBDinasLapangan(String(bobotPoin?.dinasLapangan ?? 100));
+    setBBantuanToko(String(bobotPoin?.bantuanToko ?? 70));
+    setBBonusPerbaikan(String(bobotPoin?.bonusPerbaikan ?? 15));
     setBStandbyPusat(String(bobotPoin?.standbyPusat ?? 50));
     setBTutupCepat(String(bobotPoin?.tutupCepat ?? -30));
     setBTidakClosing(String(bobotPoin?.tidakClosing ?? -30));
@@ -603,6 +608,8 @@ export function PanelPengaturanAdmin({
       potonganPerMenit: Number(bPotonganMenit) || 0,
       bonusLembur: Number(bBonusLembur) || 0,
       dinasLapangan: Number(bDinasLapangan) || 0,
+      bantuanToko: Number(bBantuanToko) || 0,
+      bonusPerbaikan: Number(bBonusPerbaikan) || 0,
       standbyPusat: Number(bStandbyPusat) || 0,
       tutupCepat: Number(bTutupCepat) || 0,
       tidakClosing: Number(bTidakClosing) || 0,
@@ -675,6 +682,17 @@ export function PanelPengaturanAdmin({
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>DINAS LAPANGAN:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bDinasLapangan} onChangeText={setBDinasLapangan} />
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>BANTUAN TOKO:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bBantuanToko} onChangeText={setBBantuanToko} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>BONUS PERBAIKAN / TIKET:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bBonusPerbaikan} onChangeText={setBBonusPerbaikan} />
           </View>
         </View>
 
