@@ -287,8 +287,30 @@ export function PanelCabangAdmin({
               </Text>
               {st.logRenovasiList.map((rDinas, idxD) => (
                 <View key={rDinas.id || idxD} style={{ paddingTop: idxD > 0 ? 10 : 0, marginTop: idxD > 0 ? 10 : 0, borderTopWidth: idxD > 0 ? 1 : 0, borderColor: '#fde68a' }}>
-                  <Text style={styles.bold}>👤 {rDinas.karyawan || rDinas.karyawanNama || 'Karyawan'} • {rDinas.jenis}</Text>
-                  <Text style={styles.sub}>⏰ Jam: {formatJamBersih(rDinas.jamServer || rDinas.jam, '-')} | {rDinas.statusTelat || 'DINAS / TUGAS LAPANGAN'}</Text>
+                  <View style={styles.rowBetween}>
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={styles.bold}>👤 {rDinas.karyawan || rDinas.karyawanNama || 'Karyawan'} • {rDinas.jenis}</Text>
+                      <Text style={styles.sub}>⏰ Jam: {formatJamBersih(rDinas.jamServer || rDinas.jam, '-')} | {rDinas.statusTelat || 'DINAS / TUGAS LAPANGAN'}</Text>
+                    </View>
+                    {onAturStatusCabangAdmin && (
+                      <TouchableOpacity
+                        style={{ backgroundColor: '#fee2e2', borderWidth: 1, borderColor: '#dc2626', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6 }}
+                        onPress={() => {
+                          onAturStatusCabangAdmin({
+                            lok,
+                            tanggal: tglDipilih,
+                            jenisSesi: 'BUKA',
+                            shift: Number(rDinas.shift) || 1,
+                            kodeStatus: 'BATAL',
+                            logEksisting: rDinas,
+                          });
+                          tutupDetailCabang();
+                        }}
+                      >
+                        <Text style={{ color: '#dc2626', fontWeight: 'bold', fontSize: 11 }}>🗑️ Batalkan</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
                   {rDinas.statusRadius ? <Text style={styles.sub}>📍 {rDinas.statusRadius}</Text> : null}
                   {(rDinas.fotoTokoUri || rDinas.fotoUri) ? (
                     <TouchableOpacity onPress={() => setFotoModal(rDinas)}>
