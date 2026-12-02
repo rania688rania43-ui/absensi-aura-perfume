@@ -137,7 +137,8 @@ export function PanelCabangAdmin({
           String(r.namaLokasi || r.lokasiNama) === String(lok.nama)) &&
         normalisasiTanggalStr(r.tanggal) === tglDipilih
     );
-    const logOperasional = logTgl.filter((r) => !r.modeRenovasi);
+    const isKantorLok = String(lok.tipe || '').toUpperCase() === 'KANTOR';
+    const logOperasional = isKantorLok ? logTgl : logTgl.filter((r) => !r.modeRenovasi);
     const logRenovasiList = logTgl.filter((r) => r.modeRenovasi);
     const isDuaShift = Number(lok.jumlahShift) === 2;
     const isModeLemburShift = isDuaShift && logOperasional.some(
