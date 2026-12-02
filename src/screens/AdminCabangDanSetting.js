@@ -290,6 +290,9 @@ export function PanelCabangAdmin({
                   <View style={styles.rowBetween}>
                     <View style={{ flex: 1, paddingRight: 8 }}>
                       <Text style={styles.bold}>👤 {rDinas.karyawan || rDinas.karyawanNama || 'Karyawan'} • {rDinas.jenis}</Text>
+                      <Text style={[styles.sub, { color: '#92400e', fontWeight: 'bold' }]}>
+                        🏪 Lokasi: {rDinas.namaLokasi || rDinas.lokasiNama || lok.nama}
+                      </Text>
                       <Text style={styles.sub}>⏰ Jam: {formatJamBersih(rDinas.jamServer || rDinas.jam, '-')} | {rDinas.statusTelat || 'DINAS / TUGAS LAPANGAN'}</Text>
                     </View>
                     {onAturStatusCabangAdmin && (
