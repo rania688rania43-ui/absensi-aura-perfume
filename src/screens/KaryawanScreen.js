@@ -86,7 +86,7 @@ export default function KaryawanScreen({
   const tglHariIni = formatTanggalBaku(waktuSekarang);
   const jamSekarang = waktuSekarang.toTimeString().slice(0, 5);
   const isKantor = lokasiAktif.tipe === 'KANTOR';
-  const rapor = hitungRaporKaryawan(karyawan, riwayatAbsen, daftarLibur, null, bobotPoin);
+  const rapor = hitungRaporKaryawan(karyawan, riwayatAbsen, daftarLibur, null, bobotPoin, daftarPerbaikan);
 
   const buka1 = formatJamBersih(lokasiAktif.jamBuka1 || lokasiAktif.jamBuka, '10:00');
   const tutup1 = formatJamBersih(lokasiAktif.jamTutup1 || lokasiAktif.jamTutup, '22:00');
@@ -471,10 +471,10 @@ export default function KaryawanScreen({
         ))}
       </View>
 
-      {tabAktif === 'LIBUR' ? (
-        <JadwalLiburKaryawan karyawanAktif={karyawan} daftarLokasi={daftarLokasi} daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} onAjukanBanyakLibur={onAjukanBanyakLibur} onAjukanHapusLibur={onAjukanHapusLibur} />
-      ) : tabAktif === 'PERBAIKAN' ? (
+      ) : tabAktif === 'RAPOR' ? (
         <ScrollView contentContainerStyle={styles.scroll}>
+          <PanelRaporAdmin daftarKaryawan={daftarKaryawan} daftarLokasi={daftarLokasi} riwayatAbsen={riwayatAbsen} daftarLibur={daftarLibur} daftarPerbaikan={daftarPerbaikan} bobotPoin={bobotPoin} karyawanLoginId={karyawan.id} />
+        </ScrollView>
           <PanelPerbaikanToko
             modeAdmin={false}
             karyawanAktif={karyawan}
