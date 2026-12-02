@@ -444,27 +444,28 @@ export default function KaryawanScreen({
             </View>
           </View>
 
-          <TouchableOpacity
-            style={[styles.togglePusat, modeRenovasi && { backgroundColor: '#b45309', borderColor: '#b45309' }]}
-            onPress={() => {
-              if (modeRenovasi) {
-                setModeTugas(null);
-              } else {
-                setModalPilihTugas(true);
-              }
-            }}
-          >
-            <Text style={[styles.togglePusatText, modeRenovasi && { color: '#fff' }]}>
-              {modeTugas === 'RENOVASI'
-                ? '✓ Mode Renovasi Aktif (Wajib Closing + Laporan Kerja) • Ketuk Batal'
-                : modeTugas === 'CEK_STOK'
-                ? '✓ Mode Cek Stok / Keliling Aktif (Multi-Toko & Auto-Closing) • Ketuk Batal'
-                : modeTugas === 'BANTUAN'
-                ? '✓ Mode Bantuan Toko Aktif (Auto-Closing Malam) • Ketuk Batal'
-                : '🚗 Dinas / Tugas Lapangan? (Renovasi, Cek Stok, Bantuan Toko)'}
-            </Text>
-          </TouchableOpacity>
-
+          {!isKantor && (
+            <TouchableOpacity
+              style={[styles.togglePusat, modeRenovasi && { backgroundColor: '#b45309', borderColor: '#b45309' }]}
+              onPress={() => {
+                if (modeRenovasi) {
+                  setModeTugas(null);
+                } else {
+                  setModalPilihTugas(true);
+                }
+              }}
+            >
+              <Text style={[styles.togglePusatText, modeRenovasi && { color: '#fff' }]}>
+                {modeTugas === 'RENOVASI'
+                  ? '✓ Mode Renovasi Aktif (Wajib Closing + Laporan Kerja) • Ketuk Batal'
+                  : modeTugas === 'CEK_STOK'
+                  ? '✓ Mode Cek Stok / Keliling Aktif (Multi-Toko & Auto-Closing) • Ketuk Batal'
+                  : modeTugas === 'BANTUAN'
+                  ? '✓ Mode Bantuan Toko Aktif (Auto-Closing Malam) • Ketuk Batal'
+                  : '🚗 Dinas / Tugas Lapangan? (Renovasi, Cek Stok, Bantuan Toko)'}
+              </Text>
+            </TouchableOpacity>
+          )}
           <Modal visible={modalPilihTugas} transparent animationType="fade" onRequestClose={() => setModalPilihTugas(false)}>
             <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 }}>
               <View style={{ backgroundColor: '#fff', borderRadius: 14, padding: 16 }}>
