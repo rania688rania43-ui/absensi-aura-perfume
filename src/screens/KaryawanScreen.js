@@ -471,10 +471,10 @@ export default function KaryawanScreen({
         ))}
       </View>
 
-      ) : tabAktif === 'RAPOR' ? (
+      {tabAktif === 'LIBUR' ? (
+        <JadwalLiburKaryawan karyawanAktif={karyawan} daftarLokasi={daftarLokasi} daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} onAjukanBanyakLibur={onAjukanBanyakLibur} onAjukanHapusLibur={onAjukanHapusLibur} />
+      ) : tabAktif === 'PERBAIKAN' ? (
         <ScrollView contentContainerStyle={styles.scroll}>
-          <PanelRaporAdmin daftarKaryawan={daftarKaryawan} daftarLokasi={daftarLokasi} riwayatAbsen={riwayatAbsen} daftarLibur={daftarLibur} daftarPerbaikan={daftarPerbaikan} bobotPoin={bobotPoin} karyawanLoginId={karyawan.id} />
-        </ScrollView>
           <PanelPerbaikanToko
             modeAdmin={false}
             karyawanAktif={karyawan}
@@ -488,7 +488,7 @@ export default function KaryawanScreen({
         </ScrollView>
       ) : tabAktif === 'RAPOR' ? (
         <ScrollView contentContainerStyle={styles.scroll}>
-          <PanelRaporAdmin daftarKaryawan={daftarKaryawan} daftarLokasi={daftarLokasi} riwayatAbsen={riwayatAbsen} daftarLibur={daftarLibur} bobotPoin={bobotPoin} karyawanLoginId={karyawan.id} />
+          <PanelRaporAdmin daftarKaryawan={daftarKaryawan} daftarLokasi={daftarLokasi} riwayatAbsen={riwayatAbsen} daftarLibur={daftarLibur} daftarPerbaikan={daftarPerbaikan} bobotPoin={bobotPoin} karyawanLoginId={karyawan.id} />
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll}>
