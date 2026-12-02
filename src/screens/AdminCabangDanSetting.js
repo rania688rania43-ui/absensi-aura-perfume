@@ -280,6 +280,27 @@ export function PanelCabangAdmin({
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollBody}>
+          {st.logRenovasiList && st.logRenovasiList.length > 0 && (
+            <View style={[styles.card, { borderLeftWidth: 4, borderLeftColor: '#d97706', backgroundColor: '#fffbeb' }]}>
+              <Text style={[styles.title, { color: '#b45309', marginBottom: 8 }]}>
+                🚗 Dinas / Tugas Lapangan ({st.logRenovasiList.length} Catatan)
+              </Text>
+              {st.logRenovasiList.map((rDinas, idxD) => (
+                <View key={rDinas.id || idxD} style={{ paddingTop: idxD > 0 ? 10 : 0, marginTop: idxD > 0 ? 10 : 0, borderTopWidth: idxD > 0 ? 1 : 0, borderColor: '#fde68a' }}>
+                  <Text style={styles.bold}>👤 {rDinas.karyawan || rDinas.karyawanNama || 'Karyawan'} • {rDinas.jenis}</Text>
+                  <Text style={styles.sub}>⏰ Jam: {formatJamBersih(rDinas.jamServer || rDinas.jam, '-')} | {rDinas.statusTelat || 'DINAS / TUGAS LAPANGAN'}</Text>
+                  {rDinas.statusRadius ? <Text style={styles.sub}>📍 {rDinas.statusRadius}</Text> : null}
+                  {(rDinas.fotoTokoUri || rDinas.fotoUri) ? (
+                    <TouchableOpacity onPress={() => setFotoModal(rDinas)}>
+                      <Image source={{ uri: rDinas.fotoTokoUri || rDinas.fotoUri }} style={styles.thumbFoto} />
+                      <Text style={styles.lihatFotoLink}>🔍 Ketuk foto untuk memperbesar</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
+
           {st.isDuaShift && !st.isModeLemburShift ? (
             <View>
               {renderKartuSesi('BUKA SHIFT 1', '🔓', 'BUKA', 1, st.s1.openWarna, st.s1.openLabel, st.s1.logBuka)}
@@ -427,8 +448,11 @@ export function PanelCabangAdmin({
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody}>
-        {daftarLokasi.map((lok) => {
+        {[...daftarLokasi]
+          .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { numeric: true }))
+          .map((lok) => {
           const st = getStatusCabang(lok);
+          const jmlDinas = st.logRenovasiList ? st.logRenovasiList.length : 0;
           return (
             <TouchableOpacity key={lok.id} style={styles.cabangCard} onPress={() => bukaDetailCabang(lok.id)}>
               <View style={{ flex: 1, paddingRight: 8 }}>
@@ -440,6 +464,11 @@ export function PanelCabangAdmin({
                     ? `S1: ${st.s1.openLabel} • S2: ${st.s2.openLabel}`
                     : `Open: ${st.s1.openLabel} • Closing: ${st.s1.closeLabel}`}
                 </Text>
+                {jmlDinas > 0 && (
+                  <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#b45309', marginTop: 3 }}>
+                    🚗 {jmlDinas} Catatan Dinas / Tugas Lapangan
+                  </Text>
+                )}
               </View>
               {st.isDuaShift && !st.isModeLemburShift ? (
                 <View style={styles.duaBarisShiftWrap}>
