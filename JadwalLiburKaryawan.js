@@ -257,6 +257,7 @@ export default function JadwalLiburKaryawan({
             );
           })
         )}
+      </ScrollView>
 
       <Modal visible={modalPilihTgl} transparent animationType="fade">
         <View style={styles.modalBg}>
