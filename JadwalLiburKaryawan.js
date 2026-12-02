@@ -20,6 +20,7 @@ export default function JadwalLiburKaryawan({
 }) {
   const [tanggalDipilihList, setTanggalDipilihList] = useState([]);
   const [modalPilihTgl, setModalPilihTgl] = useState(false);
+  const [tglInfoPopup, setTglInfoPopup] = useState(null);
   const [bulanIdx, setBulanIdx] = useState(waktuSekarang.getMonth());
   const [tahun, setTahun] = useState(waktuSekarang.getFullYear());
 
@@ -135,13 +136,15 @@ export default function JadwalLiburKaryawan({
           return (
             <TouchableOpacity
               key={tgl}
-              disabled={!modePilih}
               style={[styles.calCell, terpilih && styles.calCellSelected]}
-              onPress={() => modePilih && togglePilihTanggal(tglBaku)}
+              onPress={() => {
+                if (modePilih) togglePilihTanggal(tglBaku);
+                else setTglInfoPopup(tglBaku);
+              }}
             >
               <Text style={[styles.calNum, terpilih && { color: '#fff' }]}>{tgl}</Text>
               <View style={styles.dotRow}>
-                {liburDiTglIni.slice(0, 4).map((item) => (
+                {liburDiTglIni.slice(0, 5).map((item) => (
                   <View
                     key={item.id}
                     style={[
@@ -161,11 +164,6 @@ export default function JadwalLiburKaryawan({
             </TouchableOpacity>
           );
         })}
-      </View>
-      <View style={styles.legendRow}>
-        <Text style={styles.legendText}>🔵 Disetujui</Text>
-        <Text style={styles.legendText}>🟡 Menunggu</Text>
-        <Text style={styles.legendText}>🟣 Ajukan Batal</Text>
       </View>
     </View>
   );
@@ -187,26 +185,29 @@ export default function JadwalLiburKaryawan({
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll}>
-        <Text style={styles.sectionTitle}>
-          👥 Rincian Karyawan Libur — {NAMA_BULAN[bulanIdx]} {tahun} ({liburBulanIniSemua.length})
-        </Text>
         {liburBulanIniSemua.length === 0 ? (
-          <Text style={[styles.descSmall, { marginBottom: 14 }]}>Belum ada karyawan yang terjadwal libur pada bulan ini.</Text>
+          <Text style={[styles.descSmall, { textAlign: 'center', marginTop: 10, marginBottom: 14 }]}>
+            Belum ada jadwal libur pada bulan ini.
+          </Text>
         ) : (
           liburBulanIniSemua.map((item) => {
-            const tglTampil = formatTanggalTampil(item.tanggalDiminta || item.tanggal);
+            const tglBakuItem = normalisasiTanggalStr(item.tanggalDiminta || item.tanggal);
+            const angkaTgl = tglBakuItem.split('-').at(2) || tglBakuItem;
             const namaKry = item.karyawanNama || item.namaKaryawan || 'Karyawan';
-            const namaCab = item.namaLokasiAsal || item.namaLokasi || item.lokasiId || '-';
             const adalahSaya = String(item.karyawanId) === String(karyawanAktif.id);
             return (
-              <View key={item.id} style={[styles.logCard, adalahSaya && { borderColor: '#15803d', backgroundColor: '#f0fdf4' }]}>
+              <View
+                key={item.id}
+                style={[
+                  styles.logCard,
+                  { paddingVertical: 8 },
+                  adalahSaya && { borderColor: '#15803d', backgroundColor: '#f0fdf4' },
+                ]}
+              >
                 <View style={styles.rowBetween}>
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.valueBold}>
-                      📅 {tglTampil} • {namaKry} {adalahSaya ? '(Anda)' : ''}
-                    </Text>
-                    <Text style={styles.descSmall}>🏪 {namaCab}</Text>
-                  </View>
+                  <Text style={styles.valueBold} numberOfLines={1}>
+                    {angkaTgl} • {namaKry} {adalahSaya ? '(Anda)' : ''}
+                  </Text>
                   <Text
                     style={[
                       styles.badge,
@@ -226,38 +227,46 @@ export default function JadwalLiburKaryawan({
             );
           })
         )}
-
-        <Text style={[styles.sectionTitle, { marginTop: 10 }]}>Riwayat Pengajuan Libur Anda ({liburSaya.length})</Text>
-        {liburSaya.length === 0 ? (
-          <Text style={styles.descSmall}>Belum ada jadwal libur terdaftar.</Text>
-        ) : (
-          liburSaya.map((item) => {
-            const tglTampil = formatTanggalTampil(item.tanggalDiminta || item.tanggal);
-            return (
-              <View key={`saya-${item.id}`} style={styles.logCard}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.valueBold}>📅 {tglTampil}</Text>
-                  <Text
-                    style={[
-                      styles.badge,
-                      item.status === 'DISETUJUI' && { backgroundColor: '#27ae60' },
-                      item.status === 'DITOLAK' && { backgroundColor: '#c0392b' },
-                      item.status === 'AJUKAN HAPUS' && { backgroundColor: '#8e44ad' },
-                    ]}
-                  >
-                    {item.status}
-                  </Text>
-                </View>
-                {(item.status === 'MENUNGGU' || item.status === 'DISETUJUI') && (
-                  <TouchableOpacity style={styles.btnHapusReq} onPress={() => konfirmasiAjukanHapus(item)}>
-                    <Text style={styles.btnHapusReqText}>🗑️ Ajukan Batal Jadwal Ini</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            );
-          })
-        )}
       </ScrollView>
+
+      <Modal visible={!!tglInfoPopup} transparent animationType="fade" onRequestClose={() => setTglInfoPopup(null)}>
+        <View style={styles.modalBg}>
+          <View style={[styles.modalCard, { maxHeight: '75%' }]}>
+            <View style={[styles.rowBetween, { marginBottom: 8 }]}>
+              <Text style={styles.modalTitle}>📅 {tglInfoPopup ? formatTanggalTampil(tglInfoPopup) : ''}</Text>
+              <TouchableOpacity onPress={() => setTglInfoPopup(null)}>
+                <Text style={{ color: '#c0392b', fontWeight: 'bold', fontSize: 13 }}>Tutup ✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView>
+              {(() => {
+                const listHari = tglInfoPopup
+                  ? liburAktifSemua.filter(
+                      (l) => normalisasiTanggalStr(l.tanggalDiminta || l.tanggal) === tglInfoPopup
+                    )
+                  : [];
+                if (listHari.length === 0) {
+                  return <Text style={[styles.descSmall, { textAlign: 'center', paddingVertical: 12 }]}>Tidak ada karyawan libur pada tanggal ini.</Text>;
+                }
+                return listHari.map((item) => {
+                  const warnaBulat =
+                    item.status === 'DISETUJUI'
+                      ? '#2980b9'
+                      : item.status === 'AJUKAN HAPUS'
+                      ? '#8e44ad'
+                      : '#f1c40f';
+                  return (
+                    <View key={`info-${item.id}`} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: 0.5, borderColor: '#eee' }}>
+                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: warnaBulat, marginRight: 10 }} />
+                      <Text style={styles.valueBold}>{item.karyawanNama || item.namaKaryawan || 'Karyawan'}</Text>
+                    </View>
+                  );
+                });
+              })()}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={modalPilihTgl} transparent animationType="fade">
         <View style={styles.modalBg}>
