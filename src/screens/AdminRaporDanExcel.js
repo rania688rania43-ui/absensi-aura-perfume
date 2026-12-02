@@ -236,6 +236,7 @@ export function PanelPengaturanAdmin({
   const [bTelatDasar, setBTelatDasar] = useState(String(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? 90));
   const [bPotonganMenit, setBPotonganMenit] = useState(String(bobotPoin?.potonganPerMenit ?? 1));
   const [bBonusLembur, setBBonusLembur] = useState(String(bobotPoin?.bonusLembur ?? 20));
+  const [bDinasLapangan, setBDinasLapangan] = useState(String(bobotPoin?.dinasLapangan ?? 100));
   const [bTutupCepat, setBTutupCepat] = useState(String(bobotPoin?.tutupCepat ?? -30));
   const [bTidakClosing, setBTidakClosing] = useState(String(bobotPoin?.tidakClosing ?? -30));
   const [bAlpha, setBAlpha] = useState(String(bobotPoin?.alpha ?? 0));
@@ -245,6 +246,7 @@ export function PanelPengaturanAdmin({
     setBTelatDasar(String(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? 90));
     setBPotonganMenit(String(bobotPoin?.potonganPerMenit ?? 1));
     setBBonusLembur(String(bobotPoin?.bonusLembur ?? 20));
+    setBDinasLapangan(String(bobotPoin?.dinasLapangan ?? 100));
     setBTutupCepat(String(bobotPoin?.tutupCepat ?? -30));
     setBTidakClosing(String(bobotPoin?.tidakClosing ?? -30));
     setBAlpha(String(bobotPoin?.alpha ?? 0));
@@ -573,6 +575,7 @@ export function PanelPengaturanAdmin({
       telatDasar: Number(bTelatDasar) || 0,
       potonganPerMenit: Number(bPotonganMenit) || 0,
       bonusLembur: Number(bBonusLembur) || 0,
+      dinasLapangan: Number(bDinasLapangan) || 0,
       tutupCepat: Number(bTutupCepat) || 0,
       tidakClosing: Number(bTidakClosing) || 0,
       alpha: Number(bAlpha) || 0,
@@ -641,7 +644,10 @@ export function PanelPengaturanAdmin({
             <Text style={styles.label}>LIBUR TANPA IZIN:</Text>
             <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bAlpha} onChangeText={setBAlpha} />
           </View>
-          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>DINAS LAPANGAN:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bDinasLapangan} onChangeText={setBDinasLapangan} />
+          </View>
         </View>
 
         <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: '#27ae60', marginTop: 4 }]} onPress={simpanBobotBaru}>
