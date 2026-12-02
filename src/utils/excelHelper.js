@@ -54,6 +54,10 @@ export async function exportDataKeExcel({
     Status_Radius: r.statusRadius || '-',
     Link_Foto_Toko: String(r.fotoTokoUri || r.fotoUri || '').startsWith('http') ? (r.fotoTokoUri || r.fotoUri) : 'Lokal HP',
     Link_Foto_Wajah: String(r.fotoWajahUri || '').startsWith('http') ? r.fotoWajahUri : 'Lokal HP',
+    Foto_Meja_Racik: String(r.fotoMejaRacik || '').startsWith('http') ? r.fotoMejaRacik : '-',
+    Foto_Etalase_Bibit: String(r.fotoEtalaseBibit || '').startsWith('http') ? r.fotoEtalaseBibit : '-',
+    Foto_Ruang_Tengah: String(r.fotoRuangTengah || '').startsWith('http') ? r.fotoRuangTengah : '-',
+    Foto_Ruang_Customer: String(r.fotoRuangCustomer || '').startsWith('http') ? r.fotoRuangCustomer : '-',
   }));
   XLSX.utils.book_append_sheet(
     wb,
@@ -140,6 +144,7 @@ export async function importDataDariExcel(daftarLokasiLama, daftarKaryawanLama) 
           latitude: Number(String(r.Latitude_EDIT).replace(',', '.')),
           longitude: Number(String(r.Longitude_EDIT).replace(',', '.')),
           radiusMeter: Number(r.Radius_Meter_EDIT) || 50,
+          toleransiTelat: Number(r.Toleransi_Telat_EDIT) || 0,
           jumlahShift: Number(r.Jumlah_Shift_EDIT) === 2 ? 2 : 1,
           jamBuka1: String(r.Shift1_Buka_EDIT || '10:00').trim(),
           jamTutup1: String(r.Shift1_Tutup_EDIT || '22:00').trim(),
