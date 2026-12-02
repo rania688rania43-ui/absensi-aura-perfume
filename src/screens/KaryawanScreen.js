@@ -91,6 +91,13 @@ export default function KaryawanScreen({
   const namaBersihKaryawan = String(karyawan.nama || '').replace(/\s*\(Jaga dari [^)]+\)/gi, '').trim();
   const dKemarin = new Date(waktuSekarang.getFullYear(), waktuSekarang.getMonth(), waktuSekarang.getDate() - 1);
   const tglEfektifCek = waktuSekarang.getHours() < 7 ? formatTanggalBaku(dKemarin) : tglHariIni;
+  const logKaryawanHariIniSemuaCabang = (riwayatAbsen || []).filter(
+    (r) =>
+      normalisasiTanggalStr(r.tanggal) === tglEfektifCek &&
+      String(r.karyawanId) === String(karyawan.id) &&
+      (r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR')
+  );
+
   const logHariIniDiLokasi = (riwayatAbsen || []).filter(
     (r) =>
       normalisasiTanggalStr(r.tanggal) === tglEfektifCek &&
