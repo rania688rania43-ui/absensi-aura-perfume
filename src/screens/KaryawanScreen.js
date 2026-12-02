@@ -107,12 +107,21 @@ export default function KaryawanScreen({
         String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama))
   );
 
+  const sudahMasukDiCabangLain =
+    !isShiftLembur &&
+    logKaryawanHariIniSemuaCabang.some(
+      (r) =>
+        String(r.lokasiId) !== String(lokasiAktif.id) &&
+        String(r.namaLokasi || r.lokasiNama) !== String(lokasiAktif.nama)
+    );
+
   const logSesuaiShift = isDuaShiftToko
     ? logHariIniDiLokasi.filter((r) => Number(r.shift || 1) === shiftAngka || r.isShiftLembur)
     : logHariIniDiLokasi;
-  const sudahBuka = !modeRenovasi && logSesuaiShift.some(
-    (r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR'
-  );
+  const sudahBuka =
+    sudahMasukDiCabangLain ||
+    (!modeRenovasi &&
+      logSesuaiShift.some((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR'));
   const sudahTutup = !modeRenovasi && logSesuaiShift.some(
     (r) =>
       (r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR') &&
