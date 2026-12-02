@@ -50,7 +50,6 @@ export default function KaryawanScreen({
   const [sedangCekGps, setSedangCekGps] = useState(false);
   const [sedangKirim, setSedangKirim] = useState(false);
   const [dataSiapFoto, setDataSiapFoto] = useState(null);
-  const [modePusat, setModePusat] = useState(false);
   const [modeRenovasi, setModeRenovasi] = useState(false);
   const [izinKamera, mintaIzinKamera] = useCameraPermissions();
   const kameraBersihRef = React.useRef(null);
@@ -229,7 +228,6 @@ export default function KaryawanScreen({
       const ketList = [];
       if (isShiftLembur) ketList.push('Shift 1 + Lembur');
       if (modeRenovasi) ketList.push('Dinas / Tugas Lapangan');
-      if (modePusat) ketList.push('Bantuan / Lintas Cabang');
 
       setDataSiapFoto({
         jenis,
@@ -375,12 +373,8 @@ export default function KaryawanScreen({
             </View>
           </View>
 
-          <TouchableOpacity style={[styles.togglePusat, modePusat && styles.togglePusatAktif]} onPress={() => setModePusat(!modePusat)}>
-            <Text style={[styles.togglePusatText, modePusat && { color: '#fff' }]}>{modePusat ? '✓ Mode Bantuan / Lintas Cabang Aktif' : '🏢 Sedang Bantuan dari Pusat / Cabang Lain?'}</Text>
-          </TouchableOpacity>
-
           <TouchableOpacity style={[styles.togglePusat, modeRenovasi && { backgroundColor: '#b45309', borderColor: '#b45309' }]} onPress={() => setModeRenovasi(!modeRenovasi)}>
-            <Text style={[styles.togglePusatText, modeRenovasi && { color: '#fff' }]}>{modeRenovasi ? '✓ Mode Dinas / Tugas Lapangan Aktif (Bebas Jam Operasional)' : '🚗 Dinas / Tugas Lapangan? (Renovasi, Cek Stok, Setoran, Belanja)'}</Text>
+            <Text style={[styles.togglePusatText, modeRenovasi && { color: '#fff' }]}>{modeRenovasi ? '✓ Mode Dinas / Tugas Lapangan Aktif (Bebas Jam Operasional)' : '🚗 Dinas / Tugas Lapangan / Bantuan Toko? (Renovasi, Stok, Setoran, Belanja)'}</Text>
           </TouchableOpacity>
           {wajibFotoKebersihan && (
             <View style={styles.cleanCard}>
