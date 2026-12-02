@@ -653,6 +653,14 @@ export function PanelPengaturanAdmin({
           </View>
         </View>
 
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>STANDBY PUSAT:</Text>
+            <TextInput style={styles.input} keyboardType="numbers-and-punctuation" value={bStandbyPusat} onChangeText={setBStandbyPusat} />
+          </View>
+          <View style={{ flex: 1 }} />
+        </View>
+
         <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: '#27ae60', marginTop: 4 }]} onPress={simpanBobotBaru}>
           <Text style={styles.btnText}>SIMPAN BOBOT POIN RAPOR</Text>
         </TouchableOpacity>
