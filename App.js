@@ -19,6 +19,8 @@ import {
   hapusLogSingleKeSheets,
   simpanPengaturanAdminKeSheets,
   ambilJumlahAntreanOffline,
+  simpanPerbaikanKeSheets,
+  hapusPerbaikanKeSheets,
 } from './src/utils/sheetsApi';
 
 export default function App() {
@@ -26,6 +28,7 @@ export default function App() {
   const [daftarKaryawan, setDaftarKaryawan] = useState(DEFAULT_KARYAWAN);
   const [riwayatAbsen, setRiwayatAbsen] = useState([]);
   const [daftarLibur, setDaftarLibur] = useState([]);
+  const [daftarPerbaikan, setDaftarPerbaikan] = useState([]);
   const [pinAdmin, setPinAdmin] = useState(PIN_ADMIN_DEFAULT);
   const [bobotPoin, setBobotPoin] = useState(DEFAULT_BOBOT_POIN);
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
@@ -118,6 +121,10 @@ export default function App() {
       setDaftarLibur(cloud.libur);
       await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(cloud.libur));
     }
+    if (Array.isArray(cloud.perbaikan)) {
+      setDaftarPerbaikan(cloud.perbaikan);
+      await AsyncStorage.setItem('AURA_V3_PERBAIKAN', JSON.stringify(cloud.perbaikan));
+    }
     if (cloud.pinAdmin && /^\d{4}$/.test(String(cloud.pinAdmin).trim())) {
       const pBaru = String(cloud.pinAdmin).trim();
       setPinAdmin(pBaru);
@@ -159,12 +166,14 @@ export default function App() {
       const sKry = await AsyncStorage.getItem('AURA_V3_KARYAWAN');
       const sAbs = await AsyncStorage.getItem('AURA_V3_ABSEN');
       const sLbr = await AsyncStorage.getItem('AURA_V3_LIBUR');
+      const sPrb = await AsyncStorage.getItem('AURA_V3_PERBAIKAN');
       const sPin = await AsyncStorage.getItem('AURA_V3_PIN_ADMIN');
       const sBobot = await AsyncStorage.getItem('AURA_V3_BOBOT_POIN');
       if (sLok) setDaftarLokasi(JSON.parse(sLok));
       if (sKry) setDaftarKaryawan(JSON.parse(sKry));
       if (sAbs) setRiwayatAbsen(JSON.parse(sAbs));
       if (sLbr) setDaftarLibur(JSON.parse(sLbr));
+      if (sPrb) setDaftarPerbaikan(JSON.parse(sPrb));
       if (sPin) setPinAdmin(sPin);
       if (sBobot) setBobotPoin(JSON.parse(sBobot));
 
@@ -236,6 +245,45 @@ export default function App() {
     setBobotPoin(bobotBaru);
     await AsyncStorage.setItem('AURA_V3_BOBOT_POIN', JSON.stringify(bobotBaru));
     await kirimDenganKunci(() => simpanPengaturanAdminKeSheets(undefined, undefined, bobotBaru));
+  };
+
+  const [tiketPerbaikanAktif, setTiketPerbaikanAktif] = useState(null);
+
+  const simpanAtauUpdatePerbaikan = async (itemPrb) => {
+    const ada = daftarPerbaikan.some((p) => String(p.id) === String(itemPrb.id));
+    const updated = ada
+      ? daftarPerbaikan.map((p) => (String(p.id) === String(itemPrb.id) ? itemPrb : p))
+      : [itemPrb, ...daftarPerbaikan];
+    setDaftarPerbaikan(updated);
+    await AsyncStorage.setItem('AURA_V3_PERBAIKAN', JSON.stringify(updated));
+    kirimDenganKunci(async () => {
+      const res = await simpanPerbaikanKeSheets(itemPrb);
+      if (res && res.sukses && res.data) {
+        setDaftarPerbaikan((prev) =>
+          prev.map((x) => (String(x.id) === String(res.data.id) ? res.data : x))
+        );
+      }
+    });
+  };
+
+  const hapusPerbaikan = async (idPrb) => {
+    const updated = daftarPerbaikan.filter((p) => String(p.id) !== String(idPrb));
+    setDaftarPerbaikan(updated);
+    await AsyncStorage.setItem('AURA_V3_PERBAIKAN', JSON.stringify(updated));
+    await kirimDenganKunci(() => hapusPerbaikanKeSheets(idPrb));
+  };
+
+  const kerjakanPerbaikanDariKaryawan = (tiket) => {
+    const lokTujuan = daftarLokasi.find(
+      (l) => String(l.id) === String(tiket.lokasiId) || String(l.nama) === String(tiket.lokasiNama)
+    );
+    if (!lokTujuan) {
+      Alert.alert('Cabang Tidak Ditemukan', 'Cabang pada laporan perbaikan ini tidak tersedia.');
+      return;
+    }
+    setTiketPerbaikanAktif(tiket);
+    setShiftTerpilihAwal(1);
+    setLokasiDipilih(lokTujuan);
   };
 
   const tambahLogAbsen = async (logBaru) => {
@@ -480,6 +528,9 @@ export default function App() {
         daftarKaryawan={daftarKaryawan}
         riwayatAbsen={riwayatAbsen}
         daftarLibur={daftarLibur}
+        daftarPerbaikan={daftarPerbaikan}
+        onSimpanPerbaikan={simpanAtauUpdatePerbaikan}
+        onHapusPerbaikan={hapusPerbaikan}
         pinAdmin={pinAdmin}
         bobotPoin={bobotPoin}
         waktuSekarang={waktuSekarang}
@@ -519,6 +570,10 @@ export default function App() {
         daftarKaryawan={daftarKaryawan}
         riwayatAbsen={riwayatAbsen}
         daftarLibur={daftarLibur}
+        daftarPerbaikan={daftarPerbaikan}
+        tiketPerbaikanAktif={tiketPerbaikanAktif}
+        onSimpanPerbaikan={simpanAtauUpdatePerbaikan}
+        onKerjakanPerbaikan={kerjakanPerbaikanDariKaryawan}
         bobotPoin={bobotPoin}
         waktuSekarang={waktuSekarang}
         jumlahAntreanOffline={jumlahAntreanOffline}
@@ -526,7 +581,7 @@ export default function App() {
         onAjukanResetAbsen={ajukanResetAbsenKaryawan}
         onAjukanBanyakLibur={ajukanBanyakLiburBaru}
         onAjukanHapusLibur={ajukanHapusLiburKaryawan}
-        onKembali={() => { setKaryawanAbsen(null); setLokasiDipilih(null); setShiftTerpilihAwal(1); }}
+        onKembali={() => { setKaryawanAbsen(null); setLokasiDipilih(null); setShiftTerpilihAwal(1); setTiketPerbaikanAktif(null); }}
       />
     );
   }
