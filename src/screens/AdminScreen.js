@@ -6,6 +6,7 @@ import {
 import { PanelCabangAdmin } from './AdminCabangDanSetting';
 import { PanelLiburAdmin, PanelKaryawanAdmin } from './AdminLiburDanKaryawan';
 import { PanelRaporAdmin, PanelPengaturanAdmin } from './AdminRaporDanExcel';
+import PanelPerbaikanToko from '../components/PanelPerbaikanToko';
 import { formatTanggalTampil, DEFAULT_BOBOT_POIN } from '../utils/absenHelper';
 
 export default function AdminScreen({
@@ -13,6 +14,9 @@ export default function AdminScreen({
   daftarKaryawan,
   riwayatAbsen,
   daftarLibur,
+  daftarPerbaikan = [],
+  onSimpanPerbaikan,
+  onHapusPerbaikan,
   pinAdmin,
   bobotPoin = DEFAULT_BOBOT_POIN,
   waktuSekarang,
@@ -41,7 +45,10 @@ export default function AdminScreen({
   const resetMenungguList = (riwayatAbsen || []).filter(
     (r) => r.statusReset === 'AJUKAN_RESET'
   );
-  const totalNotif = liburMenungguList.length + resetMenungguList.length;
+  const perbaikanMenungguCount = (daftarPerbaikan || []).filter(
+    (p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU'
+  ).length;
+  const totalNotif = liburMenungguList.length + resetMenungguList.length + perbaikanMenungguCount;
 
   useEffect(() => {
     const tanganiBack = () => {
@@ -192,6 +199,7 @@ export default function AdminScreen({
           {Array.of(
             { id: 'CABANG', label: '🏪 Cabang' },
             { id: 'LIBUR', label: `📅 Libur${liburMenungguList.length > 0 ? ` (${liburMenungguList.length})` : ''}` },
+            { id: 'PERBAIKAN', label: `🛠️ Perbaikan${perbaikanMenungguCount > 0 ? ` (${perbaikanMenungguCount})` : ''}` },
             { id: 'RAPOR', label: '🏆 Rapor' },
             { id: 'PENGATURAN', label: '⚙️ Pengaturan' }
           ).map((t) => (
@@ -307,6 +315,16 @@ export default function AdminScreen({
                   onSetujuiHapusLibur={(id) => onResponLibur(id, 'HAPUS_PERMANEN')}
                   onTolakHapusLibur={(id) => onResponLibur(id, 'DISETUJUI')}
                   onTambahLiburAdmin={onTambahLiburAdmin}
+                />
+              )}
+              {tab === 'PERBAIKAN' && (
+                <PanelPerbaikanToko
+                  modeAdmin={true}
+                  daftarLokasi={daftarLokasi}
+                  daftarPerbaikan={daftarPerbaikan}
+                  waktuSekarang={waktuSekarang}
+                  onTambahPerbaikan={onSimpanPerbaikan}
+                  onHapusPerbaikan={onHapusPerbaikan}
                 />
               )}
               {tab === 'RAPOR' && (
