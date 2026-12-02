@@ -411,7 +411,7 @@ export default function KaryawanScreen({
     : `⏰ Jadwal ${jadwalAktif.buka} - ${jadwalAktif.tutup}`;
 
   const wajibClosingRenovasi = modeTugas === 'RENOVASI' || adaRenovasiDiLokasiIni;
-  const isAutoClosingMode = modeTugas === 'CEK_STOK' || modeTugas === 'BANTUAN';
+  const isAutoClosingMode = isKantor || modeTugas === 'CEK_STOK' || modeTugas === 'BANTUAN';
   const mSkrgCek = waktuSekarang.getHours() * 60 + waktuSekarang.getMinutes();
   const mTutupCek = keMenit(jadwalAktif.tutup);
   const bolehJamClosing =
@@ -483,7 +483,7 @@ export default function KaryawanScreen({
             daftarPerbaikan={daftarPerbaikan}
             waktuSekarang={waktuSekarang}
             onTambahPerbaikan={onSimpanPerbaikan}
-            onKerjakanPerbaikan={onKerjakanPerbaikan}
+            onUpdatePerbaikan={onSimpanPerbaikan}
           />
         </ScrollView>
       ) : tabAktif === 'RAPOR' ? (
