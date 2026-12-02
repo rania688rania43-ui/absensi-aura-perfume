@@ -103,8 +103,16 @@ export default function App() {
       await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(cloud.karyawan));
     }
     if (Array.isArray(cloud.absen)) {
-      setRiwayatAbsen(cloud.absen);
-      await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(cloud.absen));
+      const idCloudSet = new Set(cloud.absen.map((c) => String(c.id)));
+      const batasBaruMs = Date.now() - 3 * 60 * 1000;
+      const lokalBelumMasukCloud = (riwayatAbsen || []).filter((lokItem) => {
+        if (idCloudSet.has(String(lokItem.id))) return false;
+        const tsId = Number(String(lokItem.id || '').split('-').at(1)) || 0;
+        return tsId > batasBaruMs;
+      });
+      const gabungAbsen = [...lokalBelumMasukCloud, ...cloud.absen];
+      setRiwayatAbsen(gabungAbsen);
+      await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(gabungAbsen));
     }
     if (Array.isArray(cloud.libur)) {
       setDaftarLibur(cloud.libur);
@@ -172,7 +180,7 @@ export default function App() {
     } finally {
       setTimeout(() => {
         sedangMenulisCloud.current = false;
-      }, 2500);
+      }, 5000);
     }
   };
 
