@@ -52,8 +52,8 @@ export async function kompresDanUploadFoto(uriLokal, namaFile) {
   if (String(uriLokal).startsWith('http')) return uriLokal;
   const hasilKompres = await ImageManipulator.manipulateAsync(
     uriLokal,
-    [{ resize: { width: 720 } }],
-    { compress: 0.55, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+    [{ resize: { width: 600 } }],
+    { compress: 0.4, format: ImageManipulator.SaveFormat.JPEG, base64: true }
   );
   if (!hasilKompres.base64) return '';
   const res = await postKeSheets({
