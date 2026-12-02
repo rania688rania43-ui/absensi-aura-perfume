@@ -95,6 +95,7 @@ export default function KaryawanScreen({
     (r) =>
       normalisasiTanggalStr(r.tanggal) === tglEfektifCek &&
       !r.modeRenovasi &&
+      (!isKantor || String(r.karyawanId) === String(karyawan.id)) &&
       (String(r.lokasiId) === String(lokasiAktif.id) ||
         String(r.namaLokasi || r.lokasiNama) === String(lokasiAktif.nama))
   );
