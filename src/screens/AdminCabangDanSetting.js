@@ -448,7 +448,19 @@ export function PanelCabangAdmin({
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody}>
+      <ScrollView contentContainerStyle={styles.scrollBody}>
         {[...daftarLokasi]
+          .filter((lok) => {
+            const isKantorLok = String(lok.tipe || '').toUpperCase() === 'KANTOR';
+            if (!isKantorLok) return true;
+            const adaLogKantor = (riwayatAbsen || []).some(
+              (r) =>
+                (String(r.lokasiId) === String(lok.id) ||
+                  String(r.namaLokasi || r.lokasiNama) === String(lok.nama)) &&
+                normalisasiTanggalStr(r.tanggal) === tglDipilih
+            );
+            return adaLogKantor;
+          })
           .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { numeric: true }))
           .map((lok) => {
           const st = getStatusCabang(lok);
