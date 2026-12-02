@@ -319,28 +319,31 @@ export default function App() {
     Alert.alert('Terkirim', 'Permintaan pembatalan jadwal libur telah dikirim ke Admin.');
   };
 
-  const tambahLiburLangsungAdmin = async (kry, lok, tglBaku) => {
-    const d = new Date(`${tglBaku}T12:00:00`);
-    const bulanTahunStr = !isNaN(d.getTime())
-      ? d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
-      : '';
-    const itemBaru = {
-      id: `LBR-ADM-${Date.now()}`,
-      karyawanId: kry.id,
-      karyawanNama: kry.nama,
-      namaKaryawan: kry.nama,
-      lokasiId: kry.lokasiId || '',
-      namaLokasiAsal: lok?.nama || kry.lokasiId || '-',
-      tanggalDiminta: tglBaku,
-      alasan: 'Diatur Admin',
-      bulanTahun: bulanTahunStr,
-      status: 'DISETUJUI',
-    };
-    const updated = [itemBaru, ...daftarLibur];
+  const tambahLiburLangsungAdmin = async (kry, lok, tglBakuAtauList) => {
+    const daftarTgl = Array.isArray(tglBakuAtauList) ? tglBakuAtauList : [tglBakuAtauList];
+    const itemBaruList = daftarTgl.map((tglBaku, idx) => {
+      const d = new Date(`${tglBaku}T12:00:00`);
+      const bulanTahunStr = !isNaN(d.getTime())
+        ? d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+        : '';
+      return {
+        id: `LBR-ADM-${Date.now()}-${idx}`,
+        karyawanId: kry.id,
+        karyawanNama: kry.nama,
+        namaKaryawan: kry.nama,
+        lokasiId: kry.lokasiId || '',
+        namaLokasiAsal: lok?.nama || kry.lokasiId || '-',
+        tanggalDiminta: tglBaku,
+        alasan: 'Diatur Admin',
+        bulanTahun: bulanTahunStr,
+        status: 'DISETUJUI',
+      };
+    });
+    const updated = [...itemBaruList, ...daftarLibur];
     setDaftarLibur(updated);
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(updated));
     await kirimDenganKunci(() => kirimLiburSajaKeSheets(updated));
-    Alert.alert('Tersimpan ✅', `Jadwal libur ${kry.nama} berhasil ditambahkan.`);
+    Alert.alert('Tersimpan ✅', `${itemBaruList.length} jadwal libur ${kry.nama} berhasil ditambahkan.`);
   };
   const ajukanResetAbsenKaryawan = async (idLog) => {
     let itemDiubah = null;
