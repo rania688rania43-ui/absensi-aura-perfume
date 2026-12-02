@@ -199,7 +199,7 @@ export default function KaryawanScreen({
       const jamSaatIni = new Date().toTimeString().slice(0, 5);
       const toleransiCabang = Number(lokasiAktif.toleransiTelat) || 0;
       const infoWaktu = modeRenovasi
-        ? { telatMenit: 0, statusTelat: 'BANTU RENOVASI', diLuarJam: false }
+        ? { telatMenit: 0, statusTelat: 'DINAS / TUGAS LAPANGAN', diLuarJam: false }
         : evaluasiWaktuAbsen(jenis, jamSaatIni, jadwalAktif.buka, jadwalAktif.tutup, toleransiCabang);
 
       const waktuAbsenObj = new Date();
@@ -211,7 +211,7 @@ export default function KaryawanScreen({
 
       const ketList = [];
       if (isShiftLembur) ketList.push('Shift 1 + Lembur');
-      if (modeRenovasi) ketList.push('Bantu Renovasi Toko');
+      if (modeRenovasi) ketList.push('Dinas / Tugas Lapangan');
       if (modePusat) ketList.push('Bantuan / Lintas Cabang');
 
       setDataSiapFoto({
@@ -232,7 +232,7 @@ export default function KaryawanScreen({
         modeRenovasi,
         telatMenit: infoWaktu.telatMenit,
         statusTelat: infoWaktu.statusTelat,
-        statusRadius: modeRenovasi ? `BANTU RENOVASI (${jarak}m)` : `DALAM RADIUS (${jarak}m)`,
+        statusRadius: modeRenovasi ? `DINAS / TUGAS LAPANGAN (${jarak}m)` : `DALAM RADIUS (${jarak}m)`,
         keterangan: ketList.join(' • '),
         fotoMejaRacik: isJenisBuka ? fotoKebersihan.mejaRacik : '',
         fotoEtalaseBibit: isJenisBuka ? fotoKebersihan.etalaseBibit : '',
@@ -365,9 +365,8 @@ export default function KaryawanScreen({
           </TouchableOpacity>
 
           <TouchableOpacity style={[styles.togglePusat, modeRenovasi && { backgroundColor: '#b45309', borderColor: '#b45309' }]} onPress={() => setModeRenovasi(!modeRenovasi)}>
-            <Text style={[styles.togglePusatText, modeRenovasi && { color: '#fff' }]}>{modeRenovasi ? '✓ Mode Bantu Renovasi Toko Aktif (Bebas Jam Operasional)' : '🛠️ Sedang Bantu Renovasi Toko?'}</Text>
+            <Text style={[styles.togglePusatText, modeRenovasi && { color: '#fff' }]}>{modeRenovasi ? '✓ Mode Dinas / Tugas Lapangan Aktif (Bebas Jam Operasional)' : '🚗 Dinas / Tugas Lapangan? (Renovasi, Cek Stok, Setoran, Belanja)'}</Text>
           </TouchableOpacity>
-
           {wajibFotoKebersihan && (
             <View style={styles.cleanCard}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
