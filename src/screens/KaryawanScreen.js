@@ -17,6 +17,7 @@ import {
   DEFAULT_BOBOT_POIN,
 } from '../utils/absenHelper';
 import KameraAbsen from '../components/KameraAbsen';
+import PanelPerbaikanToko from '../components/PanelPerbaikanToko';
 import JadwalLiburKaryawan from '../../JadwalLiburKaryawan';
 import { PanelRaporAdmin } from './AdminRaporDanExcel';
 
@@ -35,6 +36,10 @@ export default function KaryawanScreen({
   daftarKaryawan = [],
   riwayatAbsen,
   daftarLibur,
+  daftarPerbaikan = [],
+  tiketPerbaikanAktif = null,
+  onSimpanPerbaikan,
+  onKerjakanPerbaikan,
   bobotPoin = DEFAULT_BOBOT_POIN,
   waktuSekarang,
   jumlahAntreanOffline = 0,
@@ -69,7 +74,11 @@ export default function KaryawanScreen({
 
   useEffect(() => {
     setFotoKebersihan({ mejaRacik: '', etalaseBibit: '', ruangTengah: '', ruangCustomer: '' });
-  }, [lokasiAktif?.id, shiftAwal]);
+    if (tiketPerbaikanAktif && String(tiketPerbaikanAktif.lokasiId) === String(lokasiAktif?.id)) {
+      setModeTugas('RENOVASI');
+      setTabAktif('ABSEN');
+    }
+  }, [lokasiAktif?.id, shiftAwal, tiketPerbaikanAktif?.id]);
 
   const tombolKeluar = onKembali || onKeluar || (() => {});
   const simpanAbsen = onTambahAbsen || onSimpanAbsen;
@@ -328,9 +337,33 @@ export default function KaryawanScreen({
     };
     setDataSiapFoto(null);
     if (simpanAbsen) simpanAbsen(payload);
+
+    if (onSimpanPerbaikan && (payload.modeRenovasi || tiketPerbaikanAktif)) {
+      const tiketCocok =
+        tiketPerbaikanAktif ||
+        (daftarPerbaikan || []).find(
+          (p) =>
+            p.status !== 'SELESAI' &&
+            (String(p.lokasiId) === String(lokasiAktif.id) || String(p.lokasiNama) === String(lokasiAktif.nama))
+        );
+      if (tiketCocok) {
+        const isMasuk = payload.jenis === 'BUKA TOKO' || payload.jenis === 'MASUK KANTOR';
+        onSimpanPerbaikan({
+          ...tiketCocok,
+          status: isMasuk ? 'DIKERJAKAN' : 'SELESAI',
+          teknisiId: String(karyawan.id),
+          teknisiNama: karyawan.nama,
+          tanggalSelesai: isMasuk ? tiketCocok.tanggalSelesai : payload.tanggal,
+          jamSelesai: isMasuk ? tiketCocok.jamSelesai : payload.jam,
+          catatanSelesai: isMasuk ? tiketCocok.catatanSelesai : (catatanRenovasi.trim() || 'Perbaikan selesai'),
+          fotoSesudahUri: isMasuk ? tiketCocok.fotoSesudahUri : fotoTokoUri,
+        });
+      }
+    }
+
     Alert.alert(
       'Absen Berhasil ✅',
-      'Catatan & 6 foto tersimpan di HP dan sedang dikirim ke Google di latar belakang.'
+      'Catatan & foto tersimpan di HP dan sedang dikirim ke Google di latar belakang.'
     );
   };
 
@@ -419,7 +452,19 @@ export default function KaryawanScreen({
         </View>
       </View>
       <View style={styles.subTabBar}>
-        {Array.of(['ABSEN', '📸 Absen'], ['LIBUR', '📅 Libur'], ['RAPOR', '🏆 Rapor']).map(([kode, lbl]) => (
+        {Array.of(
+          ['ABSEN', '📸 Absen'],
+          ['LIBUR', '📅 Libur'],
+          [
+            'PERBAIKAN',
+            `🛠️ Perbaikan${
+              (daftarPerbaikan || []).filter((p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU').length > 0
+                ? ` (${(daftarPerbaikan || []).filter((p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU').length})`
+                : ''
+            }`,
+          ],
+          ['RAPOR', '🏆 Rapor']
+        ).map(([kode, lbl]) => (
           <TouchableOpacity key={kode} style={[styles.subTabBtn, tabAktif === kode && styles.subTabBtnAktif]} onPress={() => setTabAktif(kode)}>
             <Text style={[styles.subTabText, tabAktif === kode && styles.subTabTextAktif]}>{lbl}</Text>
           </TouchableOpacity>
@@ -428,6 +473,19 @@ export default function KaryawanScreen({
 
       {tabAktif === 'LIBUR' ? (
         <JadwalLiburKaryawan karyawanAktif={karyawan} daftarLokasi={daftarLokasi} daftarLibur={daftarLibur} waktuSekarang={waktuSekarang} onAjukanBanyakLibur={onAjukanBanyakLibur} onAjukanHapusLibur={onAjukanHapusLibur} />
+      ) : tabAktif === 'PERBAIKAN' ? (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <PanelPerbaikanToko
+            modeAdmin={false}
+            karyawanAktif={karyawan}
+            lokasiAktif={lokasiAktif}
+            daftarLokasi={daftarLokasi}
+            daftarPerbaikan={daftarPerbaikan}
+            waktuSekarang={waktuSekarang}
+            onTambahPerbaikan={onSimpanPerbaikan}
+            onKerjakanPerbaikan={onKerjakanPerbaikan}
+          />
+        </ScrollView>
       ) : tabAktif === 'RAPOR' ? (
         <ScrollView contentContainerStyle={styles.scroll}>
           <PanelRaporAdmin daftarKaryawan={daftarKaryawan} daftarLokasi={daftarLokasi} riwayatAbsen={riwayatAbsen} daftarLibur={daftarLibur} bobotPoin={bobotPoin} karyawanLoginId={karyawan.id} />
