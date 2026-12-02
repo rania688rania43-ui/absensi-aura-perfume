@@ -255,13 +255,11 @@ export default function KaryawanScreen({
       fotoWajahUri,
     };
     setDataSiapFoto(null);
-    setSedangKirim(true);
-    try {
-      if (simpanAbsen) await simpanAbsen(payload);
-      Alert.alert('Absen Berhasil ✅', 'Foto & catatan absen tersimpan (otomatis dikirim ke catatan Google).');
-    } finally {
-      setSedangKirim(false);
-    }
+    if (simpanAbsen) simpanAbsen(payload);
+    Alert.alert(
+      'Absen Berhasil ✅',
+      'Catatan & 6 foto tersimpan di HP dan sedang dikirim ke Google di latar belakang.'
+    );
   };
 
   const konfirmasiAjukanReset = (item) => {
