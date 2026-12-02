@@ -2,8 +2,9 @@ import React, { useState, useRef } from 'react';
 import {
   StyleSheet, Text, View, TouchableOpacity, ScrollView, Image, Modal, TextInput, Alert
 } from 'react-native';
+import * as Location from 'expo-location';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { formatTanggalBaku, formatTanggalTampil } from '../utils/absenHelper';
+import { hitungJarakMeter, formatTanggalBaku, formatTanggalTampil } from '../utils/absenHelper';
 
 export default function PanelPerbaikanToko({
   modeAdmin = false,
@@ -13,9 +14,14 @@ export default function PanelPerbaikanToko({
   daftarPerbaikan = [],
   waktuSekarang = new Date(),
   onTambahPerbaikan,
+  onUpdatePerbaikan,
   onHapusPerbaikan,
-  onKerjakanPerbaikan,
 }) {
+  const [tiketSelesaiModal, setTiketSelesaiModal] = useState(null);
+  const [catatanHasil, setCatatanHasil] = useState('');
+  const [fotoSesudahUri, setFotoSesudahUri] = useState('');
+  const [modeKameraSesudah, setModeKameraSesudah] = useState(false);
+  const [sedangCekLokasi, setSedangCekLokasi] = useState(false);
   const [filterStatus, setFilterStatus] = useState('AKTIF');
   const [modalForm, setModalForm] = useState(false);
   const [judulRusak, setJudulRusak] = useState('');
@@ -29,14 +35,15 @@ export default function PanelPerbaikanToko({
   const [izinKamera, mintaIzinKamera] = useCameraPermissions();
   const kameraRef = useRef(null);
 
-  const bukaKameraRusak = async () => {
+  const bukaKameraRusak = async (untukSesudah = false) => {
     if (!izinKamera?.granted) {
       const res = await mintaIzinKamera();
       if (!res?.granted) {
-        Alert.alert('Izin Kamera Ditolak', 'Aktifkan izin kamera untuk memotret kerusakan toko.');
+        Alert.alert('Izin Kamera Ditolak', 'Aktifkan izin kamera untuk memotret.');
         return;
       }
     }
+    setModeKameraSesudah(untukSesudah);
     setKameraTerbuka(true);
   };
 
@@ -45,12 +52,85 @@ export default function PanelPerbaikanToko({
     try {
       const hasil = await kameraRef.current.takePictureAsync({ quality: 0.45 });
       if (hasil?.uri) {
-        setFotoSebelumUri(hasil.uri);
+        if (modeKameraSesudah) setFotoSesudahUri(hasil.uri);
+        else setFotoSebelumUri(hasil.uri);
         setKameraTerbuka(false);
       }
     } catch (e) {
       Alert.alert('Gagal Memotret', 'Silakan coba ketuk tombol potret sekali lagi.');
     }
+  };
+
+  const ambilKerjaanIni = (item) => {
+    if (!onUpdatePerbaikan || !karyawanAktif) return;
+    onUpdatePerbaikan({
+      ...item,
+      status: 'DIKERJAKAN',
+      teknisiId: String(karyawanAktif.id),
+      teknisiNama: karyawanAktif.nama,
+    });
+    Alert.alert('Kerjaan Diambil 🔧', `Tiket "${item.judul}" (${item.lokasiNama}) sedang Anda kerjakan.`);
+  };
+
+  const mulaiSelesaikanTiket = async (item) => {
+    const lokToko = daftarLokasi.find(
+      (l) => String(l.id) === String(item.lokasiId) || String(l.nama) === String(item.lokasiNama)
+    );
+    const latToko = Number(lokToko?.latitude ?? 0);
+    const lngToko = Number(lokToko?.longitude ?? 0);
+    if (latToko !== 0 || lngToko !== 0) {
+      setSedangCekLokasi(true);
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          setSedangCekLokasi(false);
+          Alert.alert('Izin GPS Ditolak', 'Aktifkan izin GPS untuk menyelesaikan perbaikan di toko.');
+          return;
+        }
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        const jarak = hitungJarakMeter(pos.coords.latitude, pos.coords.longitude, latToko, lngToko);
+        const batas = Number(lokToko?.radiusMeter) || 50;
+        setSedangCekLokasi(false);
+        if (jarak > batas) {
+          Alert.alert(
+            'Harus di Lokasi Toko',
+            `Anda berada ${jarak}m dari ${item.lokasiNama} (maks ${batas}m). Mendekatlah ke toko untuk foto hasil perbaikan.`
+          );
+          return;
+        }
+      } catch (e) {
+        setSedangCekLokasi(false);
+        Alert.alert('GPS Tidak Terbaca', 'Pastikan GPS aktif lalu coba lagi.');
+        return;
+      }
+    }
+    setCatatanHasil('');
+    setFotoSesudahUri('');
+    setTiketSelesaiModal(item);
+  };
+
+  const kirimPenyelesaianTiket = () => {
+    if (!tiketSelesaiModal || !onUpdatePerbaikan) return;
+    if (!catatanHasil.trim()) {
+      Alert.alert('Catatan Wajib Diisi', 'Tuliskan hasil perbaikan yang telah dikerjakan.');
+      return;
+    }
+    if (!fotoSesudahUri) {
+      Alert.alert('Foto Sesudah Wajib', 'Ambil foto hasil akhir setelah diperbaiki.');
+      return;
+    }
+    onUpdatePerbaikan({
+      ...tiketSelesaiModal,
+      status: 'SELESAI',
+      teknisiId: String(karyawanAktif?.id || ''),
+      teknisiNama: karyawanAktif?.nama || 'Tim Lapangan',
+      tanggalSelesai: formatTanggalBaku(waktuSekarang),
+      jamSelesai: waktuSekarang.toTimeString().slice(0, 5),
+      catatanSelesai: catatanHasil.trim(),
+      fotoSesudahUri,
+    });
+    setTiketSelesaiModal(null);
+    Alert.alert('Perbaikan Selesai ✅', 'Foto sesudah & catatan terkirim! Poin perbaikan otomatis ditambahkan.');
   };
 
   const bukaModalPengajuan = () => {
@@ -241,15 +321,20 @@ export default function PanelPerbaikanToko({
               )}
 
               <View style={styles.actionRow}>
-                {!modeAdmin && stUpper !== 'SELESAI' && onKerjakanPerbaikan && (
+                {!modeAdmin && stUpper === 'MENUNGGU' && (
+                  <TouchableOpacity style={[styles.btnKerjakan, { backgroundColor: '#2563eb' }]} onPress={() => ambilKerjaanIni(item)}>
+                    <Text style={styles.btnKerjakanText}>🔧 Ambil Kerjaan Ini</Text>
+                  </TouchableOpacity>
+                )}
+
+                {!modeAdmin && stUpper !== 'SELESAI' && (
                   <TouchableOpacity
                     style={styles.btnKerjakan}
-                    onPress={() => onKerjakanPerbaikan(item)}
+                    disabled={sedangCekLokasi}
+                    onPress={() => mulaiSelesaikanTiket(item)}
                   >
                     <Text style={styles.btnKerjakanText}>
-                      {stUpper === 'DIKERJAKAN'
-                        ? '🔒 Lanjut Closing Perbaikan di Toko Ini →'
-                        : '🛠️ Kerjakan Perbaikan Ini (Absen Renovasi) →'}
+                      {sedangCekLokasi ? '⏳ Cek Lokasi...' : '✅ Selesaikan Perbaikan (Foto Sesudah)'}
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -362,12 +447,51 @@ export default function PanelPerbaikanToko({
           </View>
         </View>
       </Modal>
+      <Modal visible={!!tiketSelesaiModal} transparent animationType="slide" onRequestClose={() => setTiketSelesaiModal(null)}>
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <ScrollView>
+              <Text style={styles.modalTitle}>✅ Selesaikan Perbaikan: {tiketSelesaiModal?.lokasiNama}</Text>
+              <Text style={styles.label}>CATATAN HASIL PERBAIKAN:</Text>
+              <TextInput
+                style={[styles.input, { minHeight: 75, textAlignVertical: 'top' }]}
+                placeholder="Contoh: Lampu sorot sudah diganti baru dan menyala normal..."
+                multiline
+                value={catatanHasil}
+                onChangeText={setCatatanHasil}
+              />
+              <Text style={styles.label}>FOTO HASIL AKHIR (SESUDAH DIPERBAIKI):</Text>
+              {fotoSesudahUri ? (
+                <View style={{ marginBottom: 10 }}>
+                  <Image source={{ uri: fotoSesudahUri }} style={{ width: '100%', height: 160, borderRadius: 10 }} />
+                  <TouchableOpacity style={styles.btnFotoUlang} onPress={() => bukaKameraRusak(true)}>
+                    <Text style={styles.btnFotoUlangText}>📸 Foto Ulang Hasil Akhir</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <TouchableOpacity style={styles.btnAmbilFoto} onPress={() => bukaKameraRusak(true)}>
+                  <Text style={styles.btnAmbilFotoText}>📸 Ambil Foto Sesudah Diperbaiki</Text>
+                </TouchableOpacity>
+              )}
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <TouchableOpacity style={{ flex: 1, backgroundColor: '#e9dfd4', padding: 12, borderRadius: 10 }} onPress={() => setTiketSelesaiModal(null)}>
+                  <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#2c2520' }}>Batal</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={{ flex: 1, backgroundColor: '#15803d', padding: 12, borderRadius: 10 }} onPress={kirimPenyelesaianTiket}>
+                  <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#fff' }}>Simpan Selesai ✅</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={kameraTerbuka} animationType="slide" onRequestClose={() => setKameraTerbuka(false)}>
         <View style={{ flex: 1, backgroundColor: '#000' }}>
           <CameraView ref={kameraRef} style={{ flex: 1 }} facing="back" />
           <View style={{ position: 'absolute', top: 44, left: 16, right: 16, backgroundColor: 'rgba(0,0,0,0.7)', padding: 12, borderRadius: 10 }}>
             <Text style={{ color: '#f5d08a', fontWeight: 'bold', fontSize: 15, textAlign: 'center' }}>
-              📸 Foto Kondisi Rusak (Sebelum Perbaikan)
+              {modeKameraSesudah ? '✅ Foto Hasil Akhir (Sesudah Perbaikan)' : '📸 Foto Kondisi Rusak (Sebelum Perbaikan)'}
             </Text>
           </View>
           <View style={{ position: 'absolute', bottom: 32, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
