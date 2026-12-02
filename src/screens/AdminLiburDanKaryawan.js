@@ -51,6 +51,15 @@ export function PanelLiburAdmin({
 
   const itemTglAktif = tglTerpilih ? liburDiTanggal(tglTerpilih) : [];
   const kryAktifList = (daftarKaryawan || []).filter((k) => k.status !== 'RESIGN');
+  const prefixBlnAdmin = `${tahun}-${String(bulanIdx + 1).padStart(2, '0')}`;
+  const liburBulanIniAdmin = liburValid
+    .filter((l) => normalisasiTanggalStr(l.tanggalDiminta || l.tanggal).startsWith(prefixBlnAdmin))
+    .sort((a, b) =>
+      normalisasiTanggalStr(a.tanggalDiminta || a.tanggal).localeCompare(
+        normalisasiTanggalStr(b.tanggalDiminta || b.tanggal)
+      )
+    );
+
   return (
     <View>
       <View style={styles.card}>
@@ -190,6 +199,45 @@ export function PanelLiburAdmin({
           )}
         </View>
       )}
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>
+          👥 Rincian Karyawan Libur — {NAMA_BULAN_ID[bulanIdx]} {tahun} ({liburBulanIniAdmin.length})
+        </Text>
+        <Text style={[styles.descSmall, { marginBottom: 8 }]}>
+          Ketuk tanggal pada kalender di atas untuk kelola persetujuan, atau gulir daftar di bawah ini:
+        </Text>
+        <ScrollView style={{ maxHeight: 280 }} nestedScrollEnabled={true}>
+          {liburBulanIniAdmin.length === 0 ? (
+            <Text style={styles.descSmall}>Belum ada jadwal libur pada bulan ini.</Text>
+          ) : (
+            liburBulanIniAdmin.map((l) => {
+              const tglBakuItem = normalisasiTanggalStr(l.tanggalDiminta || l.tanggal);
+              const namaKry = l.karyawanNama || l.namaKaryawan || 'Karyawan';
+              const lokAsal = l.namaLokasiAsal || l.namaLokasi || l.lokasiId || '-';
+              const warnaSt =
+                l.status === 'DISETUJUI' ? '#27ae60' : l.status === 'AJUKAN HAPUS' ? '#c0392b' : '#f39c12';
+              return (
+                <TouchableOpacity
+                  key={`rekap-${l.id}`}
+                  style={[styles.itemBox, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+                  onPress={() => setTglTerpilih(tglBakuItem)}
+                >
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={styles.valueBold}>
+                      📅 {formatTanggalTampil(tglBakuItem)} • {namaKry}
+                    </Text>
+                    <Text style={styles.descSmall}>🏪 {lokAsal}</Text>
+                  </View>
+                  <View style={[styles.chipBtn, { backgroundColor: warnaSt }]}>
+                    <Text style={styles.chipText}>{l.status}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
+        </ScrollView>
+      </View>
     </View>
   );
 }
