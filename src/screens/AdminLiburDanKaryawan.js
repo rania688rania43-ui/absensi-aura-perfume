@@ -25,6 +25,10 @@ export function PanelLiburAdmin({
   const [bulanIdx, setBulanIdx] = useState(skr.getMonth());
   const [tahun, setTahun] = useState(skr.getFullYear());
   const [tglTerpilih, setTglTerpilih] = useState(null);
+  const [modalAturPerOrang, setModalAturPerOrang] = useState(false);
+  const [kryTerpilih, setKryTerpilih] = useState(null);
+  const [tglBanyakList, setTglBanyakList] = useState([]);
+  const [cariKryTeks, setCariKryTeks] = useState('');
 
   const gantiBulan = (arah) => {
     let bBaru = bulanIdx + arah;
@@ -60,24 +64,58 @@ export function PanelLiburAdmin({
       )
     );
 
-  return (
-    <View>
-      <View style={styles.card}>
-        <View style={styles.rowBetween}>
-          <TouchableOpacity style={styles.navBtn} onPress={() => gantiBulan(-1)}>
-            <Text style={styles.navBtnText}>◀</Text>
-          </TouchableOpacity>
-          <Text style={styles.sectionTitle}>📅 {NAMA_BULAN_ID[bulanIdx]} {tahun}</Text>
-          <TouchableOpacity style={styles.navBtn} onPress={() => gantiBulan(1)}>
-            <Text style={styles.navBtnText}>▶</Text>
-          </TouchableOpacity>
-        </View>
+  const konfirmasiBatalkanLiburAdmin = (item) => {
+    const namaKry = item.karyawanNama || item.namaKaryawan || 'Karyawan';
+    const tglLbl = formatTanggalTampil(item.tanggalDiminta || item.tanggal);
+    Alert.alert(
+      'Konfirmasi Batalkan Libur',
+      `Yakin ingin menghapus/membatalkan jadwal libur ${namaKry} pada tanggal ${tglLbl}?`,
+      [
+        { text: 'Tidak', style: 'cancel' },
+        { text: 'Ya, Batalkan', style: 'destructive', onPress: () => onSetujuiHapusLibur(item.id) },
+      ]
+    );
+  };
 
-        <View style={styles.legendRow}>
-          <Text style={styles.legendText}>🟢 Disetujui</Text>
-          <Text style={styles.legendText}>🟠 Menunggu</Text>
-          <Text style={styles.legendText}>🔴 Minta Batal</Text>
-        </View>
+  const toggleTglBanyak = (tglStr) => {
+    if (tglBanyakList.includes(tglStr)) {
+      setTglBanyakList(tglBanyakList.filter((t) => t !== tglStr));
+    } else {
+      setTglBanyakList([...tglBanyakList, tglStr]);
+    }
+  };
+
+  const simpanJadwalPerKaryawan = () => {
+    if (!kryTerpilih) {
+      Alert.alert('Pilih Karyawan', 'Pilih nama karyawan terlebih dahulu.');
+      return;
+    }
+    if (tglBanyakList.length === 0) {
+      Alert.alert('Pilih Tanggal', 'Ketuk minimal 1 tanggal pada kalender.');
+      return;
+    }
+    const lok = (daftarLokasi || []).find((l) => String(l.id) === String(kryTerpilih.lokasiId));
+    if (onTambahLiburAdmin) {
+      onTambahLiburAdmin(kryTerpilih, lok, tglBanyakList);
+    }
+    setModalAturPerOrang(false);
+    setKryTerpilih(null);
+    setTglBanyakList([]);
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={styles.stickyTopAdmin}>
+        <View style={[styles.card, { marginBottom: 0, padding: 10 }]}>
+          <View style={styles.rowBetween}>
+            <TouchableOpacity style={styles.navBtn} onPress={() => gantiBulan(-1)}>
+              <Text style={styles.navBtnText}>◀</Text>
+            </TouchableOpacity>
+            <Text style={styles.sectionTitle}>📅 {NAMA_BULAN_ID[bulanIdx]} {tahun}</Text>
+            <TouchableOpacity style={styles.navBtn} onPress={() => gantiBulan(1)}>
+              <Text style={styles.navBtnText}>▶</Text>
+            </TouchableOpacity>
+          </View>
 
         <View style={styles.weekHeader}>
           {HARI_MINGGU_ID.map((h) => (
@@ -241,6 +279,244 @@ export function PanelLiburAdmin({
     </View>
   );
 }
+        <View style={styles.calGrid}>
+          {selKalender.map((sel, idx) => {
+            if (!sel) return <View key={`empty-${idx}`} style={styles.dayCellEmpty} />;
+            const listDiHari = liburDiTanggal(sel.tglStr);
+            const dipilih = tglTerpilih === sel.tglStr;
+            return (
+              <TouchableOpacity
+                key={sel.tglStr}
+                style={[styles.dayCell, dipilih && { borderColor: '#8c6239', borderWidth: 1.5, backgroundColor: '#faf6f0' }]}
+                onPress={() => setTglTerpilih(sel.tglStr)}
+              >
+                <Text style={styles.dayNum}>{sel.hari}</Text>
+                <View style={styles.dotRowAdmin}>
+                  {listDiHari.slice(0, 5).map((item) => (
+                    <View
+                      key={item.id}
+                      style={[
+                        styles.calDotAdmin,
+                        {
+                          backgroundColor:
+                            item.status === 'DISETUJUI'
+                              ? '#2980b9'
+                              : item.status === 'AJUKAN HAPUS'
+                              ? '#c0392b'
+                              : '#f1c40f',
+                        },
+                      ]}
+                    />
+                  ))}
+                  {listDiHari.length > 5 && <Text style={styles.plusDot}>+</Text>}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {onTambahLiburAdmin && (
+          <TouchableOpacity
+            style={styles.btnAturPerOrang}
+            onPress={() => {
+              setKryTerpilih(null);
+              setTglBanyakList([]);
+              setCariKryTeks('');
+              setModalAturPerOrang(true);
+            }}
+          >
+            <Text style={styles.btnAturPerOrangText}>📅 + Atur Jadwal Libur per Karyawan</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+      </View>
+
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingBottom: 60 }}>
+        {liburBulanIniAdmin.length === 0 ? (
+          <Text style={[styles.descSmall, { textAlign: 'center', marginTop: 14 }]}>
+            Belum ada jadwal libur pada bulan ini.
+          </Text>
+        ) : (
+          liburBulanIniAdmin.map((l) => {
+            const tglBakuItem = normalisasiTanggalStr(l.tanggalDiminta || l.tanggal);
+            const angkaTgl = tglBakuItem.split('-').at(2) || tglBakuItem;
+            const namaKry = l.karyawanNama || l.namaKaryawan || 'Karyawan';
+            const warnaSt =
+              l.status === 'DISETUJUI' ? '#27ae60' : l.status === 'AJUKAN HAPUS' ? '#c0392b' : '#f39c12';
+            return (
+              <View
+                key={`rekap-${l.id}`}
+                style={[styles.itemBox, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 }]}
+              >
+                <Text style={styles.valueBold} numberOfLines={1}>
+                  {angkaTgl} • {namaKry}
+                </Text>
+                <View style={[styles.chipBtn, { backgroundColor: warnaSt, paddingVertical: 4, paddingHorizontal: 8 }]}>
+                  <Text style={[styles.chipText, { fontSize: 10 }]}>{l.status}</Text>
+                </View>
+              </View>
+            );
+          })
+        )}
+      </ScrollView>
+      <Modal visible={!!tglTerpilih} transparent animationType="fade" onRequestClose={() => setTglTerpilih(null)}>
+        <View style={styles.modalBg}>
+          <View style={[styles.modalCard, { maxHeight: '85%' }]}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.sectionTitle}>📌 Libur Tanggal {tglTerpilih ? formatTanggalTampil(tglTerpilih) : ''}</Text>
+              <TouchableOpacity style={styles.btnTutupPop} onPress={() => setTglTerpilih(null)}>
+                <Text style={styles.closeText}>Tutup ✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView>
+              {itemTglAktif.length === 0 ? (
+                <Text style={styles.descSmall}>Belum ada karyawan libur pada tanggal ini.</Text>
+              ) : (
+                itemTglAktif.map((l) => {
+                  const namaKry = l.karyawanNama || l.namaKaryawan || 'Karyawan';
+                  const lokAsal = l.namaLokasiAsal || l.namaLokasi || l.lokasiId || '-';
+                  return (
+                    <View key={l.id} style={styles.itemBox}>
+                      <Text style={styles.valueBold}>{namaKry} ({lokAsal})</Text>
+                      <Text style={styles.descSmall}>Status: {l.status}</Text>
+                      <View style={styles.rowBtn}>
+                        {l.status === 'MENUNGGU' && (
+                          <>
+                            <TouchableOpacity style={[styles.chipBtn, { backgroundColor: '#27ae60' }]} onPress={() => onSetujuiLibur(l.id)}>
+                              <Text style={styles.chipText}>✅ Setujui</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={[styles.chipBtn, { backgroundColor: '#c0392b' }]} onPress={() => onTolakLibur(l.id)}>
+                              <Text style={styles.chipText}>❌ Tolak</Text>
+                            </TouchableOpacity>
+                          </>
+                        )}
+                        {l.status === 'AJUKAN HAPUS' && (
+                          <>
+                            <TouchableOpacity style={[styles.chipBtn, { backgroundColor: '#c0392b' }]} onPress={() => konfirmasiBatalkanLiburAdmin(l)}>
+                              <Text style={styles.chipText}>✅ Setujui Batal</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={[styles.chipBtn, { backgroundColor: '#7f8c8d' }]} onPress={() => onTolakHapusLibur(l.id)}>
+                              <Text style={styles.chipText}>Tetap Libur</Text>
+                            </TouchableOpacity>
+                          </>
+                        )}
+                        {l.status === 'DISETUJUI' && (
+                          <TouchableOpacity style={[styles.chipBtn, { backgroundColor: '#c0392b' }]} onPress={() => konfirmasiBatalkanLiburAdmin(l)}>
+                            <Text style={styles.chipText}>🗑️ Batalkan Libur Ini</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={modalAturPerOrang} transparent animationType="fade" onRequestClose={() => setModalAturPerOrang(false)}>
+        <View style={styles.modalBg}>
+          <View style={[styles.modalCard, { maxHeight: '90%' }]}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.sectionTitle}>📅 Atur Libur per Karyawan</Text>
+              <TouchableOpacity style={styles.btnTutupPop} onPress={() => setModalAturPerOrang(false)}>
+                <Text style={styles.closeText}>Tutup ✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            {!kryTerpilih ? (
+              <View>
+                <Text style={styles.descSmall}>1. Pilih nama karyawan terlebih dahulu:</Text>
+                <TextInput
+                  style={[styles.input, { marginTop: 6 }]}
+                  placeholder="🔍 Ketik nama karyawan..."
+                  value={cariKryTeks}
+                  onChangeText={setCariKryTeks}
+                />
+                <ScrollView style={{ maxHeight: 320 }}>
+                  {kryAktifList
+                    .filter((k) => String(k.nama || '').toLowerCase().includes(cariKryTeks.toLowerCase()))
+                    .map((k) => {
+                      const lok = (daftarLokasi || []).find((l) => String(l.id) === String(k.lokasiId));
+                      return (
+                        <TouchableOpacity
+                          key={k.id}
+                          style={styles.popupItem}
+                          onPress={() => {
+                            setKryTerpilih(k);
+                            setTglBanyakList([]);
+                          }}
+                        >
+                          <Text style={styles.popupItemText}>👤 {k.nama}</Text>
+                          <Text style={styles.descSmall}>🏪 {lok?.nama || k.lokasiId || '-'}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                </ScrollView>
+              </View>
+            ) : (
+              <View>
+                <View style={[styles.rowBetween, { backgroundColor: '#faf6f0', padding: 8, borderRadius: 8, marginBottom: 8 }]}>
+                  <Text style={styles.valueBold}>👤 {kryTerpilih.nama}</Text>
+                  <TouchableOpacity onPress={() => setKryTerpilih(null)}>
+                    <Text style={{ color: '#8c6239', fontWeight: 'bold', fontSize: 11 }}>Ganti Orang ✎</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.rowBetween}>
+                  <TouchableOpacity style={styles.navBtn} onPress={() => gantiBulan(-1)}>
+                    <Text style={styles.navBtnText}>◀</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.sectionTitle}>{NAMA_BULAN_ID[bulanIdx]} {tahun}</Text>
+                  <TouchableOpacity style={styles.navBtn} onPress={() => gantiBulan(1)}>
+                    <Text style={styles.navBtnText}>▶</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.calGrid}>
+                  {selKalender.map((sel, idx) => {
+                    if (!sel) return <View key={`pe-${idx}`} style={styles.dayCellEmpty} />;
+                    const sudahLiburDia = liburValid.some(
+                      (x) =>
+                        String(x.karyawanId) === String(kryTerpilih.id) &&
+                        normalisasiTanggalStr(x.tanggalDiminta || x.tanggal) === sel.tglStr
+                    );
+                    const terpilihBaru = tglBanyakList.includes(sel.tglStr);
+                    return (
+                      <TouchableOpacity
+                        key={`p-${sel.tglStr}`}
+                        disabled={sudahLiburDia}
+                        style={[
+                          styles.dayCell,
+                          sudahLiburDia && { backgroundColor: '#e2e8f0', opacity: 0.6 },
+                          terpilihBaru && { backgroundColor: '#8c6239', borderColor: '#8c6239' },
+                        ]}
+                        onPress={() => toggleTglBanyak(sel.tglStr)}
+                      >
+                        <Text style={[styles.dayNum, terpilihBaru && { color: '#fff' }]}>{sel.hari}</Text>
+                        {sudahLiburDia && <Text style={{ fontSize: 7, color: '#475569' }}>Ada</Text>}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.btnAturPerOrang, { backgroundColor: '#27ae60', marginTop: 12 }]}
+                  onPress={simpanJadwalPerKaryawan}
+                >
+                  <Text style={styles.btnAturPerOrangText}>
+                    💾 Simpan {tglBanyakList.length} Tanggal Libur ({kryTerpilih.nama})
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
 export function PanelKaryawanAdmin({
   daftarKaryawan,
   daftarLokasi,
