@@ -86,52 +86,59 @@ export async function ambilJumlahAntreanOffline() {
   }
 }
 export async function kirimLogAbsenDenganAntrean(logBaru) {
+  let logBerjalan = { ...logBaru };
   try {
-    const ts = Date.now();
-    const prefixNama = `${logBaru.lokasiId}_${logBaru.karyawanId || 'KRY'}_${ts}`;
-    const urlToko = await kompresDanUploadFoto(
-      logBaru.fotoTokoUri || logBaru.fotoUri,
-      `toko_${prefixNama}.jpg`
-    );
-    const urlWajah = await kompresDanUploadFoto(
-      logBaru.fotoWajahUri,
-      `wajah_${prefixNama}.jpg`
-    );
-    const urlMejaRacik = logBaru.fotoMejaRacik
-      ? await kompresDanUploadFoto(logBaru.fotoMejaRacik, `bersih_meja_${prefixNama}.jpg`)
-      : '';
-    const urlEtalaseBibit = logBaru.fotoEtalaseBibit
-      ? await kompresDanUploadFoto(logBaru.fotoEtalaseBibit, `bersih_etalase_${prefixNama}.jpg`)
-      : '';
-    const urlRuangTengah = logBaru.fotoRuangTengah
-      ? await kompresDanUploadFoto(logBaru.fotoRuangTengah, `bersih_tengah_${prefixNama}.jpg`)
-      : '';
-    const urlRuangCustomer = logBaru.fotoRuangCustomer
-      ? await kompresDanUploadFoto(logBaru.fotoRuangCustomer, `bersih_customer_${prefixNama}.jpg`)
-      : '';
-
-    const logSiapKirim = {
-      ...logBaru,
-      fotoTokoUri: urlToko || logBaru.fotoTokoUri || logBaru.fotoUri || '',
-      fotoWajahUri: urlWajah || logBaru.fotoWajahUri || '',
-      fotoMejaRacik: urlMejaRacik || logBaru.fotoMejaRacik || '',
-      fotoEtalaseBibit: urlEtalaseBibit || logBaru.fotoEtalaseBibit || '',
-      fotoRuangTengah: urlRuangTengah || logBaru.fotoRuangTengah || '',
-      fotoRuangCustomer: urlRuangCustomer || logBaru.fotoRuangCustomer || '',
-      statusSync: 'TERKIRIM',
-    };
-    const res = await postKeSheets({ action: 'TAMBAH_LOG_ABSEN', data: logSiapKirim });
-    if (res && res.ok) {
-      return { sukses: true, log: res.log || logSiapKirim };
+    // 1. Kirim catatan absen terlebih dahulu agar status di Admin langsung hijau seketika
+    if (!logBerjalan._catatanTerkirim) {
+      const resAwal = await postKeSheets({
+        action: 'TAMBAH_LOG_ABSEN',
+        data: { ...logBerjalan, statusSync: 'MENGIRIM_FOTO' },
+      });
+      if (!resAwal || !resAwal.ok) {
+        throw new Error('Gagal simpan catatan awal');
+      }
+      logBerjalan = { ...(resAwal.log || logBerjalan), _catatanTerkirim: true };
     }
-    throw new Error('Gagal simpan catatan');
+
+    // 2. Upload foto satu per satu & langsung tempel URL-nya ke baris absen
+    const ts = Date.now();
+    const prefixNama = `${logBerjalan.lokasiId}_${logBerjalan.karyawanId || 'KRY'}_${ts}`;
+    const daftarFoto = [
+      ['fotoTokoUri', `toko_${prefixNama}.jpg`],
+      ['fotoWajahUri', `wajah_${prefixNama}.jpg`],
+      ['fotoMejaRacik', `bersih_meja_${prefixNama}.jpg`],
+      ['fotoEtalaseBibit', `bersih_etalase_${prefixNama}.jpg`],
+      ['fotoRuangTengah', `bersih_tengah_${prefixNama}.jpg`],
+      ['fotoRuangCustomer', `bersih_customer_${prefixNama}.jpg`],
+    ];
+
+    let adaFotoDiupdate = false;
+    for (const [namaField, namaFile] of daftarFoto) {
+      const uriVal = namaField === 'fotoTokoUri'
+        ? (logBerjalan.fotoTokoUri || logBerjalan.fotoUri || '')
+        : (logBerjalan[namaField] || '');
+      if (uriVal && !String(uriVal).startsWith('http')) {
+        const urlDrive = await kompresDanUploadFoto(uriVal, namaFile);
+        if (urlDrive) {
+          logBerjalan[namaField] = urlDrive;
+          if (namaField === 'fotoTokoUri') logBerjalan.fotoUri = urlDrive;
+          adaFotoDiupdate = true;
+        }
+      }
+    }
+
+    const { _catatanTerkirim, ...logBersihFinal } = logBerjalan;
+    logBersihFinal.statusSync = 'TERKIRIM';
+    if (adaFotoDiupdate) {
+      await postKeSheets({ action: 'UPDATE_LOG_SINGLE', data: logBersihFinal });
+    }
+    return { sukses: true, log: logBersihFinal };
   } catch (e) {
-    const logTertunda = { ...logBaru, statusSync: 'MENUNGGU_SINYAL' };
+    const logTertunda = { ...logBerjalan, statusSync: 'MENUNGGU_SINYAL' };
     await simpanKeAntreanOffline(logTertunda);
     return { sukses: false, log: logTertunda };
   }
 }
-
 export async function prosesAntreanOffline() {
   try {
     const lama = await AsyncStorage.getItem(KEY_ANTREAN_OFFLINE);
