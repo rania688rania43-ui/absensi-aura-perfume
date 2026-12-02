@@ -191,8 +191,10 @@ export function hitungRaporKaryawan(
   const tidakMasukTotal = Math.max(0, hariBerjalan - hariMasuk);
   const alphaTanpaKeterangan = isPengganti ? 0 : Math.max(0, tidakMasukTotal - hariLibur);
 
-  const logDinasList = absenMasukBulan.filter((a) => isLogRenovasi(a));
-  const kaliDinasLapangan = logDinasList.length;
+  const setTglDinasUnik = new Set(
+    absenMasukBulan.filter((a) => isLogRenovasi(a)).map((a) => normalisasiTanggalStr(a.tanggal))
+  );
+  const kaliDinasLapangan = setTglDinasUnik.size;
   const poinDinasLapangan = kaliDinasLapangan * bobot.dinasLapangan;
 
   const logStandbyPusatList = absenMasukBulan.filter((a) => !isLogRenovasi(a) && a.jenis === 'MASUK KANTOR');
@@ -203,7 +205,7 @@ export function hitungRaporKaryawan(
     (a) => !isLogRenovasi(a) && a.jenis !== 'MASUK KANTOR' && (Number(a.telatMenit) || 0) > 0 && !a.dikoreksiAdmin
   );
   const kaliTelat = logTelatList.length;
-  const jumlahOntime = Math.max(0, absenMasukBulan.length - kaliTelat - kaliDinasLapangan - kaliStandbyPusat);
+  const jumlahOntime = Math.max(0, hariMasuk - kaliTelat - kaliDinasLapangan - kaliStandbyPusat);
   const totalTelatMenit = logTelatList.reduce((acc, a) => acc + (Number(a.telatMenit) || 0), 0);
   const poinTelat = logTelatList.reduce(
     (acc, a) => acc + Math.max(0, bobot.telatDasar - (Number(a.telatMenit) || 0) * bobot.potonganPerMenit),
