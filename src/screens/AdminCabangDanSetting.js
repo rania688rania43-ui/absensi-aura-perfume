@@ -448,7 +448,6 @@ export function PanelCabangAdmin({
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody}>
-      <ScrollView contentContainerStyle={styles.scrollBody}>
         {[...daftarLokasi]
           .filter((lok) => {
             const isKantorLok = String(lok.tipe || '').toUpperCase() === 'KANTOR';
