@@ -677,6 +677,14 @@ export default function App() {
           const isKantor = lok.tipe === 'KANTOR';
           const buka = formatJamBersih(lok.jamBuka1, '10:00');
           const tutup = formatJamBersih(lok.jamTutup1, '22:00');
+          const prbAktifLok = (daftarPerbaikan || []).filter((p) => {
+            const st = String(p.status || '').toUpperCase();
+            if (st !== 'MENUNGGU' && st !== 'DIKERJAKAN') return false;
+            return String(p.lokasiId) === String(lok.id) || String(p.lokasiNama) === String(lok.nama);
+          });
+          const adaSedangDikerjakan = prbAktifLok.some(
+            (p) => String(p.status || '').toUpperCase() === 'DIKERJAKAN'
+          );
           return (
             <TouchableOpacity
               key={lok.id}
@@ -690,6 +698,22 @@ export default function App() {
                 }
               }}
             >
+              {prbAktifLok.length > 0 && (
+                <View
+                  style={{
+                    alignSelf: 'flex-end',
+                    backgroundColor: adaSedangDikerjakan ? '#ea580c' : '#dc2626',
+                    borderRadius: 10,
+                    paddingHorizontal: 7,
+                    paddingVertical: 2,
+                    marginBottom: 4,
+                  }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>
+                    {adaSedangDikerjakan ? `${prbAktifLok.length} • Sedang dikerjakan` : `${prbAktifLok.length}`}
+                  </Text>
+                </View>
+              )}
               <Text style={styles.tokoTitle}>{lok.nama}</Text>
               <Text style={styles.tokoSub}>
                 {isKantor ? '🏢 Pusat & Pengganti' : `⏰ ${buka}-${tutup} (${lok.jumlahShift} Shift)`}
