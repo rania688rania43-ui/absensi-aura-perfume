@@ -3,6 +3,8 @@ import {
   StyleSheet, Text, View, TouchableOpacity, ScrollView, Image, Modal, TextInput, Alert
 } from 'react-native';
 import * as Location from 'expo-location';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { hitungJarakMeter, formatTanggalBaku, formatTanggalTampil } from '../utils/absenHelper';
 
@@ -36,6 +38,19 @@ export default function PanelPerbaikanToko({
   const [izinKamera, mintaIzinKamera] = useCameraPermissions();
   const kameraRef = useRef(null);
 
+  const kompresFotoOtomatis = async (uriAsli) => {
+    try {
+      const hasilKompres = await ImageManipulator.manipulateAsync(
+        uriAsli,
+        [{ resize: { width: 800 } }],
+        { compress: 0.45, format: ImageManipulator.SaveFormat.JPEG }
+      );
+      return hasilKompres?.uri || uriAsli;
+    } catch (e) {
+      return uriAsli;
+    }
+  };
+
   const bukaKameraRusak = async (untukSesudah = false) => {
     if (!izinKamera?.granted) {
       const res = await mintaIzinKamera();
@@ -44,24 +59,41 @@ export default function PanelPerbaikanToko({
         return;
       }
     }
-    setModeKameraSesudah(untukSesudah);
+    setModeKameraSesudah(untukSesudah === true);
     setKameraTerbuka(true);
+  };
+
+  const pilihFotoDariGaleri = async (untukSesudah = false) => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: 'image/*',
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets || res.assets.length === 0) return;
+      const uriDipilih = res.assets.at(0)?.uri;
+      if (!uriDipilih) return;
+      const uriKecil = await kompresFotoOtomatis(uriDipilih);
+      if (untukSesudah === true) setFotoSesudahUri(uriKecil);
+      else setFotoSebelumUri(uriKecil);
+    } catch (e) {
+      Alert.alert('Gagal Memilih Foto', 'Pastikan file yang dipilih berupa gambar.');
+    }
   };
 
   const jepretFotoRusak = async () => {
     if (!kameraRef.current) return;
     try {
-      const hasil = await kameraRef.current.takePictureAsync({ quality: 0.45 });
+      const hasil = await kameraRef.current.takePictureAsync({ quality: 0.5 });
       if (hasil?.uri) {
-        if (modeKameraSesudah) setFotoSesudahUri(hasil.uri);
-        else setFotoSebelumUri(hasil.uri);
+        const uriKecil = await kompresFotoOtomatis(hasil.uri);
+        if (modeKameraSesudah) setFotoSesudahUri(uriKecil);
+        else setFotoSebelumUri(uriKecil);
         setKameraTerbuka(false);
       }
     } catch (e) {
       Alert.alert('Gagal Memotret', 'Silakan coba ketuk tombol potret sekali lagi.');
     }
   };
-
   const ambilKerjaanIni = (item) => {
     if (!onUpdatePerbaikan || !karyawanAktif) return;
     onUpdatePerbaikan({
@@ -541,20 +573,30 @@ export default function PanelPerbaikanToko({
               {fotoSebelumUri ? (
                 <View style={{ marginBottom: 10 }}>
                   <Image source={{ uri: fotoSebelumUri }} style={{ width: '100%', height: 160, borderRadius: 10 }} />
-                  <TouchableOpacity style={styles.btnFotoUlang} onPress={bukaKameraRusak}>
-                    <Text style={styles.btnFotoUlangText}>📸 Foto Ulang Kerusakan</Text>
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                    <TouchableOpacity style={[styles.btnFotoUlang, { flex: 1, marginTop: 0 }]} onPress={() => bukaKameraRusak(false)}>
+                      <Text style={styles.btnFotoUlangText}>📸 Kamera Ulang</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.btnFotoUlang, { flex: 1, marginTop: 0 }]} onPress={() => pilihFotoDariGaleri(false)}>
+                      <Text style={styles.btnFotoUlangText}>🖼️ Galeri Ulang</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ) : (
-                <TouchableOpacity style={styles.btnAmbilFoto} onPress={bukaKameraRusak}>
-                  <Text style={styles.btnAmbilFotoText}>📸 Ambil Foto Kondisi Rusak</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                  <TouchableOpacity style={[styles.btnAmbilFoto, { flex: 1, marginBottom: 0 }]} onPress={() => bukaKameraRusak(false)}>
+                    <Text style={styles.btnAmbilFotoText}>📸 Kamera</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.btnAmbilFoto, { flex: 1, marginBottom: 0, backgroundColor: '#eff6ff', borderColor: '#2563eb' }]} onPress={() => pilihFotoDariGaleri(false)}>
+                    <Text style={[styles.btnAmbilFotoText, { color: '#1d4ed8' }]}>🖼️ Dari Galeri</Text>
+                  </TouchableOpacity>
+                </View>
               )}
 
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                 <TouchableOpacity
                   style={{ flex: 1, backgroundColor: '#e9dfd4', padding: 12, borderRadius: 10 }}
-                  onPress={() => setModalForm(false)}
+                  onPress={() => { setKameraTerbuka(false); setModalForm(false); }}
                 >
                   <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#2c2520' }}>Batal</Text>
                 </TouchableOpacity>
@@ -568,8 +610,27 @@ export default function PanelPerbaikanToko({
             </ScrollView>
           </View>
         </View>
+        {kameraTerbuka && (
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000', zIndex: 99 }}>
+            <CameraView ref={kameraRef} style={{ flex: 1 }} facing="back" />
+            <View style={{ position: 'absolute', top: 44, left: 16, right: 16, backgroundColor: 'rgba(0,0,0,0.7)', padding: 12, borderRadius: 10 }}>
+              <Text style={{ color: '#f5d08a', fontWeight: 'bold', fontSize: 15, textAlign: 'center' }}>
+                📸 Foto Kondisi Rusak (Sebelum Perbaikan)
+              </Text>
+            </View>
+            <View style={{ position: 'absolute', bottom: 32, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <TouchableOpacity onPress={() => setKameraTerbuka(false)} style={{ backgroundColor: '#dc2626', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10 }}>
+                <Text style={{ color: '#fff', fontWeight: 'bold' }}>✕ Batal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={jepretFotoRusak} style={{ backgroundColor: '#16a34a', paddingVertical: 14, paddingHorizontal: 26, borderRadius: 30, borderWidth: 3, borderColor: '#fff' }}>
+                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 14 }}>📸 POTRET</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
       </Modal>
-      <Modal visible={!!tiketSelesaiModal} transparent animationType="slide" onRequestClose={() => setTiketSelesaiModal(null)}>
+
+      <Modal visible={!!tiketSelesaiModal} transparent animationType="slide" onRequestClose={() => { setKameraTerbuka(false); setTiketSelesaiModal(null); }}>
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
             <ScrollView>
@@ -586,17 +647,27 @@ export default function PanelPerbaikanToko({
               {fotoSesudahUri ? (
                 <View style={{ marginBottom: 10 }}>
                   <Image source={{ uri: fotoSesudahUri }} style={{ width: '100%', height: 160, borderRadius: 10 }} />
-                  <TouchableOpacity style={styles.btnFotoUlang} onPress={() => bukaKameraRusak(true)}>
-                    <Text style={styles.btnFotoUlangText}>📸 Foto Ulang Hasil Akhir</Text>
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                    <TouchableOpacity style={[styles.btnFotoUlang, { flex: 1, marginTop: 0 }]} onPress={() => bukaKameraRusak(true)}>
+                      <Text style={styles.btnFotoUlangText}>📸 Kamera Ulang</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.btnFotoUlang, { flex: 1, marginTop: 0 }]} onPress={() => pilihFotoDariGaleri(true)}>
+                      <Text style={styles.btnFotoUlangText}>🖼️ Galeri Ulang</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ) : (
-                <TouchableOpacity style={styles.btnAmbilFoto} onPress={() => bukaKameraRusak(true)}>
-                  <Text style={styles.btnAmbilFotoText}>📸 Ambil Foto Sesudah Diperbaiki</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                  <TouchableOpacity style={[styles.btnAmbilFoto, { flex: 1, marginBottom: 0 }]} onPress={() => bukaKameraRusak(true)}>
+                    <Text style={styles.btnAmbilFotoText}>📸 Kamera</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.btnAmbilFoto, { flex: 1, marginBottom: 0, backgroundColor: '#eff6ff', borderColor: '#2563eb' }]} onPress={() => pilihFotoDariGaleri(true)}>
+                    <Text style={[styles.btnAmbilFotoText, { color: '#1d4ed8' }]}>🖼️ Dari Galeri</Text>
+                  </TouchableOpacity>
+                </View>
               )}
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                <TouchableOpacity style={{ flex: 1, backgroundColor: '#e9dfd4', padding: 12, borderRadius: 10 }} onPress={() => setTiketSelesaiModal(null)}>
+                <TouchableOpacity style={{ flex: 1, backgroundColor: '#e9dfd4', padding: 12, borderRadius: 10 }} onPress={() => { setKameraTerbuka(false); setTiketSelesaiModal(null); }}>
                   <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#2c2520' }}>Batal</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={{ flex: 1, backgroundColor: '#15803d', padding: 12, borderRadius: 10 }} onPress={kirimPenyelesaianTiket}>
@@ -606,8 +677,25 @@ export default function PanelPerbaikanToko({
             </ScrollView>
           </View>
         </View>
+        {kameraTerbuka && (
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000', zIndex: 99 }}>
+            <CameraView ref={kameraRef} style={{ flex: 1 }} facing="back" />
+            <View style={{ position: 'absolute', top: 44, left: 16, right: 16, backgroundColor: 'rgba(0,0,0,0.7)', padding: 12, borderRadius: 10 }}>
+              <Text style={{ color: '#f5d08a', fontWeight: 'bold', fontSize: 15, textAlign: 'center' }}>
+                ✅ Foto Hasil Akhir (Sesudah Perbaikan)
+              </Text>
+            </View>
+            <View style={{ position: 'absolute', bottom: 32, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <TouchableOpacity onPress={() => setKameraTerbuka(false)} style={{ backgroundColor: '#dc2626', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10 }}>
+                <Text style={{ color: '#fff', fontWeight: 'bold' }}>✕ Batal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={jepretFotoRusak} style={{ backgroundColor: '#16a34a', paddingVertical: 14, paddingHorizontal: 26, borderRadius: 30, borderWidth: 3, borderColor: '#fff' }}>
+                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 14 }}>📸 POTRET</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
       </Modal>
-
       <Modal visible={kameraTerbuka} animationType="slide" onRequestClose={() => setKameraTerbuka(false)}>
         <View style={{ flex: 1, backgroundColor: '#000' }}>
           <CameraView ref={kameraRef} style={{ flex: 1 }} facing="back" />
