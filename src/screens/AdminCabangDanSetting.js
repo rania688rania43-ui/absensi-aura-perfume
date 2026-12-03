@@ -240,15 +240,13 @@ export function PanelCabangAdmin({
                   <Text style={styles.lihatFotoLink}>🔍 Ketuk foto untuk memperbesar</Text>
                 </TouchableOpacity>
               ) : null}
-              {(logData.fotoMejaRacik || logData.fotoEtalaseBibit || logData.fotoRuangTengah || logData.fotoRuangCustomer) && (
+              {(logData.fotoMejaRacik || logData.fotoEtalaseBibit) && (
                 <View style={{ marginTop: 10 }}>
                   <Text style={[styles.bold, { fontSize: 12, marginBottom: 6 }]}>🧹 Foto Kebersihan Pagi:</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     {[
                       ['1. Meja Racik', logData.fotoMejaRacik],
                       ['2. Etalase Bibit', logData.fotoEtalaseBibit],
-                      ['3. Ruang Tengah', logData.fotoRuangTengah],
-                      ['4. Ruang Customer', logData.fotoRuangCustomer],
                     ].filter(([, uri]) => Boolean(uri)).map(([lblArea, uriArea]) => (
                       <TouchableOpacity key={lblArea} style={{ width: '48%' }} onPress={() => setFotoModal({ ...logData, fotoTokoUri: uriArea, fotoWajahUri: '', jenis: lblArea })}>
                         <Image source={{ uri: uriArea }} style={{ width: '100%', height: 95, borderRadius: 6, backgroundColor: '#eee' }} />
