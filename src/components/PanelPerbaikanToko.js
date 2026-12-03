@@ -31,7 +31,7 @@ export default function PanelPerbaikanToko({
   const [fotoSebelumUri, setFotoSebelumUri] = useState('');
   const [kameraTerbuka, setKameraTerbuka] = useState(false);
   const [fotoDetailModal, setFotoDetailModal] = useState(null);
-
+  const [idDipilihGabung, setIdDipilihGabung] = useState([]);
   const [izinKamera, mintaIzinKamera] = useCameraPermissions();
   const kameraRef = useRef(null);
 
@@ -168,7 +168,7 @@ export default function PanelPerbaikanToko({
       judul: judulRusak.trim(),
       deskripsi: deskripsiRusak.trim(),
       urgensi,
-      status: 'MENUNGGU',
+      status: modeAdmin ? 'MENUNGGU' : 'MENUNGGU_ACC',
       fotoSebelumUri,
       teknisiId: '',
       teknisiNama: '',
@@ -180,8 +180,64 @@ export default function PanelPerbaikanToko({
 
     if (onTambahPerbaikan) onTambahPerbaikan(tiketBaru);
     setModalForm(false);
-    Alert.alert('Pengajuan Terkirim ✅', 'Laporan perbaikan telah masuk ke daftar notifikasi Admin & Tim Pusat.');
+    Alert.alert(
+      'Pengajuan Terkirim ✅',
+      modeAdmin
+        ? 'Tugas perbaikan langsung diterbitkan untuk tim lapangan.'
+        : 'Laporan terkirim ke Admin untuk diperiksa & disetujui terlebih dahulu.'
+    );
   };
+
+  const accSatuanAdmin = (item) => {
+    if (!onUpdatePerbaikan) return;
+    onUpdatePerbaikan({ ...item, status: 'MENUNGGU' });
+    setIdDipilihGabung((prev) => prev.filter((x) => x !== item.id));
+    Alert.alert('Tugas Diterbitkan ✅', `"${item.judul}" siap dikerjakan tim lapangan.`);
+  };
+
+  const togglePilihGabung = (item) => {
+    setIdDipilihGabung((prev) =>
+      prev.includes(item.id) ? prev.filter((x) => x !== item.id) : [...prev, item.id]
+    );
+  };
+
+  const gabungkanTiketTerpilih = () => {
+    const dipilihList = (daftarPerbaikan || []).filter((p) => idDipilihGabung.includes(p.id));
+    if (dipilihList.length < 2) {
+      Alert.alert('Pilih Minimal 2 Laporan', 'Centang minimal 2 laporan di toko yang sama untuk digabungkan.');
+      return;
+    }
+    const idLokPertama = String(dipilihList.at(0).lokasiId);
+    const bedaToko = dipilihList.some((p) => String(p.lokasiId) !== idLokPertama);
+    if (bedaToko) {
+      Alert.alert('Harus Toko yang Sama', 'Penggabungan tugas hanya berlaku untuk laporan di 1 cabang toko yang sama.');
+      return;
+    }
+    const utama = dipilihList.at(0);
+    const judulGabung = `${dipilihList.length} Perbaikan Ringan: ${dipilihList.map((x) => x.judul).join(' + ')}`;
+    const descGabung = dipilihList
+      .map((x, i) => `${i + 1}. ${x.judul}${x.deskripsi ? ` (${x.deskripsi})` : ''} [Pelapor: ${x.pelaporNama}]`)
+      .join('\n');
+    const adaUrgent = dipilihList.some((x) => String(x.urgensi || '').toUpperCase() === 'URGENT');
+
+    const tiketGabungan = {
+      ...utama,
+      id: `PRB-GBG-${Date.now()}`,
+      judul: judulGabung,
+      deskripsi: descGabung,
+      urgensi: adaUrgent ? 'URGENT' : 'BIASA',
+      status: 'MENUNGGU',
+      pelaporNama: `Gabungan (${dipilihList.length} Laporan)`,
+    };
+
+    if (onTambahPerbaikan) onTambahPerbaikan(tiketGabungan);
+    if (onHapusPerbaikan) {
+      dipilihList.forEach((lama) => onHapusPerbaikan(lama.id));
+    }
+    setIdDipilihGabung([]);
+    Alert.alert('Berhasil Digabung ✅', `${dipilihList.length} laporan digabungkan menjadi 1 tugas kunjungan.`);
+  };
+
   const konfirmasiHapus = (item) => {
     Alert.alert(
       'Hapus Laporan Perbaikan?',
@@ -193,12 +249,22 @@ export default function PanelPerbaikanToko({
     );
   };
 
-  const listTerfilter = (daftarPerbaikan || []).filter((p) => {
+  const daftarTampak = (daftarPerbaikan || []).filter((p) => {
+    const st = String(p.status || 'MENUNGGU').toUpperCase();
+    if (modeAdmin) return true;
+    if (st !== 'MENUNGGU_ACC') return true;
+    return String(p.lokasiId) === String(lokasiAktif?.id) || String(p.pelaporId) === String(karyawanAktif?.id);
+  });
+
+  const listTerfilter = daftarTampak.filter((p) => {
     const st = String(p.status || 'MENUNGGU').toUpperCase();
     return filterStatus === 'SELESAI' ? st === 'SELESAI' : st !== 'SELESAI';
   });
 
-  const jumlahMenunggu = (daftarPerbaikan || []).filter(
+  const jumlahMenungguAcc = (daftarPerbaikan || []).filter(
+    (p) => String(p.status || '').toUpperCase() === 'MENUNGGU_ACC'
+  ).length;
+  const jumlahMenunggu = daftarTampak.filter(
     (p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU'
   ).length;
 
@@ -209,8 +275,10 @@ export default function PanelPerbaikanToko({
           <View style={{ flex: 1, paddingRight: 8 }}>
             <Text style={styles.headerTitle}>🛠️ Pengajuan & Perbaikan Toko</Text>
             <Text style={styles.sub}>
-              {jumlahMenunggu > 0
-                ? `Ada ${jumlahMenunggu} laporan menunggu penanganan tim lapangan`
+              {modeAdmin && jumlahMenungguAcc > 0
+                ? `Ada ${jumlahMenungguAcc} pengajuan baru menunggu ACC Admin`
+                : jumlahMenunggu > 0
+                ? `Ada ${jumlahMenunggu} tugas siap dikerjakan tim lapangan`
                 : 'Semua laporan kerusakan terpantau rapi (Before - After)'}
             </Text>
           </View>
@@ -225,7 +293,7 @@ export default function PanelPerbaikanToko({
             onPress={() => setFilterStatus('AKTIF')}
           >
             <Text style={[styles.filterText, filterStatus === 'AKTIF' && styles.filterTextAktif]}>
-              🔔 Perlu Dikerjakan ({(daftarPerbaikan || []).filter((p) => p.status !== 'SELESAI').length})
+              🔔 Aktif ({daftarTampak.filter((p) => p.status !== 'SELESAI').length})
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -233,10 +301,32 @@ export default function PanelPerbaikanToko({
             onPress={() => setFilterStatus('SELESAI')}
           >
             <Text style={[styles.filterText, filterStatus === 'SELESAI' && styles.filterTextAktif]}>
-              ✅ Riwayat Selesai ({(daftarPerbaikan || []).filter((p) => p.status === 'SELESAI').length})
+              ✅ Riwayat Selesai ({daftarTampak.filter((p) => p.status === 'SELESAI').length})
             </Text>
           </TouchableOpacity>
         </View>
+
+        {modeAdmin && idDipilihGabung.length > 0 && (
+          <View style={{ marginTop: 10, backgroundColor: '#fef3c7', padding: 10, borderRadius: 10, borderWidth: 1, borderColor: '#d97706' }}>
+            <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#92400e', marginBottom: 6 }}>
+              Terpilih {idDipilihGabung.length} laporan untuk digabung menjadi 1 tugas kunjungan:
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: '#15803d', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}
+                onPress={gabungkanTiketTerpilih}
+              >
+                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 11 }}>🔗 Gabungkan Jadi 1 Tugas</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ backgroundColor: '#e2e8f0', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 }}
+                onPress={() => setIdDipilihGabung([])}
+              >
+                <Text style={{ color: '#334155', fontWeight: 'bold', fontSize: 11 }}>Batal</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
       </View>
 
       {listTerfilter.length === 0 ? (
@@ -251,14 +341,23 @@ export default function PanelPerbaikanToko({
         listTerfilter.map((item) => {
           const stUpper = String(item.status || 'MENUNGGU').toUpperCase();
           const isUrgent = String(item.urgensi || '').toUpperCase() === 'URGENT';
+          const terpilihGabung = idDipilihGabung.includes(item.id);
           const warnaBadge =
-            stUpper === 'SELESAI' ? '#15803d' : stUpper === 'DIKERJAKAN' ? '#2563eb' : '#d97706';
+            stUpper === 'SELESAI'
+              ? '#15803d'
+              : stUpper === 'DIKERJAKAN'
+              ? '#2563eb'
+              : stUpper === 'MENUNGGU_ACC'
+              ? '#7c3aed'
+              : '#d97706';
           const labelBadge =
             stUpper === 'SELESAI'
               ? '✅ SELESAI'
               : stUpper === 'DIKERJAKAN'
               ? `🔧 DIKERJAKAN (${item.teknisiNama || 'Tim'})`
-              : '⏳ MENUNGGU';
+              : stUpper === 'MENUNGGU_ACC'
+              ? '⏳ MENUNGGU ACC ADMIN'
+              : '📌 SIAP DIKERJAKAN';
           return (
             <View
               key={item.id}
@@ -321,13 +420,35 @@ export default function PanelPerbaikanToko({
               )}
 
               <View style={styles.actionRow}>
+                {modeAdmin && stUpper === 'MENUNGGU_ACC' && (
+                  <>
+                    <TouchableOpacity
+                      style={[styles.btnKerjakan, { backgroundColor: '#15803d' }]}
+                      onPress={() => accSatuanAdmin(item)}
+                    >
+                      <Text style={styles.btnKerjakanText}>✅ ACC Terbitkan</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.btnKerjakan,
+                        { backgroundColor: terpilihGabung ? '#b45309' : '#f3e5d8' },
+                      ]}
+                      onPress={() => togglePilihGabung(item)}
+                    >
+                      <Text style={[styles.btnKerjakanText, { color: terpilihGabung ? '#fff' : '#2c2520' }]}>
+                        {terpilihGabung ? '☑️ Terpilih Gabung' : '⬜ Pilih Gabung'}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+
                 {!modeAdmin && stUpper === 'MENUNGGU' && (
                   <TouchableOpacity style={[styles.btnKerjakan, { backgroundColor: '#2563eb' }]} onPress={() => ambilKerjaanIni(item)}>
                     <Text style={styles.btnKerjakanText}>🔧 Ambil Kerjaan Ini</Text>
                   </TouchableOpacity>
                 )}
 
-                {!modeAdmin && stUpper !== 'SELESAI' && (
+                {!modeAdmin && (stUpper === 'MENUNGGU' || stUpper === 'DIKERJAKAN') && (
                   <TouchableOpacity
                     style={styles.btnKerjakan}
                     disabled={sedangCekLokasi}
@@ -344,6 +465,7 @@ export default function PanelPerbaikanToko({
                     <Text style={styles.btnHapusText}>🗑️ Hapus</Text>
                   </TouchableOpacity>
                 )}
+              </View>
               </View>
             </View>
           );
