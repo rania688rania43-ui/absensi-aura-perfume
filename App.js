@@ -36,6 +36,11 @@ export default function App() {
   const [sedangSyncData, setSedangSyncData] = useState(false);
   const [jumlahAntreanOffline, setJumlahAntreanOffline] = useState(0);
 
+  const [deviceIdHp, setDeviceIdHp] = useState('');
+  const [sesiPerangkat, setSesiPerangkat] = useState(null); // { tipe: 'KARYAWAN' | 'ADMIN', karyawanId?: string, nama?: string }
+  const [siapCekSesi, setSiapCekSesi] = useState(false);
+  const [modalAktivasiPin, setModalAktivasiPin] = useState(false);
+
   const [lokasiDipilih, setLokasiDipilih] = useState(null);
   const [lokasiPilihShift, setLokasiPilihShift] = useState(null);
   const [shiftTerpilihAwal, setShiftTerpilihAwal] = useState(1);
@@ -105,6 +110,28 @@ export default function App() {
     if (Array.isArray(cloud.karyawan) && cloud.karyawan.length > 0) {
       setDaftarKaryawan(cloud.karyawan);
       await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(cloud.karyawan));
+
+      const sesiLokalRaw = await AsyncStorage.getItem('AURA_V3_SESI_PERANGKAT');
+      const devIdLokal = await AsyncStorage.getItem('AURA_V3_DEVICE_ID');
+      if (sesiLokalRaw) {
+        try {
+          const sesiObj = JSON.parse(sesiLokalRaw);
+          if (sesiObj?.tipe === 'KARYAWAN' && sesiObj?.karyawanId) {
+            const kryCloud = cloud.karyawan.find((k) => String(k.id) === String(sesiObj.karyawanId));
+            const deviceCloud = String(kryCloud?.deviceId || '').trim();
+            const tidakValid =
+              !kryCloud ||
+              String(kryCloud.status || '').toUpperCase() === 'RESIGN' ||
+              (deviceCloud !== '' && deviceCloud !== 'BEBAS' && devIdLokal && deviceCloud !== devIdLokal);
+            if (tidakValid) {
+              await AsyncStorage.removeItem('AURA_V3_SESI_PERANGKAT');
+              setSesiPerangkat(null);
+              setKaryawanAbsen(null);
+              setLokasiDipilih(null);
+            }
+          }
+        } catch (e) {}
+      }
     }
     if (Array.isArray(cloud.absen)) {
       const idCloudSet = new Set(cloud.absen.map((c) => String(c.id)));
@@ -173,6 +200,19 @@ export default function App() {
       const sAbs = await AsyncStorage.getItem('AURA_V3_ABSEN');
       const sLbr = await AsyncStorage.getItem('AURA_V3_LIBUR');
       const sPrb = await AsyncStorage.getItem('AURA_V3_PERBAIKAN');
+      let devId = await AsyncStorage.getItem('AURA_V3_DEVICE_ID');
+      if (!devId) {
+        devId = `DEV-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        await AsyncStorage.setItem('AURA_V3_DEVICE_ID', devId);
+      }
+      setDeviceIdHp(devId);
+
+      const sSesi = await AsyncStorage.getItem('AURA_V3_SESI_PERANGKAT');
+      if (sSesi) {
+        try { setSesiPerangkat(JSON.parse(sSesi)); } catch (e) {}
+      }
+      setSiapCekSesi(true);
+
       const sPin = await AsyncStorage.getItem('AURA_V3_PIN_ADMIN');
       const sPinSet = await AsyncStorage.getItem('AURA_V3_PIN_PENGATURAN');
       const sBobot = await AsyncStorage.getItem('AURA_V3_BOBOT_POIN');
@@ -187,9 +227,10 @@ export default function App() {
 
       const cloud = await tarikDataDariSheets();
       await terapkanDataCloud(cloud);
-    } catch (e) {}
+    } catch (e) {
+      setSiapCekSesi(true);
+    }
   };
-
   const kirimDenganKunci = async (fnKirim) => {
     sedangMenulisCloud.current = true;
     try {
@@ -578,6 +619,48 @@ export default function App() {
     return true;
   };
 
+  const verifikasiAktivasiPerangkat = (pinMasuk) => {
+    const pinClean = String(pinMasuk).trim();
+    if (pinClean === String(pinPengaturan)) {
+      const sesiAdm = { tipe: 'ADMIN', nama: 'Admin Pusat' };
+      setSesiPerangkat(sesiAdm);
+      AsyncStorage.setItem('AURA_V3_SESI_PERANGKAT', JSON.stringify(sesiAdm));
+      setModalAktivasiPin(false);
+      return true;
+    }
+    const cocok = daftarKaryawan.find((k) => String(k.pin) === pinClean);
+    if (!cocok) {
+      Alert.alert('PIN Tidak Dikenal', 'Masukkan 4 angka PIN pribadi Anda yang terdaftar di Admin.');
+      return false;
+    }
+    if (String(cocok.status || '').toUpperCase() === 'RESIGN') {
+      Alert.alert('Akses Ditolak', 'Akun karyawan ini sudah dinonaktifkan (Resign).');
+      return false;
+    }
+    const devTersimpan = String(cocok.deviceId || '').trim();
+    if (devTersimpan !== '' && devTersimpan !== 'BEBAS' && devTersimpan !== deviceIdHp) {
+      Alert.alert(
+        'Perangkat Terkunci 🔒',
+        `Akun ${cocok.nama} sudah aktif di HP lain. Hubungi Admin Pusat jika Anda ganti HP atau HP hilang.`
+      );
+      return false;
+    }
+    if (devTersimpan === '') {
+      const listBaru = daftarKaryawan.map((k) =>
+        String(k.id) === String(cocok.id) ? { ...k, deviceId: deviceIdHp } : k
+      );
+      setDaftarKaryawan(listBaru);
+      AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(listBaru));
+      kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, listBaru, riwayatAbsen, daftarLibur));
+    }
+    const sesiKry = { tipe: 'KARYAWAN', karyawanId: String(cocok.id), nama: cocok.nama };
+    setSesiPerangkat(sesiKry);
+    AsyncStorage.setItem('AURA_V3_SESI_PERANGKAT', JSON.stringify(sesiKry));
+    setModalAktivasiPin(false);
+    Alert.alert('Aktivasi Berhasil ✅', `Selamat datang, ${cocok.nama}! Perangkat ini sekarang terhubung ke akun Anda.`);
+    return true;
+  };
+
   const simpanDanUpdateSemua = async () => {
     await AsyncStorage.setItem('AURA_V3_LOKASI', JSON.stringify(daftarLokasi));
     await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(daftarKaryawan));
@@ -585,6 +668,59 @@ export default function App() {
     await AsyncStorage.setItem('AURA_V3_LIBUR', JSON.stringify(daftarLibur));
     return await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, daftarKaryawan, riwayatAbsen, daftarLibur));
   };
+
+  if (siapCekSesi && !sesiPerangkat) {
+    return (
+      <SafeAreaView style={[styles.container, { justifyContent: 'center', padding: 20 }]}>
+        <StatusBar barStyle="light-content" backgroundColor="#8c6239" />
+        <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 22, elevation: 5, borderWidth: 1, borderColor: '#e5dcd2' }}>
+          <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#8c6239', textAlign: 'center' }}>
+            🔐 AURA PERFUME
+          </Text>
+          <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#2c2520', textAlign: 'center', marginTop: 4, marginBottom: 14 }}>
+            Aktivasi Perangkat Karyawan
+          </Text>
+
+          <View style={{ backgroundColor: '#faf6f0', borderRadius: 12, padding: 14, borderLeftWidth: 4, borderLeftColor: '#8c6239', marginBottom: 16 }}>
+            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#2c2520', marginBottom: 6 }}>
+              📢 Pemberitahuan Keamanan Sistem:
+            </Text>
+            <Text style={{ fontSize: 12, color: '#475569', lineHeight: 18 }}>
+              • Masukkan <Text style={{ fontWeight: 'bold' }}>4 angka PIN pribadi Anda</Text> untuk mendaftarkan HP ini (cukup <Text style={{ fontWeight: 'bold' }}>1 kali saja</Text>).{'\n'}
+              • Demi keamanan data toko, <Text style={{ fontWeight: 'bold' }}>1 akun hanya aktif di 1 HP pribadi</Text>.{'\n'}
+              • Jika Anda ganti HP atau HP hilang, segera hubungi <Text style={{ fontWeight: 'bold' }}>Admin Pusat</Text> untuk reset perangkat.
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={{ backgroundColor: '#8c6239', paddingVertical: 14, borderRadius: 12, alignItems: 'center', marginBottom: 10 }}
+            onPress={() => setModalAktivasiPin(true)}
+          >
+            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 14 }}>🔑 Aktivasi & Masuk Sekarang</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={{ backgroundColor: '#f3e5d8', paddingVertical: 11, borderRadius: 12, alignItems: 'center' }}
+            disabled={sedangSyncData}
+            onPress={() => segarkanDataDariCloud(false)}
+          >
+            <Text style={{ color: '#8c6239', fontWeight: 'bold', fontSize: 12 }}>
+              {sedangSyncData ? '⏳ Menyegarkan Data...' : '🔄 Segarkan Data dari Server'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <PinPadModal
+          visible={modalAktivasiPin}
+          judul="🔐 AKTIVASI PERANGKAT"
+          subjudul="Masukkan 4 angka PIN Karyawan Anda"
+          onClose={() => setModalAktivasiPin(false)}
+          onSubmitPin={verifikasiAktivasiPerangkat}
+        />
+      </SafeAreaView>
+    );
+  }
+
   if (layarAdminAktif) {
     return (
       <AdminScreen
