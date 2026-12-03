@@ -234,8 +234,21 @@ export function PanelCabangAdmin({
     });
     setPopupAksi(null);
   };
-  if (cabangDipilih) {
-    const lok = daftarLokasi.find((l) => String(l.id) === String(cabangDipilih)) || daftarLokasi.at(0);
+  const daftarTanggalMundur = [];
+  for (let i = 0; i <= 62; i += 1) {
+    const d = new Date(waktuSekarang.getFullYear(), waktuSekarang.getMonth(), waktuSekarang.getDate() - i);
+    const b = formatTanggalBaku(d);
+    if (b >= batasBawahBaku) daftarTanggalMundur.push(b);
+  }
+
+  const lokDetail = cabangDipilih
+    ? (daftarLokasi.find((l) => String(l.id) === String(cabangDipilih)) || daftarLokasi.at(0))
+    : null;
+
+  return (
+    <View style={{ flex: 1 }}>
+      {lokDetail && (() => {
+        const lok = lokDetail;
     const st = getStatusCabang(lok);
     const stafTetap = (daftarKaryawan || []).filter(
       (k) =>
@@ -647,17 +660,10 @@ export function PanelCabangAdmin({
           </View>
         </Modal>
       </View>
-    );
-  }
-  const daftarTanggalMundur = [];
-  for (let i = 0; i <= 62; i += 1) {
-    const d = new Date(waktuSekarang.getFullYear(), waktuSekarang.getMonth(), waktuSekarang.getDate() - i);
-    const b = formatTanggalBaku(d);
-    if (b >= batasBawahBaku) daftarTanggalMundur.push(b);
-  }
+        );
+      })()}
 
-  return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, display: cabangDipilih ? 'none' : 'flex' }}>
       <View style={styles.stickyHeader}>
         <View style={styles.dateBar}>
           <TouchableOpacity
@@ -789,6 +795,7 @@ export function PanelCabangAdmin({
           </View>
         </View>
       </Modal>
+    </View>
     </View>
   );
 }
