@@ -621,7 +621,7 @@ export default function App() {
 
   const verifikasiAktivasiPerangkat = (pinMasuk) => {
     const pinClean = String(pinMasuk).trim();
-    if (pinClean === String(pinPengaturan)) {
+    if (pinClean === String(pinPengaturan) || pinClean === String(pinAdmin)) {
       const sesiAdm = { tipe: 'ADMIN', nama: 'Admin Pusat' };
       setSesiPerangkat(sesiAdm);
       AsyncStorage.setItem('AURA_V3_SESI_PERANGKAT', JSON.stringify(sesiAdm));
