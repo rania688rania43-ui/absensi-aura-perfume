@@ -24,8 +24,6 @@ import { PanelRaporAdmin } from './AdminRaporDanExcel';
 const DAFTAR_AREA_BERSIH = [
   { key: 'mejaRacik', label: '1. Meja Racik', ikon: '🧪' },
   { key: 'etalaseBibit', label: '2. Etalase Bibit', ikon: '🧴' },
-  { key: 'ruangTengah', label: '3. Ruang Tengah', ikon: '🏪' },
-  { key: 'ruangCustomer', label: '4. Ruang Customer', ikon: '🛋️' },
 ];
 
 export default function KaryawanScreen({
@@ -174,7 +172,7 @@ export default function KaryawanScreen({
 
   const wajibFotoKebersihan = !isKantor && !modeRenovasi && shiftAngka === 1 && !sudahBuka;
   const jumlahFotoKebersihan = DAFTAR_AREA_BERSIH.filter((a) => Boolean(fotoKebersihan[a.key])).length;
-  const kebersihanLengkap = !wajibFotoKebersihan || jumlahFotoKebersihan === 4;
+  const kebersihanLengkap = !wajibFotoKebersihan || jumlahFotoKebersihan === 2;
   const bukaKameraArea = async (areaObj, berurutan = false) => {
     if (!izinKamera?.granted) {
       const res = await mintaIzinKamera();
@@ -222,7 +220,7 @@ export default function KaryawanScreen({
     if (isJenisBuka && !kebersihanLengkap) {
       Alert.alert(
         'Foto Kebersihan Belum Lengkap',
-        `Wajib ambil 4 foto kebersihan area toko terlebih dahulu (${jumlahFotoKebersihan}/4 selesai).`
+        `Wajib ambil 2 foto kebersihan area toko terlebih dahulu (${jumlahFotoKebersihan}/2 selesai).`
       );
       return;
     }
@@ -635,7 +633,7 @@ export default function KaryawanScreen({
           {wajibFotoKebersihan && (
             <View style={styles.cleanCard}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={styles.cleanTitle}>🧹 Foto Kebersihan Toko ({jumlahFotoKebersihan}/4)</Text>
+                <Text style={styles.cleanTitle}>🧹 Foto Kebersihan Toko ({jumlahFotoKebersihan}/2)</Text>
                 <TouchableOpacity style={styles.cleanAllBtn} onPress={mulaiFotoKebersihanBerurutan}>
                   <Text style={styles.cleanAllBtnText}>📸 Foto Berurutan</Text>
                 </TouchableOpacity>
@@ -661,7 +659,7 @@ export default function KaryawanScreen({
             <View style={styles.aksiGrid}>
               <TouchableOpacity style={[styles.btnAbsen, { backgroundColor: kunciBuka ? '#94a3b8' : '#15803d' }]} disabled={kunciBuka} onPress={() => mulaiProsesAbsen(isKantor ? 'MASUK KANTOR' : 'BUKA TOKO')}>
                 <Text style={styles.btnAbsenTitle}>{isKantor ? '🏢 MASUK KANTOR' : '🔓 BUKA TOKO'}</Text>
-                <Text style={styles.btnAbsenSub}>{sudahBuka ? 'Sudah Absen Masuk' : !kebersihanLengkap ? `Foto Kebersihan (${jumlahFotoKebersihan}/4)` : `Jadwal ${jadwalAktif.buka}`}</Text>
+                <Text style={styles.btnAbsenSub}>{sudahBuka ? 'Sudah Absen Masuk' : !kebersihanLengkap ? `Foto Kebersihan (${jumlahFotoKebersihan}/2)` : `Jadwal ${jadwalAktif.buka}`}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.btnAbsen, { backgroundColor: kunciClosing ? '#94a3b8' : '#8c6239' }]} disabled={kunciClosing} onPress={() => mulaiProsesAbsen(isKantor ? 'PULANG KANTOR' : 'CLOSING TOKO')}>
                 <Text style={styles.btnAbsenTitle}>{isKantor ? '🏠 PULANG KANTOR' : '🔒 CLOSING TOKO'}</Text>
