@@ -223,6 +223,8 @@ export function PanelPengaturanAdmin({
   onHapusLokasi,
   pinAdmin,
   onGantiPinAdmin,
+  pinPengaturan = '0000',
+  onGantiPinPengaturan,
   bobotPoin = DEFAULT_BOBOT_POIN,
   onUpdateBobotPoin,
   riwayatAbsen,
@@ -234,6 +236,8 @@ export function PanelPengaturanAdmin({
   const [ambilGpsLoading, setAmbilGpsLoading] = useState(false);
   const [pinLama, setPinLama] = useState('');
   const [pinBaru, setPinBaru] = useState('');
+  const [pinSetLama, setPinSetLama] = useState('');
+  const [pinSetBaru, setPinSetBaru] = useState('');
 
   const [bOntime, setBOntime] = useState(String(bobotPoin?.ontime ?? 100));
   const [bTelatDasar, setBTelatDasar] = useState(String(bobotPoin?.telatDasar ?? bobotPoin?.telat ?? 90));
@@ -633,7 +637,22 @@ export function PanelPengaturanAdmin({
     if (onGantiPinAdmin) onGantiPinAdmin(pinBaru.trim());
     setPinLama('');
     setPinBaru('');
-    Alert.alert('Tersimpan ✅', 'PIN Setup Admin berhasil diubah dan dikirim ke catatan Google.');
+    Alert.alert('Tersimpan ✅', 'PIN Masuk Admin berhasil diubah dan dikirim ke catatan Google.');
+  };
+
+  const simpanPinPengaturanBaru = () => {
+    if (pinSetLama.trim() !== String(pinPengaturan)) {
+      Alert.alert('PIN Salah', 'PIN Khusus Pengaturan lama tidak sesuai.');
+      return;
+    }
+    if (!/^\d{4}$/.test(pinSetBaru.trim())) {
+      Alert.alert('PIN Harus 4 Angka', 'Masukkan 4 angka PIN Khusus Pengaturan yang baru.');
+      return;
+    }
+    if (onGantiPinPengaturan) onGantiPinPengaturan(pinSetBaru.trim());
+    setPinSetLama('');
+    setPinSetBaru('');
+    Alert.alert('Tersimpan ✅', 'PIN Khusus Pengaturan berhasil diubah.');
   };
   return (
     <View>
@@ -754,7 +773,7 @@ export function PanelPengaturanAdmin({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>🔐 Ubah PIN Setup Admin</Text>
+        <Text style={styles.sectionTitle}>🔐 Ubah PIN Masuk Admin Utama</Text>
         <TextInput
           style={styles.input}
           placeholder="PIN Admin Lama"
@@ -775,6 +794,34 @@ export function PanelPengaturanAdmin({
         />
         <TouchableOpacity style={styles.btnPrimary} onPress={simpanPinBaru}>
           <Text style={styles.btnText}>SIMPAN PIN ADMIN BARU</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>🛡️ Ubah PIN Khusus Pengaturan (Kunci Edit)</Text>
+        <Text style={[styles.descSmall, { marginBottom: 8 }]}>
+          PIN bawaan awal adalah 0000. Digunakan untuk membuka menu Pengaturan, Edit Cabang, dan ACC Perbaikan.
+        </Text>
+        <TextInput
+          style={styles.input}
+          placeholder="PIN Pengaturan Lama (bawaan: 0000)"
+          keyboardType="numeric"
+          maxLength={4}
+          secureTextEntry
+          value={pinSetLama}
+          onChangeText={setPinSetLama}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="PIN Pengaturan Baru (4 angka)"
+          keyboardType="numeric"
+          maxLength={4}
+          secureTextEntry
+          value={pinSetBaru}
+          onChangeText={setPinSetBaru}
+        />
+        <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: '#b45309' }]} onPress={simpanPinPengaturanBaru}>
+          <Text style={styles.btnText}>SIMPAN PIN PENGATURAN BARU</Text>
         </TouchableOpacity>
       </View>
     </View>
