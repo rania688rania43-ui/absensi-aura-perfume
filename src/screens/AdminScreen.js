@@ -19,6 +19,7 @@ export default function AdminScreen({
   onSimpanPerbaikan,
   onHapusPerbaikan,
   pinAdmin,
+  pinPengaturan = '0000',
   bobotPoin = DEFAULT_BOBOT_POIN,
   waktuSekarang,
   onUpdateLokasi,
@@ -30,6 +31,7 @@ export default function AdminScreen({
   onTolakResetAbsen,
   onUpdateBobotPoin,
   onGantiPinAdmin,
+  onGantiPinPengaturan,
   onSimpanSemuaAdmin,
   onTutupAdmin
 }) {
@@ -426,6 +428,8 @@ export default function AdminScreen({
                       mode="SISTEM"
                       pinAdmin={pinAdmin}
                       onGantiPinAdmin={onGantiPinAdmin}
+                      pinPengaturan={pinPengaturan}
+                      onGantiPinPengaturan={onGantiPinPengaturan}
                       bobotPoin={bobotPoin}
                       onUpdateBobotPoin={onUpdateBobotPoin}
                       onUpdateLokasi={onUpdateLokasi}
@@ -446,12 +450,12 @@ export default function AdminScreen({
       <PinPadModal
         visible={modalPinPengaturan}
         judul="🔐 KUNCI PENGATURAN"
-        subjudul="Masukkan 4 angka PIN Admin untuk membuka Pengaturan"
+        subjudul="Masukkan 4 angka PIN Khusus Pengaturan"
         isAdminMode={true}
         onClose={() => setModalPinPengaturan(false)}
         onSubmitPin={(pinMasuk) => {
-          if (String(pinMasuk).trim() !== String(pinAdmin)) {
-            Alert.alert('PIN Salah', 'PIN Pengaturan tidak sesuai.');
+          if (String(pinMasuk).trim() !== String(pinPengaturan)) {
+            Alert.alert('PIN Salah', 'PIN Khusus Pengaturan tidak sesuai.');
             return false;
           }
           setModalPinPengaturan(false);
