@@ -142,7 +142,6 @@ export default function App() {
     }
     return true;
   };
-  };
 
   const segarkanDataDariCloud = async (modeDiam = false) => {
     if (sedangMenulisCloud.current) return;
