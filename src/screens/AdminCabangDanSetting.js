@@ -74,6 +74,7 @@ export function PanelCabangAdmin({
   const isHariIni = tglDipilih === tglHariIniBaku;
 
   const hitungLampuPerShift = (lok, logOperasional, shiftNum, modeLemburFull = false) => {
+    const isKantorLok = String(lok.tipe || '').toUpperCase() === 'KANTOR';
     const isDuaShift = Number(lok.jumlahShift) === 2;
     const logShift = modeLemburFull || !isDuaShift
       ? logOperasional
@@ -106,13 +107,15 @@ export function PanelCabangAdmin({
         openWarna = '#27ae60';
         openLabel = 'Buka Normal';
       }
-    } else if (!isHariIni || jamSekarang > jamJadwalBuka) {
+    } else if (!isKantorLok && (!isHariIni || jamSekarang > jamJadwalBuka)) {
       openWarna = '#c0392b';
       openLabel = isHariIni ? 'Belum Buka' : 'Tidak Hadir';
+    } else if (isKantorLok) {
+      openLabel = 'Opsional / Standby';
     }
 
     let closeWarna = '#95a5a6';
-    let closeLabel = 'Belum Closing';
+    let closeLabel = isKantorLok ? 'Auto-Closing' : 'Belum Closing';
     if (logClosing) {
       const stCloseUpper = String(logClosing.statusTelat || '').toUpperCase();
       if (stCloseUpper.includes('TIDAK CLOSING')) {
@@ -125,9 +128,12 @@ export function PanelCabangAdmin({
         closeWarna = '#27ae60';
         closeLabel = 'Closing Normal';
       }
-    } else if (!isHariIni || jamSekarang > jamJadwalTutup) {
+    } else if (!isKantorLok && (!isHariIni || jamSekarang > jamJadwalTutup)) {
       closeWarna = '#c0392b';
       closeLabel = 'Tidak Closing';
+    } else if (isKantorLok && logBuka) {
+      closeWarna = '#27ae60';
+      closeLabel = 'Auto-Closing';
     }
 
     return { openWarna, openLabel, closeWarna, closeLabel, logBuka, logClosing };
@@ -589,17 +595,6 @@ export function PanelCabangAdmin({
 
       <ScrollView contentContainerStyle={styles.scrollBody}>
         {[...daftarLokasi]
-          .filter((lok) => {
-            const isKantorLok = String(lok.tipe || '').toUpperCase() === 'KANTOR';
-            if (!isKantorLok) return true;
-            const adaLogKantor = (riwayatAbsen || []).some(
-              (r) =>
-                (String(r.lokasiId) === String(lok.id) ||
-                  String(r.namaLokasi || r.lokasiNama) === String(lok.nama)) &&
-                normalisasiTanggalStr(r.tanggal) === tglDipilih
-            );
-            return adaLogKantor;
-          })
           .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { numeric: true }))
           .map((lok) => {
           const st = getStatusCabang(lok);
