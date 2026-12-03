@@ -8,6 +8,7 @@ import { hitungJarakMeter, formatTanggalBaku, formatTanggalTampil } from '../uti
 
 export default function PanelPerbaikanToko({
   modeAdmin = false,
+  bolehKelolaAdmin = true,
   karyawanAktif = null,
   lokasiAktif = null,
   daftarLokasi = [],
@@ -420,7 +421,7 @@ export default function PanelPerbaikanToko({
               )}
 
               <View style={styles.actionRow}>
-                {modeAdmin && stUpper === 'MENUNGGU_ACC' && (
+                {modeAdmin && bolehKelolaAdmin && stUpper === 'MENUNGGU_ACC' && (
                   <>
                     <TouchableOpacity
                       style={[styles.btnKerjakan, { backgroundColor: '#15803d' }]}
