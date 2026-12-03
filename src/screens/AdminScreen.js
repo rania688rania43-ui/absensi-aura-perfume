@@ -201,7 +201,7 @@ export default function AdminScreen({
           {Array.of(
             { id: 'CABANG', label: '🏪 Cabang' },
             { id: 'LIBUR', label: `📅 Libur${liburMenungguList.length > 0 ? ` (${liburMenungguList.length})` : ''}` },
-            { id: 'PERBAIKAN', label: `🛠️ Perbaikan${perbaikanMenungguCount > 0 ? ` (${perbaikanMenungguCount})` : ''}` },
+            { id: 'PERBAIKAN', label: `🛠️ Perbaikan${perbaikanAccList.length > 0 ? ` (${perbaikanAccList.length})` : ''}` },
             { id: 'RAPOR', label: '🏆 Rapor' },
             { id: 'PENGATURAN', label: '⚙️ Pengaturan' }
           ).map((t) => (
