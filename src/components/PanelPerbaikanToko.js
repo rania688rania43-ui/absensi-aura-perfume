@@ -96,14 +96,15 @@ export default function PanelPerbaikanToko({
     }
   };
   const ambilKerjaanIni = (item) => {
-    if (!onUpdatePerbaikan || !karyawanAktif) return;
+    if (!onUpdatePerbaikan) return;
+    if (!modeAdmin && !karyawanAktif) return;
     onUpdatePerbaikan({
       ...item,
       status: 'DIKERJAKAN',
-      teknisiId: String(karyawanAktif.id),
-      teknisiNama: karyawanAktif.nama,
+      teknisiId: modeAdmin ? 'ADMIN' : String(karyawanAktif.id),
+      teknisiNama: modeAdmin ? 'Admin Pusat' : karyawanAktif.nama,
     });
-    Alert.alert('Kerjaan Diambil 🔧', `Tiket "${item.judul}" (${item.lokasiNama}) sedang Anda kerjakan.`);
+    Alert.alert('Kerjaan Diambil 🔧', `Tiket "${item.judul}" (${item.lokasiNama}) sedang dikerjakan.`);
   };
 
   const mulaiSelesaikanTiket = (item) => {
@@ -445,27 +446,18 @@ export default function PanelPerbaikanToko({
                   </>
                 )}
 
-                {!modeAdmin && stUpper === 'MENUNGGU' && (
+                {(!modeAdmin || bolehKelolaAdmin) && stUpper === 'MENUNGGU' && (
                   <TouchableOpacity style={[styles.btnKerjakan, { backgroundColor: '#2563eb' }]} onPress={() => ambilKerjaanIni(item)}>
                     <Text style={styles.btnKerjakanText}>🔧 Ambil Kerjaan Ini</Text>
                   </TouchableOpacity>
                 )}
 
-                {!modeAdmin && (stUpper === 'MENUNGGU' || stUpper === 'DIKERJAKAN') && (
+                {(!modeAdmin || bolehKelolaAdmin) && (stUpper === 'MENUNGGU' || stUpper === 'DIKERJAKAN') && (
                   <TouchableOpacity
                     style={styles.btnKerjakan}
                     onPress={() => mulaiSelesaikanTiket(item)}
                   >
                     <Text style={styles.btnKerjakanText}>✅ Selesaikan Perbaikan (Foto Sesudah)</Text>
-                  </TouchableOpacity>
-                )}
-
-                {modeAdmin && bolehKelolaAdmin && (stUpper === 'MENUNGGU' || stUpper === 'DIKERJAKAN') && (
-                  <TouchableOpacity
-                    style={styles.btnKerjakan}
-                    onPress={() => mulaiSelesaikanTiket(item)}
-                  >
-                    <Text style={styles.btnKerjakanText}>✅ Selesaikan (Admin / Vendor)</Text>
                   </TouchableOpacity>
                 )}
 
