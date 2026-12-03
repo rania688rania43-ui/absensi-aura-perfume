@@ -831,7 +831,6 @@ export default function App() {
               )}
             </TouchableOpacity>
           );
-          );
         })}
       </ScrollView>
 
