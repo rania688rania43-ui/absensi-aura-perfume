@@ -466,7 +466,6 @@ export default function PanelPerbaikanToko({
                   </TouchableOpacity>
                 )}
               </View>
-              </View>
             </View>
           );
         })
