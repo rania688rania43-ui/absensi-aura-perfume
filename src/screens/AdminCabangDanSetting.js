@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  StyleSheet, Text, View, TouchableOpacity, ScrollView, Image, Modal, BackHandler
+  StyleSheet, Text, View, TouchableOpacity, ScrollView, Image, Modal, BackHandler, TextInput
 } from 'react-native';
 import {
   formatTanggalBaku,
@@ -26,6 +26,9 @@ export function PanelCabangAdmin({
   const [fotoModal, setFotoModal] = useState(null);
   const [popupAksi, setPopupAksi] = useState(null); // { jenis: 'BUKA' | 'CLOSING', shift: 1 | 2, statusTerpilih: null }
   const [modalKalender, setModalKalender] = useState(false);
+  const [modalDinasSusulan, setModalDinasSusulan] = useState(false);
+  const [jenisDinasSusulan, setJenisDinasSusulan] = useState('RENOVASI');
+  const [catatanDinasSusulan, setCatatanDinasSusulan] = useState('');
 
   const batasBawahDate = new Date(waktuSekarang.getFullYear(), waktuSekarang.getMonth() - 2, 1);
   const batasBawahBaku = formatTanggalBaku(batasBawahDate);
@@ -279,6 +282,29 @@ export function PanelCabangAdmin({
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollBody}>
+          {onAturStatusCabangAdmin && (
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#fffbeb',
+                borderWidth: 1.5,
+                borderColor: '#d97706',
+                borderRadius: 10,
+                padding: 11,
+                marginBottom: 12,
+                alignItems: 'center',
+              }}
+              onPress={() => {
+                setJenisDinasSusulan('RENOVASI');
+                setCatatanDinasSusulan('');
+                setModalDinasSusulan(true);
+              }}
+            >
+              <Text style={{ color: '#b45309', fontWeight: 'bold', fontSize: 12 }}>
+                🚗 + Catat Tugas Lapangan Susulan (Renovasi / Cek Stok / Bantuan)
+              </Text>
+            </TouchableOpacity>
+          )}
+
           {st.logRenovasiList && st.logRenovasiList.length > 0 && (
             <View style={[styles.card, { borderLeftWidth: 4, borderLeftColor: '#d97706', backgroundColor: '#fffbeb' }]}>
               <Text style={[styles.title, { color: '#b45309', marginBottom: 8 }]}>
@@ -414,6 +440,91 @@ export function PanelCabangAdmin({
                   </TouchableOpacity>
                 </View>
               ) : null}
+            </View>
+          </View>
+        </Modal>
+
+        <Modal visible={modalDinasSusulan} transparent animationType="fade" onRequestClose={() => setModalDinasSusulan(false)}>
+          <View style={styles.modalBg}>
+            <View style={[styles.modalCard, { maxHeight: '88%' }]}>
+              <Text style={styles.title}>🚗 Catat Tugas Lapangan Susulan</Text>
+              <Text style={[styles.sub, { marginBottom: 10 }]}>
+                {lok.nama} • {formatTanggalTampil(tglDipilih)}
+              </Text>
+
+              <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#475569', marginBottom: 4 }}>1. PILIH JENIS TUGAS:</Text>
+              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                {[
+                  ['RENOVASI', '🛠️ Renovasi'],
+                  ['CEK_STOK', '📦 Cek Stok'],
+                  ['BANTUAN', '🤝 Bantuan'],
+                ].map(([kode, lbl]) => {
+                  const aktif = jenisDinasSusulan === kode;
+                  return (
+                    <TouchableOpacity
+                      key={kode}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 8,
+                        borderRadius: 8,
+                        backgroundColor: aktif ? '#b45309' : '#f3e5d8',
+                        alignItems: 'center',
+                      }}
+                      onPress={() => setJenisDinasSusulan(kode)}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: 'bold', color: aktif ? '#fff' : '#2c2520' }}>{lbl}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#475569', marginBottom: 4 }}>2. KETERANGAN (OPSIONAL):</Text>
+              <TextInput
+                style={{
+                  borderWidth: 1,
+                  borderColor: '#cbd5e1',
+                  borderRadius: 8,
+                  padding: 8,
+                  backgroundColor: '#faf8f5',
+                  marginBottom: 10,
+                  fontSize: 12,
+                }}
+                placeholder="Contoh: Renovasi rak bibit / bantu jaga shift 1..."
+                value={catatanDinasSusulan}
+                onChangeText={setCatatanDinasSusulan}
+              />
+
+              <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#475569', marginBottom: 4 }}>3. KETUK KARYAWAN YANG BERTUGAS:</Text>
+              <ScrollView style={{ maxHeight: 240 }}>
+                {[...stafLain, ...stafTetap].map((k) => (
+                  <TouchableOpacity
+                    key={`dns-${k.id}`}
+                    style={styles.popupOpsiBtn}
+                    onPress={() => {
+                      onAturStatusCabangAdmin({
+                        lok,
+                        tanggal: tglDipilih,
+                        jenisSesi: 'BUKA',
+                        shift: 1,
+                        kodeStatus: 'DINAS_SUSULAN',
+                        karyawanBertugas: k,
+                        jenisDinas: jenisDinasSusulan,
+                        catatanSusulan: catatanDinasSusulan.trim(),
+                      });
+                      setModalDinasSusulan(false);
+                    }}
+                  >
+                    <Text style={styles.popupOpsiText}>👤 {k.nama}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <TouchableOpacity
+                style={[styles.btnBack, { alignSelf: 'stretch', marginTop: 10, marginBottom: 0 }]}
+                onPress={() => setModalDinasSusulan(false)}
+              >
+                <Text style={[styles.btnBackText, { textAlign: 'center' }]}>Batal</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </Modal>
