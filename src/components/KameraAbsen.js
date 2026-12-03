@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Image, ScrollView } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { formatTanggalTampil } from '../utils/absenHelper';
 
 export default function KameraAbsen({ infoAbsen, onSelesai, onBatal }) {
   const [permission, requestPermission] = useCameraPermissions();
-  const [tahap, setTahap] = useState(1);
+  const [tahap, setTahap] = useState(1); // 1: Foto Toko, 2: Selfie, 3: Pratinjau Konfirmasi
   const [fotoTokoUri, setFotoTokoUri] = useState(null);
+  const [fotoWajahUri, setFotoWajahUri] = useState(null);
   const [sedangJepret, setSedangJepret] = useState(false);
   const cameraRef = useRef(null);
 
@@ -43,10 +44,8 @@ export default function KameraAbsen({ infoAbsen, onSelesai, onBatal }) {
         setFotoTokoUri(hasil.uri);
         setTahap(2);
       } else {
-        onSelesai({
-          fotoTokoUri,
-          fotoWajahUri: hasil.uri,
-        });
+        setFotoWajahUri(hasil.uri);
+        setTahap(3);
       }
     } catch (e) {
       Alert.alert('Gagal Memotret', 'Silakan ulangi pengambilan foto.');
@@ -54,6 +53,60 @@ export default function KameraAbsen({ infoAbsen, onSelesai, onBatal }) {
       setSedangJepret(false);
     }
   };
+
+  if (tahap === 3) {
+    return (
+      <View style={[styles.container, { backgroundColor: '#0f172a' }]}>
+        <View style={styles.topBar}>
+          <TouchableOpacity onPress={onBatal} style={styles.btnClose}>
+            <Text style={styles.btnCloseText}>✕ Batal</Text>
+          </TouchableOpacity>
+          <View style={[styles.badgeTahap, { backgroundColor: '#22c55e' }]}>
+            <Text style={styles.badgeTahapText}>KONFIRMASI FOTO ABSEN</Text>
+          </View>
+        </View>
+
+        <ScrollView contentContainerStyle={{ padding: 16 }}>
+          <View style={[styles.watermarkBox, { margin: 0, marginBottom: 14 }]}>
+            <Text style={styles.wmTitle}>{infoAbsen.lokasiNama} • {infoAbsen.jenis}</Text>
+            <Text style={styles.wmSub}>{infoAbsen.karyawanNama} | {formatTanggalTampil(infoAbsen.tanggal)} • {infoAbsen.jam}</Text>
+            <Text style={[styles.wmSub, { color: '#fbbf24', marginTop: 4 }]}>
+              ⚠️ Periksa foto di bawah sebelum tekan OK. Setelah dikirim, absen otomatis terkunci.
+            </Text>
+          </View>
+
+          <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12, marginBottom: 6 }}>1. Foto Kondisi Toko:</Text>
+          {fotoTokoUri && (
+            <Image source={{ uri: fotoTokoUri }} style={{ width: '100%', height: 190, borderRadius: 12, marginBottom: 14, backgroundColor: '#1e293b' }} />
+          )}
+
+          <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12, marginBottom: 6 }}>2. Foto Selfie Karyawan:</Text>
+          {fotoWajahUri && (
+            <Image source={{ uri: fotoWajahUri }} style={{ width: '100%', height: 190, borderRadius: 12, marginBottom: 18, backgroundColor: '#1e293b' }} />
+          )}
+
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <TouchableOpacity
+              style={{ flex: 1, backgroundColor: '#d97706', paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
+              onPress={() => {
+                setFotoTokoUri(null);
+                setFotoWajahUri(null);
+                setTahap(1);
+              }}
+            >
+              <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 13 }}>🔄 Ulangi Foto</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{ flex: 1.3, backgroundColor: '#16a34a', paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
+              onPress={() => onSelesai({ fotoTokoUri, fotoWajahUri })}
+            >
+              <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 13 }}>✅ OK, Kirim & Kunci</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
