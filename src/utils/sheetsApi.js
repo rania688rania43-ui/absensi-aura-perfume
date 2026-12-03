@@ -212,13 +212,42 @@ export async function kirimSemuaKeSheets(lokasi, karyawan, absen, libur) {
   return await syncMasterKeSheets({ lokasi, karyawan, libur });
 }
 
-export async function simpanPengaturanAdminKeSheets(pinAdmin, recoveryCode, bobotPoin) {
+export async function simpanPerbaikanKeSheets(itemPrb) {
+  try {
+    const dataKirim = { ...itemPrb };
+    const ts = Date.now();
+    if (dataKirim.fotoSebelumUri && !String(dataKirim.fotoSebelumUri).startsWith('http')) {
+      const urlSblm = await kompresDanUploadFoto(dataKirim.fotoSebelumUri, `prb_sebelum_${ts}.jpg`);
+      if (urlSblm) dataKirim.fotoSebelumUri = urlSblm;
+    }
+    if (dataKirim.fotoSesudahUri && !String(dataKirim.fotoSesudahUri).startsWith('http')) {
+      const urlSsdh = await kompresDanUploadFoto(dataKirim.fotoSesudahUri, `prb_sesudah_${ts}.jpg`);
+      if (urlSsdh) dataKirim.fotoSesudahUri = urlSsdh;
+    }
+    const res = await postKeSheets({ action: 'SIMPAN_PERBAIKAN', data: dataKirim });
+    return { sukses: Boolean(res && res.ok), data: dataKirim };
+  } catch (e) {
+    return { sukses: false, data: itemPrb };
+  }
+}
+
+export async function hapusPerbaikanKeSheets(idPrb) {
+  try {
+    const res = await postKeSheets({ action: 'HAPUS_PERBAIKAN', id: idPrb });
+    return Boolean(res && res.ok);
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function simpanPengaturanAdminKeSheets(pinAdmin, recoveryCode, bobotPoin, pinPengaturan) {
   try {
     await postKeSheets({
       action: 'UPDATE_PENGATURAN_ADMIN',
       pinAdmin: pinAdmin ? String(pinAdmin) : undefined,
       recoveryCode: recoveryCode ? String(recoveryCode) : undefined,
       bobotPoin: bobotPoin && typeof bobotPoin === 'object' ? bobotPoin : undefined,
+      pinPengaturan: pinPengaturan ? String(pinPengaturan) : undefined,
     });
   } catch (e) {}
 }
@@ -233,6 +262,9 @@ export async function tarikDataDariSheets() {
     if (!json || typeof json !== 'object') return null;
     if (json.pengaturan && json.pengaturan.pinAdmin) {
       json.pinAdmin = String(json.pengaturan.pinAdmin);
+    }
+    if (json.pengaturan && json.pengaturan.pinPengaturan) {
+      json.pinPengaturan = String(json.pengaturan.pinPengaturan);
     }
     if (json.pengaturan && json.pengaturan.bobotPoin) {
       json.bobotPoin = typeof json.pengaturan.bobotPoin === 'string'
