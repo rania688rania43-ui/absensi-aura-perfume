@@ -30,6 +30,7 @@ export default function App() {
   const [daftarLibur, setDaftarLibur] = useState([]);
   const [daftarPerbaikan, setDaftarPerbaikan] = useState([]);
   const [pinAdmin, setPinAdmin] = useState(PIN_ADMIN_DEFAULT);
+  const [pinPengaturan, setPinPengaturan] = useState('0000');
   const [bobotPoin, setBobotPoin] = useState(DEFAULT_BOBOT_POIN);
   const [waktuSekarang, setWaktuSekarang] = useState(new Date());
   const [sedangSyncData, setSedangSyncData] = useState(false);
@@ -130,11 +131,17 @@ export default function App() {
       setPinAdmin(pBaru);
       await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', pBaru);
     }
+    if (cloud.pinPengaturan && /^\d{4}$/.test(String(cloud.pinPengaturan).trim())) {
+      const pSetBaru = String(cloud.pinPengaturan).trim();
+      setPinPengaturan(pSetBaru);
+      await AsyncStorage.setItem('AURA_V3_PIN_PENGATURAN', pSetBaru);
+    }
     if (cloud.bobotPoin && typeof cloud.bobotPoin === 'object') {
       setBobotPoin(cloud.bobotPoin);
       await AsyncStorage.setItem('AURA_V3_BOBOT_POIN', JSON.stringify(cloud.bobotPoin));
     }
     return true;
+  };
   };
 
   const segarkanDataDariCloud = async (modeDiam = false) => {
@@ -168,6 +175,7 @@ export default function App() {
       const sLbr = await AsyncStorage.getItem('AURA_V3_LIBUR');
       const sPrb = await AsyncStorage.getItem('AURA_V3_PERBAIKAN');
       const sPin = await AsyncStorage.getItem('AURA_V3_PIN_ADMIN');
+      const sPinSet = await AsyncStorage.getItem('AURA_V3_PIN_PENGATURAN');
       const sBobot = await AsyncStorage.getItem('AURA_V3_BOBOT_POIN');
       if (sLok) setDaftarLokasi(JSON.parse(sLok));
       if (sKry) setDaftarKaryawan(JSON.parse(sKry));
@@ -175,6 +183,7 @@ export default function App() {
       if (sLbr) setDaftarLibur(JSON.parse(sLbr));
       if (sPrb) setDaftarPerbaikan(JSON.parse(sPrb));
       if (sPin) setPinAdmin(sPin);
+      if (sPinSet) setPinPengaturan(sPinSet);
       if (sBobot) setBobotPoin(JSON.parse(sBobot));
 
       const cloud = await tarikDataDariSheets();
@@ -580,6 +589,7 @@ export default function App() {
         onSimpanPerbaikan={simpanAtauUpdatePerbaikan}
         onHapusPerbaikan={hapusPerbaikan}
         pinAdmin={pinAdmin}
+        pinPengaturan={pinPengaturan}
         bobotPoin={bobotPoin}
         waktuSekarang={waktuSekarang}
         onUpdateLokasi={updateLokasi}
@@ -594,6 +604,11 @@ export default function App() {
           setPinAdmin(p);
           await AsyncStorage.setItem('AURA_V3_PIN_ADMIN', p);
           await kirimDenganKunci(() => simpanPengaturanAdminKeSheets(p));
+        }}
+        onGantiPinPengaturan={async (pSet) => {
+          setPinPengaturan(pSet);
+          await AsyncStorage.setItem('AURA_V3_PIN_PENGATURAN', pSet);
+          await kirimDenganKunci(() => simpanPengaturanAdminKeSheets(undefined, undefined, undefined, pSet));
         }}
         onSimpanSemuaAdmin={simpanDanUpdateSemua}
         onTutupAdmin={() => setLayarAdminAktif(false)}
