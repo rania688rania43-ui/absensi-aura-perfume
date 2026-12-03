@@ -705,49 +705,65 @@ export default function App() {
               normalisasiTanggalStr(r.tanggal) === tglSkrStr &&
               (isKantor || !r.modeRenovasi)
           );
-          const logBukaDepan = logHariIniLok.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
-          const logTutupDepan = [...logHariIniLok].reverse().find((r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR');
+          const isDuaShiftDepan = Number(lok.jumlahShift) === 2;
+          const isLemburDepan = isDuaShiftDepan && logHariIniLok.some(
+            (r) => r.isShiftLembur || String(r.keterangan || '').toUpperCase().includes('SHIFT 1 + LEMBUR')
+          );
           const liburNasionalHariIni = (daftarLibur || []).some(
             (l) => String(l.karyawanId) === 'SEMUA_TOKO' && l.status === 'DISETUJUI' && normalisasiTanggalStr(l.tanggalDiminta || l.tanggal) === tglSkrStr
           );
-          const isLiburTokoDepan =
-            liburNasionalHariIni ||
-            String(logBukaDepan?.statusTelat || '').toUpperCase().includes('TOKO LIBUR') ||
-            String(logTutupDepan?.statusTelat || '').toUpperCase().includes('TOKO LIBUR');
 
-          let openColorDepan = '#95a5a6';
-          let jamOpenDepan = '--:--';
-          if (isLiburTokoDepan) {
-            openColorDepan = '#2980b9';
-            jamOpenDepan = 'Libur';
-          } else if (logBukaDepan) {
-            if (String(logBukaDepan.statusTelat || '').toUpperCase().includes('TIDAK HADIR')) {
-              openColorDepan = '#c0392b';
-            } else {
-              jamOpenDepan = formatJamBersih(logBukaDepan.jamServer || logBukaDepan.jam, '--:--');
-              openColorDepan = (Number(logBukaDepan.telatMenit) || 0) > 0 && !logBukaDepan.dikoreksiAdmin ? '#f39c12' : '#27ae60';
-            }
-          } else if (!isKantor && jamSkrStr > buka) {
-            openColorDepan = '#c0392b';
-          }
+          const hitungLampuDepan = (shiftNum, modeLemburFull = false) => {
+            const logS = modeLemburFull || !isDuaShiftDepan
+              ? logHariIniLok
+              : logHariIniLok.filter((r) => Number(r.shift || 1) === Number(shiftNum));
+            const logB = logS.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
+            const logT = [...logS].reverse().find((r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR');
+            const jBuka = shiftNum === 2 && !modeLemburFull ? formatJamBersih(lok.jamBuka2, '13:00') : formatJamBersih(lok.jamBuka1, '10:00');
+            const jTutup = shiftNum === 2 || modeLemburFull ? formatJamBersih(lok.jamTutup2, '22:00') : formatJamBersih(lok.jamTutup1, '22:00');
+            const isLiburS =
+              liburNasionalHariIni ||
+              String(logB?.statusTelat || '').toUpperCase().includes('TOKO LIBUR') ||
+              String(logT?.statusTelat || '').toUpperCase().includes('TOKO LIBUR');
 
-          let closeColorDepan = '#95a5a6';
-          let jamCloseDepan = isKantor ? 'Auto' : '--:--';
-          if (isLiburTokoDepan) {
-            closeColorDepan = '#2980b9';
-            jamCloseDepan = 'Libur';
-          } else if (logTutupDepan) {
-            if (String(logTutupDepan.statusTelat || '').toUpperCase().includes('TIDAK CLOSING')) {
-              closeColorDepan = '#c0392b';
-            } else {
-              jamCloseDepan = formatJamBersih(logTutupDepan.jamServer || logTutupDepan.jam, '--:--');
-              closeColorDepan = !logTutupDepan.dikoreksiAdmin && String(logTutupDepan.statusTelat || '').toUpperCase().includes('PULANG AWAL') ? '#f39c12' : '#27ae60';
+            let openColor = '#95a5a6';
+            let jamOpen = '--:--';
+            if (isLiburS) {
+              openColor = '#2980b9';
+              jamOpen = 'Libur';
+            } else if (logB) {
+              if (String(logB.statusTelat || '').toUpperCase().includes('TIDAK HADIR')) {
+                openColor = '#c0392b';
+              } else {
+                jamOpen = formatJamBersih(logB.jamServer || logB.jam, '--:--');
+                openColor = (Number(logB.telatMenit) || 0) > 0 && !logB.dikoreksiAdmin ? '#f39c12' : '#27ae60';
+              }
+            } else if (!isKantor && jamSkrStr > jBuka) {
+              openColor = '#c0392b';
             }
-          } else if (!isKantor && jamSkrStr > tutup) {
-            closeColorDepan = '#c0392b';
-          } else if (isKantor && logBukaDepan) {
-            closeColorDepan = '#27ae60';
-          }
+
+            let closeColor = '#95a5a6';
+            let jamClose = isKantor ? 'Auto' : '--:--';
+            if (isLiburS) {
+              closeColor = '#2980b9';
+              jamClose = 'Libur';
+            } else if (logT) {
+              if (String(logT.statusTelat || '').toUpperCase().includes('TIDAK CLOSING')) {
+                closeColor = '#c0392b';
+              } else {
+                jamClose = formatJamBersih(logT.jamServer || logT.jam, '--:--');
+                closeColor = !logT.dikoreksiAdmin && String(logT.statusTelat || '').toUpperCase().includes('PULANG AWAL') ? '#f39c12' : '#27ae60';
+              }
+            } else if (!isKantor && jamSkrStr > jTutup) {
+              closeColor = '#c0392b';
+            } else if (isKantor && logB) {
+              closeColor = '#27ae60';
+            }
+            return { openColor, jamOpen, closeColor, jamClose };
+          };
+
+          const s1Depan = hitungLampuDepan(1, isLemburDepan);
+          const s2Depan = isDuaShiftDepan && !isLemburDepan ? hitungLampuDepan(2, false) : null;
 
           return (
             <TouchableOpacity
@@ -779,19 +795,42 @@ export default function App() {
                 </View>
               )}
               <Text style={styles.tokoTitle}>{lok.nama}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 }}>
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{jamOpenDepan}</Text>
-                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: openColorDepan }} />
-                  <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Open</Text>
+              {isDuaShiftDepan && !isLemburDepan ? (
+                <View style={{ gap: 6, marginTop: 6 }}>
+                  {[
+                    ['S1', s1Depan],
+                    ['S2', s2Depan],
+                  ].map(([lblS, dS]) => (
+                    <View key={lblS} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#8c6239', width: 16 }}>{lblS}</Text>
+                      <View style={{ alignItems: 'center' }}>
+                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 1 }}>{dS.jamOpen}</Text>
+                        <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: dS.openColor }} />
+                      </View>
+                      <View style={{ alignItems: 'center' }}>
+                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 1 }}>{dS.jamClose}</Text>
+                        <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: dS.closeColor }} />
+                      </View>
+                    </View>
+                  ))}
                 </View>
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{jamCloseDepan}</Text>
-                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: closeColorDepan }} />
-                  <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Close</Text>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
+                  {isLemburDepan && <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#8c6239' }}>S1+L</Text>}
+                  <View style={{ alignItems: 'center' }}>
+                    <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{s1Depan.jamOpen}</Text>
+                    <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: s1Depan.openColor }} />
+                    <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Open</Text>
+                  </View>
+                  <View style={{ alignItems: 'center' }}>
+                    <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{s1Depan.jamClose}</Text>
+                    <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: s1Depan.closeColor }} />
+                    <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Close</Text>
+                  </View>
                 </View>
-              </View>
+              )}
             </TouchableOpacity>
+          );
           );
         })}
       </ScrollView>
