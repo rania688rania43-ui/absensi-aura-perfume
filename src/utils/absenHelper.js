@@ -195,10 +195,20 @@ export function hitungRaporKaryawan(
   const totalHariBulan = new Date(thnNum, blnNum, 0).getDate();
   const isBulanIni = thnNum === skr.getFullYear() && blnNum === skr.getMonth() + 1;
   const isBulanDepan = thnNum > skr.getFullYear() || (thnNum === skr.getFullYear() && blnNum > skr.getMonth() + 1);
-  const hariBerjalan = isBulanDepan ? 0 : isBulanIni ? skr.getDate() : totalHariBulan;
+  const tglHariIniStr = formatTanggalBaku(skr);
+  const sudahMasukHariIni = absenMasukBulan.some((a) => normalisasiTanggalStr(a.tanggal) === tglHariIniStr);
+  const hariBerjalan = isBulanDepan
+    ? 0
+    : isBulanIni
+    ? Math.max(0, skr.getDate() - (sudahMasukHariIni ? 0 : 1))
+    : totalHariBulan;
 
+  const hariLiburSudahLewat = liburBulan.filter((l) => {
+    const t = normalisasiTanggalStr(l.tanggalDiminta || l.tanggal);
+    return !isBulanIni || t < tglHariIniStr || (t === tglHariIniStr && sudahMasukHariIni);
+  }).length;
   const tidakMasukTotal = Math.max(0, hariBerjalan - hariMasuk);
-  const alphaTanpaKeterangan = isPengganti ? 0 : Math.max(0, tidakMasukTotal - hariLibur);
+  const alphaTanpaKeterangan = isPengganti ? 0 : Math.max(0, tidakMasukTotal - hariLiburSudahLewat);
 
   const setTglBantuanUnik = new Set(
     absenMasukBulan.filter((a) => isLogRenovasi(a) && isLogBantuan(a)).map((a) => normalisasiTanggalStr(a.tanggal))
@@ -258,7 +268,7 @@ export function hitungRaporKaryawan(
   let kaliTidakClosing = 0;
   const setTglTidakClosing = new Set();
   absenMasukBulan.forEach((masukLog) => {
-    if (isLogRenovasi(masukLog)) return;
+    if (isLogRenovasi(masukLog) || masukLog.jenis === 'MASUK KANTOR') return;
     const tglMasuk = normalisasiTanggalStr(masukLog.tanggal);
     const shiftMasuk = Number(masukLog.shift || 1);
     const isLmbr = isLogLemburShift(masukLog);
@@ -334,7 +344,7 @@ export function hitungRaporKaryawan(
       });
     } else if (setTglLibur.has(tglStr)) {
       dataGrafikHarian.push({ hari: h, tglStr, statusHari: 'LIBUR' });
-    } else if (!isPengganti && !isBulanDepan && h <= hariBerjalan) {
+    } else if (!isPengganti && !isBulanDepan && tglStr < tglHariIniStr) {
       dataGrafikHarian.push({ hari: h, tglStr, statusHari: 'ALPHA', poinHari: bobot.alpha });
     } else {
       dataGrafikHarian.push({ hari: h, tglStr, statusHari: 'BELUM' });
