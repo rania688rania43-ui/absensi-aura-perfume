@@ -230,7 +230,7 @@ export default function AdminScreen({
             riwayatAbsen={riwayatAbsen}
             daftarLibur={daftarLibur}
             waktuSekarang={waktuSekarang}
-            onAturStatusCabangAdmin={onAturStatusCabangAdmin}
+            onAturStatusCabangAdmin={pengaturanTerbuka ? onAturStatusCabangAdmin : null}
             onModeDetailCabang={setDetailCabangAktif}
           />
         </View>
