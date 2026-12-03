@@ -390,7 +390,52 @@ export default function App() {
     kodeStatus,
     logEksisting,
     karyawanBertugas,
+    jenisDinas = 'RENOVASI',
+    catatanSusulan = '',
   }) => {
+    if (kodeStatus === 'DINAS_SUSULAN' && karyawanBertugas) {
+      const labelDinas =
+        jenisDinas === 'BANTUAN'
+          ? 'DINAS: BANTUAN TOKO'
+          : jenisDinas === 'CEK_STOK'
+          ? 'DINAS: CEK STOK'
+          : 'DINAS: RENOVASI';
+      const ketDinas =
+        jenisDinas === 'BANTUAN'
+          ? 'Mode Bantuan Toko (Susulan Admin)'
+          : jenisDinas === 'CEK_STOK'
+          ? 'Mode Cek Stok (Susulan Admin)'
+          : 'Mode Renovasi (Susulan Admin)';
+      const logDinasBaru = {
+        id: `ADM-DNS-${Date.now()}`,
+        jenis: 'BUKA TOKO',
+        tanggal,
+        jam: formatJamBersih(lok.jamBuka1 || lok.jamBuka, '10:00'),
+        jamJadwalBuka: formatJamBersih(lok.jamBuka1 || lok.jamBuka, '10:00'),
+        jamJadwalTutup: formatJamBersih(lok.jamTutup2 || lok.jamTutup1 || lok.jamTutup, '22:00'),
+        jarakMeter: 0,
+        lokasiId: lok.id,
+        lokasiNama: lok.nama,
+        namaLokasi: lok.nama,
+        karyawanId: karyawanBertugas.id,
+        karyawanNama: karyawanBertugas.nama,
+        karyawan: karyawanBertugas.nama,
+        shift: 1,
+        modeRenovasi: true,
+        telatMenit: 0,
+        statusTelat: labelDinas,
+        statusRadius: `${labelDinas} (Susulan Admin)`,
+        keterangan: catatanSusulan ? `${ketDinas} • ${catatanSusulan}` : ketDinas,
+        dikoreksiAdmin: true,
+      };
+      const updated = [logDinasBaru, ...riwayatAbsen];
+      setRiwayatAbsen(updated);
+      await AsyncStorage.setItem('AURA_V3_ABSEN', JSON.stringify(updated));
+      await kirimDenganKunci(() => kirimAbsenSajaKeSheets(logDinasBaru));
+      Alert.alert('Tugas Lapangan Tercatat ✅', `${karyawanBertugas.nama} (${labelDinas}) berhasil ditambahkan.`);
+      return;
+    }
+
     if (kodeStatus === 'BATAL') {
       if (!logEksisting) return;
       const updated = riwayatAbsen.filter((r) => r.id !== logEksisting.id);
