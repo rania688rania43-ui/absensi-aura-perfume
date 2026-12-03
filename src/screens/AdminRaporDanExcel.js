@@ -62,8 +62,10 @@ export function PanelRaporAdmin({
       return { karyawan: k, rapor: r, namaLokasi: lok?.nama || k.lokasiId || '-' };
     })
     .sort((a, b) => {
-      if (b.rapor.totalPoin !== a.rapor.totalPoin) return b.rapor.totalPoin - a.rapor.totalPoin;
-      return String(a.karyawan.nama || '').localeCompare(String(b.karyawan.nama || ''));
+      if (b.totalPoin !== a.totalPoin) return b.totalPoin - a.totalPoin;
+      if (a.totalTelatMenit !== b.totalTelatMenit) return a.totalTelatMenit - b.totalTelatMenit;
+      if (b.hariHadir !== a.hariHadir) return b.hariHadir - a.hariHadir;
+      return (a.rataMenitDatangPagi ?? 9999) - (b.rataMenitDatangPagi ?? 9999);
     });
 
   return (
