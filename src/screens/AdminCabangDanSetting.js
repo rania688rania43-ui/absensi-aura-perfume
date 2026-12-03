@@ -234,12 +234,14 @@ export function PanelCabangAdmin({
                 <Text style={[styles.sub, { color: warnaLampu, fontWeight: 'bold' }]}>{labelStatus}</Text>
               </View>
             </View>
-            <TouchableOpacity
-              style={styles.selectStatusBtn}
-              onPress={() => setPopupAksi({ jenis: jenisSesi, shift: shiftNum, statusTerpilih: null })}
-            >
-              <Text style={styles.selectStatusText}>Atur Status ▼</Text>
-            </TouchableOpacity>
+            {onAturStatusCabangAdmin && (
+              <TouchableOpacity
+                style={styles.selectStatusBtn}
+                onPress={() => setPopupAksi({ jenis: jenisSesi, shift: shiftNum, statusTerpilih: null })}
+              >
+                <Text style={styles.selectStatusText}>Atur Status ▼</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {logData ? (
