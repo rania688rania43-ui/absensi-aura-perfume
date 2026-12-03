@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  StyleSheet, Text, View, TouchableOpacity, Modal,
+  StyleSheet, Text, View, TouchableOpacity, Modal, Image,
   ScrollView, Alert, SafeAreaView, StatusBar, Platform, BackHandler, AppState
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
+import * as DocumentPicker from 'expo-document-picker';
 import { DEFAULT_LOKASI, DEFAULT_KARYAWAN, PIN_ADMIN_DEFAULT } from './src/data/mockData';
 import KaryawanScreen from './src/screens/KaryawanScreen';
 import AdminScreen from './src/screens/AdminScreen';
@@ -21,8 +22,8 @@ import {
   ambilJumlahAntreanOffline,
   simpanPerbaikanKeSheets,
   hapusPerbaikanKeSheets,
+  kompresDanUploadFoto,
 } from './src/utils/sheetsApi';
-
 export default function App() {
   const [daftarLokasi, setDaftarLokasi] = useState(DEFAULT_LOKASI);
   const [daftarKaryawan, setDaftarKaryawan] = useState(DEFAULT_KARYAWAN);
@@ -47,8 +48,49 @@ export default function App() {
   const [karyawanAbsen, setKaryawanAbsen] = useState(null);
   const [modalAdmin, setModalAdmin] = useState(false);
   const [layarAdminAktif, setLayarAdminAktif] = useState(false);
+  const [profilPopup, setProfilPopup] = useState(null); // { lok, stafList, idxAktif }
+  const [sedangUploadProfil, setSedangUploadProfil] = useState(false);
   const sedangMenulisCloud = useRef(false);
   const adminAktifRef = useRef(false);
+
+  const gantiFotoProfilKaryawan = async (kryTarget) => {
+    if (!kryTarget || sedangUploadProfil) return;
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: 'image/*',
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets || res.assets.length === 0) return;
+      const uriDipilih = res.assets.at(0)?.uri;
+      if (!uriDipilih) return;
+
+      setSedangUploadProfil(true);
+      const urlDrive = await kompresDanUploadFoto(uriDipilih, `profil_${kryTarget.id}_${Date.now()}.jpg`);
+      if (!urlDrive) throw new Error('Gagal upload');
+
+      const listBaru = daftarKaryawan.map((k) =>
+        String(k.id) === String(kryTarget.id) ? { ...k, fotoProfil: urlDrive } : k
+      );
+      setDaftarKaryawan(listBaru);
+      await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(listBaru));
+      setProfilPopup((prev) =>
+        prev
+          ? {
+              ...prev,
+              stafList: prev.stafList.map((s) =>
+                String(s.id) === String(kryTarget.id) ? { ...s, fotoProfil: urlDrive } : s
+              ),
+            }
+          : null
+      );
+      await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, listBaru, riwayatAbsen, daftarLibur));
+      Alert.alert('Foto Profil Diperbarui ✅', `Foto profil ${kryTarget.nama} berhasil disimpan.`);
+    } catch (e) {
+      Alert.alert('Gagal Ganti Foto', 'Periksa koneksi internet lalu coba lagi.');
+    } finally {
+      setSedangUploadProfil(false);
+    }
+  };
 
   useEffect(() => {
     adminAktifRef.current = layarAdminAktif;
@@ -80,6 +122,7 @@ export default function App() {
   useEffect(() => {
     const tanganiTombolKembaliHp = () => {
       if (layarAdminAktif) return false;
+      if (profilPopup) { setProfilPopup(null); return true; }
       if (modalAdmin) { setModalAdmin(false); return true; }
       if (karyawanAbsen) { setKaryawanAbsen(null); setLokasiDipilih(null); return true; }
       if (lokasiDipilih) { setLokasiDipilih(null); return true; }
@@ -88,7 +131,7 @@ export default function App() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', tanganiTombolKembaliHp);
     return () => sub.remove();
-  }, [layarAdminAktif, modalAdmin, karyawanAbsen, lokasiDipilih, lokasiPilihShift]);
+  }, [layarAdminAktif, profilPopup, modalAdmin, karyawanAbsen, lokasiDipilih, lokasiPilihShift]);
 
   const cekUpdateOtomatis = async () => {
     if (Platform.OS === 'web') return;
@@ -900,77 +943,158 @@ export default function App() {
 
           const s1Depan = hitungLampuDepan(1, isLemburDepan);
           const s2Depan = isDuaShiftDepan && !isLemburDepan ? hitungLampuDepan(2, false) : null;
+          const stafTokoIni = (daftarKaryawan || []).filter(
+            (k) => k.status !== 'RESIGN' && (String(k.lokasiId) === String(lok.id) || String(k.lokasiId) === String(lok.nama))
+          );
+          const logMasukHariIni = logHariIniLok.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
+          const kryTampilDepan =
+            (logMasukHariIni && stafTokoIni.find((k) => String(k.id) === String(logMasukHariIni.karyawanId))) ||
+            stafTokoIni.at(0) || null;
+          const inisialDepan = kryTampilDepan
+            ? String(kryTampilDepan.nama || 'A').trim().slice(0, 1).toUpperCase()
+            : isKantor ? '🏢' : '👤';
 
           return (
             <TouchableOpacity
               key={lok.id}
               style={[styles.tokoBox, isKantor && { backgroundColor: '#f3e5d8', borderColor: '#8c6239' }]}
               onPress={() => {
-                if (Number(lok.jumlahShift) === 2) {
-                  setLokasiPilihShift(lok);
-                } else {
-                  setShiftTerpilihAwal(1);
-                  setLokasiDipilih(lok);
-                }
+                if (Number(lok.jumlahShift) === 2) setLokasiPilihShift(lok);
+                else { setShiftTerpilihAwal(1); setLokasiDipilih(lok); }
               }}
             >
               {prbAktifLok.length > 0 && (
-                <View
-                  style={{
-                    alignSelf: 'flex-end',
-                    backgroundColor: adaSedangDikerjakan ? '#ea580c' : '#dc2626',
-                    borderRadius: 10,
-                    paddingHorizontal: 7,
-                    paddingVertical: 2,
-                    marginBottom: 4,
-                  }}
-                >
+                <View style={{ alignSelf: 'flex-end', backgroundColor: adaSedangDikerjakan ? '#ea580c' : '#dc2626', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2, marginBottom: 4 }}>
                   <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>
                     {adaSedangDikerjakan ? `${prbAktifLok.length} • Sedang dikerjakan` : `${prbAktifLok.length}`}
                   </Text>
                 </View>
               )}
-              <Text style={styles.tokoTitle}>{lok.nama}</Text>
-              {isDuaShiftDepan && !isLemburDepan ? (
-                <View style={{ gap: 6, marginTop: 6 }}>
-                  {[
-                    ['S1', s1Depan],
-                    ['S2', s2Depan],
-                  ].map(([lblS, dS]) => (
-                    <View key={lblS} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <View style={{ width: 34, alignItems: 'center' }}>
-                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{dS.jamOpen}</Text>
-                        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: dS.openColor }} />
-                      </View>
-                      <View style={{ width: 34, alignItems: 'center' }}>
-                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{dS.jamClose}</Text>
-                        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: dS.closeColor }} />
-                      </View>
-                      <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#8c6239', marginLeft: 2 }}>{lblS}</Text>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flex: 1, paddingRight: 4 }}>
+                  <Text style={styles.tokoTitle} numberOfLines={1}>{lok.nama}</Text>
+                  {isDuaShiftDepan && !isLemburDepan ? (
+                    <View style={{ gap: 5, marginTop: 5 }}>
+                      {[['S1', s1Depan], ['S2', s2Depan]].map(([lblS, dS]) => (
+                        <View key={lblS} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <View style={{ width: 28, alignItems: 'center' }}>
+                            <Text style={{ fontSize: 7.5, fontWeight: 'bold', color: '#475569', marginBottom: 1 }}>{dS.jamOpen}</Text>
+                            <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: dS.openColor }} />
+                          </View>
+                          <View style={{ width: 28, alignItems: 'center' }}>
+                            <Text style={{ fontSize: 7.5, fontWeight: 'bold', color: '#475569', marginBottom: 1 }}>{dS.jamClose}</Text>
+                            <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: dS.closeColor }} />
+                          </View>
+                          <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#8c6239' }}>{lblS}</Text>
+                        </View>
+                      ))}
                     </View>
-                  ))}
-                </View>
-              ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-                  <View style={{ width: 34, alignItems: 'center' }}>
-                    <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{s1Depan.jamOpen}</Text>
-                    <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: s1Depan.openColor }} />
-                    <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Open</Text>
-                  </View>
-                  <View style={{ width: 34, alignItems: 'center' }}>
-                    <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{s1Depan.jamClose}</Text>
-                    <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: s1Depan.closeColor }} />
-                    <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Close</Text>
-                  </View>
-                  {isLemburDepan && (
-                    <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#8c6239', marginLeft: 2 }}>S1+L</Text>
+                  ) : (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 }}>
+                      <View style={{ width: 28, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{s1Depan.jamOpen}</Text>
+                        <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: s1Depan.openColor }} />
+                        <Text style={{ fontSize: 7.5, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Open</Text>
+                      </View>
+                      <View style={{ width: 28, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{s1Depan.jamClose}</Text>
+                        <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: s1Depan.closeColor }} />
+                        <Text style={{ fontSize: 7.5, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Close</Text>
+                      </View>
+                      {isLemburDepan && <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#8c6239' }}>S1+L</Text>}
+                    </View>
                   )}
                 </View>
-              )}
+
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#e9dfd4', borderWidth: 1.5, borderColor: '#8c6239', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
+                  onPress={() => {
+                    if (stafTokoIni.length === 0) {
+                      Alert.alert('Belum Ada Staf', `Belum ada karyawan terdaftar di ${lok.nama}.`);
+                      return;
+                    }
+                    const idxAwal = kryTampilDepan ? Math.max(0, stafTokoIni.findIndex((s) => String(s.id) === String(kryTampilDepan.id))) : 0;
+                    setProfilPopup({ lok, stafList: stafTokoIni, idxAktif: idxAwal });
+                  }}
+                >
+                  {kryTampilDepan?.fotoProfil ? (
+                    <Image source={{ uri: kryTampilDepan.fotoProfil }} style={{ width: '100%', height: '100%' }} />
+                  ) : (
+                    <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#8c6239' }}>{inisialDepan}</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
             </TouchableOpacity>
           );
         })}
       </ScrollView>
+              <Modal visible={!!profilPopup} transparent animationType="fade" onRequestClose={() => setProfilPopup(null)}>
+        <TouchableOpacity
+          activeOpacity={1}
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', alignItems: 'center', padding: 24 }}
+          onPress={() => setProfilPopup(null)}
+        >
+          {profilPopup && (() => {
+            const stafAktif = profilPopup.stafList.at(profilPopup.idxAktif) || profilPopup.stafList.at(0);
+            const bolehUbahFoto =
+              sesiPerangkat?.tipe === 'ADMIN' ||
+              (sesiPerangkat?.tipe === 'KARYAWAN' &&
+                profilPopup.stafList.some((s) => String(s.id) === String(sesiPerangkat.karyawanId)));
+            return (
+              <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ width: '100%', maxWidth: 320, alignItems: 'center' }}>
+                <View style={{ width: '100%', aspectRatio: 1, borderRadius: 24, overflow: 'hidden', backgroundColor: '#2c2520', elevation: 10 }}>
+                  {stafAktif?.fotoProfil ? (
+                    <Image source={{ uri: stafAktif.fotoProfil }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  ) : (
+                    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f3e5d8' }}>
+                      <Text style={{ fontSize: 72, fontWeight: 'bold', color: '#8c6239' }}>
+                        {String(stafAktif?.nama || 'A').trim().slice(0, 1).toUpperCase()}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: '#8c6239', fontWeight: 'bold', marginTop: 6 }}>Belum ada foto profil</Text>
+                    </View>
+                  )}
+
+                  <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.48)', paddingVertical: 10, paddingHorizontal: 14 }}>
+                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: 'bold' }}>{stafAktif?.nama || 'Karyawan'}</Text>
+                    <Text style={{ color: '#f5d08a', fontSize: 11, fontWeight: '600' }}>🏪 {profilPopup.lok?.nama}</Text>
+                  </View>
+
+                  {bolehUbahFoto && stafAktif && (
+                    <TouchableOpacity
+                      disabled={sedangUploadProfil}
+                      style={{ position: 'absolute', bottom: 12, right: 12, backgroundColor: 'rgba(22, 163, 74, 0.92)', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20 }}
+                      onPress={() => gantiFotoProfilKaryawan(stafAktif)}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: 'bold' }}>
+                        {sedangUploadProfil ? '⏳ Mengupload...' : '📷 Ubah Foto Profil'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {profilPopup.stafList.length > 1 && (
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+                    {profilPopup.stafList.map((s, idxS) => {
+                      const aktifTab = idxS === profilPopup.idxAktif;
+                      return (
+                        <TouchableOpacity
+                          key={s.id}
+                          style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, backgroundColor: aktifTab ? '#8c6239' : 'rgba(255,255,255,0.2)' }}
+                          onPress={() => setProfilPopup({ ...profilPopup, idxAktif: idxS })}
+                        >
+                          <Text style={{ color: '#fff', fontSize: 12, fontWeight: 'bold' }}>{s.nama}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })()}
+        </TouchableOpacity>
+      </Modal>
 
       <Modal visible={!!lokasiPilihShift} transparent animationType="fade" onRequestClose={() => setLokasiPilihShift(null)}>
         <View style={styles.shiftModalBg}>
