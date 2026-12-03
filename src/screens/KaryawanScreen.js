@@ -451,20 +451,27 @@ export default function KaryawanScreen({
       </View>
       <View style={styles.subTabBar}>
         {Array.of(
-          ['ABSEN', '📸 Absen'],
-          ['LIBUR', '📅 Libur'],
+          ['ABSEN', '📸 Absen', 0],
+          ['LIBUR', '📅 Libur', 0],
           [
             'PERBAIKAN',
-            `🛠️ Perbaikan${
-              (daftarPerbaikan || []).filter((p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU').length > 0
-                ? ` (${(daftarPerbaikan || []).filter((p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU').length})`
-                : ''
-            }`,
+            '🛠️ Perbaikan',
+            (daftarPerbaikan || []).filter((p) => {
+              const st = String(p.status || '').toUpperCase();
+              return st === 'MENUNGGU' || st === 'DIKERJAKAN';
+            }).length,
           ],
-          ['RAPOR', '🏆 Rapor']
-        ).map(([kode, lbl]) => (
+          ['RAPOR', '🏆 Rapor', 0]
+        ).map(([kode, lbl, jmlBadge]) => (
           <TouchableOpacity key={kode} style={[styles.subTabBtn, tabAktif === kode && styles.subTabBtnAktif]} onPress={() => setTabAktif(kode)}>
-            <Text style={[styles.subTabText, tabAktif === kode && styles.subTabTextAktif]}>{lbl}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={[styles.subTabText, tabAktif === kode && styles.subTabTextAktif]}>{lbl}</Text>
+              {jmlBadge > 0 && (
+                <View style={{ backgroundColor: '#dc2626', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>{jmlBadge}</Text>
+                </View>
+              )}
+            </View>
           </TouchableOpacity>
         ))}
       </View>
