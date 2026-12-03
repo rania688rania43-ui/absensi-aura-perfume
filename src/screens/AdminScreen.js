@@ -7,6 +7,7 @@ import { PanelCabangAdmin } from './AdminCabangDanSetting';
 import { PanelLiburAdmin, PanelKaryawanAdmin } from './AdminLiburDanKaryawan';
 import { PanelRaporAdmin, PanelPengaturanAdmin } from './AdminRaporDanExcel';
 import PanelPerbaikanToko from '../components/PanelPerbaikanToko';
+import PinPadModal from '../components/PinPadModal';
 import { formatTanggalTampil, DEFAULT_BOBOT_POIN } from '../utils/absenHelper';
 
 export default function AdminScreen({
@@ -38,7 +39,8 @@ export default function AdminScreen({
   const [sedangSimpan, setSedangSimpan] = useState(false);
   const [bannerSimpan, setBannerSimpan] = useState(null);
   const [detailCabangAktif, setDetailCabangAktif] = useState(false);
-
+  const [pengaturanTerbuka, setPengaturanTerbuka] = useState(false);
+  const [modalPinPengaturan, setModalPinPengaturan] = useState(false);
   const liburMenungguList = (daftarLibur || []).filter(
     (l) => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS'
   );
@@ -206,7 +208,14 @@ export default function AdminScreen({
             <TouchableOpacity
               key={t.id}
               style={[styles.tabBtn, tab === t.id && styles.tabBtnAktif]}
-              onPress={() => { setTab(t.id); setDetailCabangAktif(false); }}
+              onPress={() => {
+                if (t.id === 'PENGATURAN' && !pengaturanTerbuka) {
+                  setModalPinPengaturan(true);
+                  return;
+                }
+                setTab(t.id);
+                setDetailCabangAktif(false);
+              }}
             >
               <Text style={[styles.tabText, tab === t.id && styles.tabTextAktif]}>{t.label}</Text>
             </TouchableOpacity>
@@ -394,6 +403,25 @@ export default function AdminScreen({
           )}
         </ScrollView>
       )}
+
+      <PinPadModal
+        visible={modalPinPengaturan}
+        judul="🔐 KUNCI PENGATURAN"
+        subjudul="Masukkan 4 angka PIN Admin untuk membuka Pengaturan"
+        isAdminMode={true}
+        onClose={() => setModalPinPengaturan(false)}
+        onSubmitPin={(pinMasuk) => {
+          if (String(pinMasuk).trim() !== String(pinAdmin)) {
+            Alert.alert('PIN Salah', 'PIN Pengaturan tidak sesuai.');
+            return false;
+          }
+          setModalPinPengaturan(false);
+          setPengaturanTerbuka(true);
+          setTab('PENGATURAN');
+          setDetailCabangAktif(false);
+          return true;
+        }}
+      />
     </SafeAreaView>
   );
 }
