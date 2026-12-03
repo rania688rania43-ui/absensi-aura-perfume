@@ -93,20 +93,40 @@ export function PanelCabangAdmin({
         ? formatJamBersih(lok.jamTutup2, '22:00')
         : formatJamBersih(lok.jamTutup1, '22:00');
 
+    const liburSemuaToko = (daftarLibur || []).find(
+      (l) =>
+        String(l.karyawanId) === 'SEMUA_TOKO' &&
+        l.status === 'DISETUJUI' &&
+        normalisasiTanggalStr(l.tanggalDiminta || l.tanggal) === tglDipilih
+    );
+    const isTokoLibur =
+      Boolean(liburSemuaToko) ||
+      String(logBuka?.statusTelat || '').toUpperCase().includes('TOKO LIBUR') ||
+      String(logClosing?.statusTelat || '').toUpperCase().includes('TOKO LIBUR');
+    const labelLiburToko = liburSemuaToko?.alasan ? `Libur (${liburSemuaToko.alasan})` : 'Toko Libur';
+
     let openWarna = '#95a5a6';
     let openLabel = 'Menunggu Jadwal';
-    if (logBuka) {
+    let jamBukaAktual = '--:--';
+    if (isTokoLibur) {
+      openWarna = '#2980b9';
+      openLabel = labelLiburToko;
+      jamBukaAktual = 'Libur';
+    } else if (logBuka) {
       const stUpper = String(logBuka.statusTelat || '').toUpperCase();
       const telat = Number(logBuka.telatMenit) || 0;
       if (stUpper.includes('TIDAK HADIR')) {
         openWarna = '#c0392b';
         openLabel = 'Tidak Hadir';
-      } else if (telat > 0 && !logBuka.dikoreksiAdmin) {
-        openWarna = '#f39c12';
-        openLabel = `Buka Telat (${telat}m)`;
       } else {
-        openWarna = '#27ae60';
-        openLabel = 'Buka Normal';
+        jamBukaAktual = formatJamBersih(logBuka.jamServer || logBuka.jam, '--:--');
+        if (telat > 0 && !logBuka.dikoreksiAdmin) {
+          openWarna = '#f39c12';
+          openLabel = `Buka Telat (${telat}m)`;
+        } else {
+          openWarna = '#27ae60';
+          openLabel = 'Buka Normal';
+        }
       }
     } else if (!isKantorLok && (!isHariIni || jamSekarang > jamJadwalBuka)) {
       openWarna = '#c0392b';
@@ -114,23 +134,31 @@ export function PanelCabangAdmin({
     } else if (isKantorLok) {
       openLabel = 'Opsional / Standby';
     }
-    if (isKantorLok && semuaMasukShift.length > 0) {
+    if (!isTokoLibur && isKantorLok && semuaMasukShift.length > 0) {
       openLabel = `${semuaMasukShift.length} Staf Hadir di Pusat`;
     }
 
     let closeWarna = '#95a5a6';
     let closeLabel = isKantorLok ? 'Auto-Closing' : 'Belum Closing';
-    if (logClosing) {
+    let jamClosingAktual = isKantorLok ? 'Auto' : '--:--';
+    if (isTokoLibur) {
+      closeWarna = '#2980b9';
+      closeLabel = labelLiburToko;
+      jamClosingAktual = 'Libur';
+    } else if (logClosing) {
       const stCloseUpper = String(logClosing.statusTelat || '').toUpperCase();
       if (stCloseUpper.includes('TIDAK CLOSING')) {
         closeWarna = '#c0392b';
         closeLabel = 'Tidak Closing';
-      } else if (!logClosing.dikoreksiAdmin && stCloseUpper.includes('PULANG AWAL')) {
-        closeWarna = '#f39c12';
-        closeLabel = 'Tutup Cepat';
       } else {
-        closeWarna = '#27ae60';
-        closeLabel = 'Closing Normal';
+        jamClosingAktual = formatJamBersih(logClosing.jamServer || logClosing.jam, '--:--');
+        if (!logClosing.dikoreksiAdmin && stCloseUpper.includes('PULANG AWAL')) {
+          closeWarna = '#f39c12';
+          closeLabel = 'Tutup Cepat';
+        } else {
+          closeWarna = '#27ae60';
+          closeLabel = 'Closing Normal';
+        }
       }
     } else if (!isKantorLok && (!isHariIni || jamSekarang > jamJadwalTutup)) {
       closeWarna = '#c0392b';
@@ -140,7 +168,7 @@ export function PanelCabangAdmin({
       closeLabel = 'Auto-Closing';
     }
 
-    return { openWarna, openLabel, closeWarna, closeLabel, logBuka, logClosing };
+    return { openWarna, openLabel, closeWarna, closeLabel, jamBukaAktual, jamClosingAktual, logBuka, logClosing };
   };
 
   const getStatusCabang = (lok) => {
