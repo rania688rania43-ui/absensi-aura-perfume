@@ -457,8 +457,82 @@ export function PanelKaryawanAdmin({
                   value={String(draftKry.pin || '')}
                   onChangeText={(v) => setDraftKry({ ...draftKry, pin: v.replace(/[^0-9]/g, '') })}
                 />
+
+                <Text style={styles.label}>KEAMANAN PERANGKAT & STATUS:</Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
+                  <TouchableOpacity
+                    style={[
+                      styles.chipBtn,
+                      {
+                        flex: 1,
+                        backgroundColor: String(draftKry.deviceId || '') !== 'BEBAS' ? '#8c6239' : '#e2e8f0',
+                        alignItems: 'center',
+                      },
+                    ]}
+                    onPress={() =>
+                      setDraftKry({
+                        ...draftKry,
+                        deviceId: String(draftKry.deviceId || '') === 'BEBAS' ? '' : draftKry.deviceId,
+                      })
+                    }
+                  >
+                    <Text style={[styles.chipText, { color: String(draftKry.deviceId || '') !== 'BEBAS' ? '#fff' : '#334155' }]}>
+                      🔒 1 HP Pribadi
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.chipBtn,
+                      {
+                        flex: 1,
+                        backgroundColor: String(draftKry.deviceId || '') === 'BEBAS' ? '#2980b9' : '#e2e8f0',
+                        alignItems: 'center',
+                      },
+                    ]}
+                    onPress={() => setDraftKry({ ...draftKry, deviceId: 'BEBAS' })}
+                  >
+                    <Text style={[styles.chipText, { color: String(draftKry.deviceId || '') === 'BEBAS' ? '#fff' : '#334155' }]}>
+                      🏪 HP Inventaris Toko
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
+                  {String(draftKry.deviceId || '') !== '' && String(draftKry.deviceId || '') !== 'BEBAS' && (
+                    <TouchableOpacity
+                      style={[styles.chipBtn, { flex: 1, backgroundColor: '#d97706', alignItems: 'center' }]}
+                      onPress={() => {
+                        setDraftKry({ ...draftKry, deviceId: '' });
+                        Alert.alert('Kunci HP Direset', 'Tekan 💾 Simpan untuk menerapkan reset HP karyawan ini.');
+                      }}
+                    >
+                      <Text style={styles.chipText}>🔓 Reset Kunci HP</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    style={[
+                      styles.chipBtn,
+                      {
+                        flex: 1,
+                        backgroundColor: String(draftKry.status || '').toUpperCase() === 'RESIGN' ? '#c0392b' : '#16a34a',
+                        alignItems: 'center',
+                      },
+                    ]}
+                    onPress={() =>
+                      setDraftKry({
+                        ...draftKry,
+                        status: String(draftKry.status || '').toUpperCase() === 'RESIGN' ? 'AKTIF' : 'RESIGN',
+                      })
+                    }
+                  >
+                    <Text style={styles.chipText}>
+                      {String(draftKry.status || '').toUpperCase() === 'RESIGN' ? '🚫 Status: RESIGN' : '✅ Status: AKTIF'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
                 <Text style={styles.label}>CABANG UTAMA:</Text>
-                <ScrollView style={{ maxHeight: 210, marginTop: 4 }}>
+                <ScrollView style={{ maxHeight: 160, marginTop: 4 }}>
                   {(daftarLokasi || []).map((l) => {
                     const aktif =
                       String(draftKry.lokasiId) === String(l.id) ||
