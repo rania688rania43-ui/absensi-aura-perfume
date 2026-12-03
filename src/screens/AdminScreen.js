@@ -201,11 +201,15 @@ export default function AdminScreen({
       {!modeNotifikasi && !sembunyikanHeaderUtama && (
         <View style={styles.tabBar}>
           {Array.of(
-            { id: 'CABANG', label: '🏪 Cabang' },
-            { id: 'LIBUR', label: `📅 Libur${liburMenungguList.length > 0 ? ` (${liburMenungguList.length})` : ''}` },
-            { id: 'PERBAIKAN', label: `🛠️ Perbaikan${perbaikanAccList.length > 0 ? ` (${perbaikanAccList.length})` : ''}` },
-            { id: 'RAPOR', label: '🏆 Rapor' },
-            { id: 'PENGATURAN', label: '⚙️ Pengaturan' }
+            { id: 'CABANG', label: '🏪 Cabang', jmlMerah: 0 },
+            { id: 'LIBUR', label: `📅 Libur${liburMenungguList.length > 0 ? ` (${liburMenungguList.length})` : ''}`, jmlMerah: 0 },
+            {
+              id: 'PERBAIKAN',
+              label: '🛠️ Perbaikan',
+              jmlMerah: (daftarPerbaikan || []).filter((p) => String(p.status || '').toUpperCase() !== 'SELESAI').length,
+            },
+            { id: 'RAPOR', label: '🏆 Rapor', jmlMerah: 0 },
+            { id: 'PENGATURAN', label: '⚙️ Pengaturan', jmlMerah: 0 }
           ).map((t) => (
             <TouchableOpacity
               key={t.id}
@@ -219,7 +223,14 @@ export default function AdminScreen({
                 setDetailCabangAktif(false);
               }}
             >
-              <Text style={[styles.tabText, tab === t.id && styles.tabTextAktif]}>{t.label}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <Text style={[styles.tabText, tab === t.id && styles.tabTextAktif]}>{t.label}</Text>
+                {t.jmlMerah > 0 && (
+                  <View style={{ backgroundColor: '#dc2626', borderRadius: 9, paddingHorizontal: 5, paddingVertical: 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 9, fontWeight: 'bold' }}>{t.jmlMerah}</Text>
+                  </View>
+                )}
+              </View>
             </TouchableOpacity>
           ))}
         </View>
