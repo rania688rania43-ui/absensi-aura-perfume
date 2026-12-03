@@ -474,6 +474,10 @@ export default function App() {
         statusTelatBaru = 'TIDAK HADIR';
         telatMenitBaru = 0;
         dikoreksi = false;
+      } else if (kodeStatus === 'TOKO_LIBUR') {
+        statusTelatBaru = 'TOKO LIBUR';
+        telatMenitBaru = 0;
+        dikoreksi = true;
       }
     } else {
       if (kodeStatus === 'NORMAL') {
@@ -485,10 +489,14 @@ export default function App() {
       } else if (kodeStatus === 'TIDAK_CLOSING') {
         statusTelatBaru = 'TIDAK CLOSING';
         dikoreksi = false;
+      } else if (kodeStatus === 'TOKO_LIBUR') {
+        statusTelatBaru = 'TOKO LIBUR';
+        dikoreksi = true;
       }
     }
 
-    const isTidakMasuk = kodeStatus === 'TIDAK_HADIR' || kodeStatus === 'TIDAK_CLOSING';
+    const isTidakMasuk =
+      kodeStatus === 'TIDAK_HADIR' || kodeStatus === 'TIDAK_CLOSING' || kodeStatus === 'TOKO_LIBUR';
     const kryFinal = isTidakMasuk ? null : (karyawanBertugas || null);
 
     if (logEksisting) {
@@ -676,7 +684,10 @@ export default function App() {
           .map((lok) => {
           const isKantor = lok.tipe === 'KANTOR';
           const buka = formatJamBersih(lok.jamBuka1, '10:00');
-          const tutup = formatJamBersih(lok.jamTutup1, '22:00');
+          const tutup = formatJamBersih(
+            Number(lok.jumlahShift) === 2 ? (lok.jamTutup2 || lok.jamTutup1) : lok.jamTutup1,
+            '22:00'
+          );
           const prbAktifLok = (daftarPerbaikan || []).filter((p) => {
             const st = String(p.status || '').toUpperCase();
             if (st !== 'MENUNGGU' && st !== 'DIKERJAKAN') return false;
@@ -685,6 +696,59 @@ export default function App() {
           const adaSedangDikerjakan = prbAktifLok.some(
             (p) => String(p.status || '').toUpperCase() === 'DIKERJAKAN'
           );
+
+          const tglSkrStr = `${waktuSekarang.getFullYear()}-${String(waktuSekarang.getMonth() + 1).padStart(2, '0')}-${String(waktuSekarang.getDate()).padStart(2, '0')}`;
+          const jamSkrStr = waktuSekarang.toTimeString().slice(0, 5);
+          const logHariIniLok = (riwayatAbsen || []).filter(
+            (r) =>
+              (String(r.lokasiId) === String(lok.id) || String(r.namaLokasi || r.lokasiNama) === String(lok.nama)) &&
+              normalisasiTanggalStr(r.tanggal) === tglSkrStr &&
+              (isKantor || !r.modeRenovasi)
+          );
+          const logBukaDepan = logHariIniLok.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
+          const logTutupDepan = [...logHariIniLok].reverse().find((r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR');
+          const liburNasionalHariIni = (daftarLibur || []).some(
+            (l) => String(l.karyawanId) === 'SEMUA_TOKO' && l.status === 'DISETUJUI' && normalisasiTanggalStr(l.tanggalDiminta || l.tanggal) === tglSkrStr
+          );
+          const isLiburTokoDepan =
+            liburNasionalHariIni ||
+            String(logBukaDepan?.statusTelat || '').toUpperCase().includes('TOKO LIBUR') ||
+            String(logTutupDepan?.statusTelat || '').toUpperCase().includes('TOKO LIBUR');
+
+          let openColorDepan = '#95a5a6';
+          let jamOpenDepan = '--:--';
+          if (isLiburTokoDepan) {
+            openColorDepan = '#2980b9';
+            jamOpenDepan = 'Libur';
+          } else if (logBukaDepan) {
+            if (String(logBukaDepan.statusTelat || '').toUpperCase().includes('TIDAK HADIR')) {
+              openColorDepan = '#c0392b';
+            } else {
+              jamOpenDepan = formatJamBersih(logBukaDepan.jamServer || logBukaDepan.jam, '--:--');
+              openColorDepan = (Number(logBukaDepan.telatMenit) || 0) > 0 && !logBukaDepan.dikoreksiAdmin ? '#f39c12' : '#27ae60';
+            }
+          } else if (!isKantor && jamSkrStr > buka) {
+            openColorDepan = '#c0392b';
+          }
+
+          let closeColorDepan = '#95a5a6';
+          let jamCloseDepan = isKantor ? 'Auto' : '--:--';
+          if (isLiburTokoDepan) {
+            closeColorDepan = '#2980b9';
+            jamCloseDepan = 'Libur';
+          } else if (logTutupDepan) {
+            if (String(logTutupDepan.statusTelat || '').toUpperCase().includes('TIDAK CLOSING')) {
+              closeColorDepan = '#c0392b';
+            } else {
+              jamCloseDepan = formatJamBersih(logTutupDepan.jamServer || logTutupDepan.jam, '--:--');
+              closeColorDepan = !logTutupDepan.dikoreksiAdmin && String(logTutupDepan.statusTelat || '').toUpperCase().includes('PULANG AWAL') ? '#f39c12' : '#27ae60';
+            }
+          } else if (!isKantor && jamSkrStr > tutup) {
+            closeColorDepan = '#c0392b';
+          } else if (isKantor && logBukaDepan) {
+            closeColorDepan = '#27ae60';
+          }
+
           return (
             <TouchableOpacity
               key={lok.id}
@@ -715,9 +779,18 @@ export default function App() {
                 </View>
               )}
               <Text style={styles.tokoTitle}>{lok.nama}</Text>
-              <Text style={styles.tokoSub}>
-                {isKantor ? '🏢 Pusat & Pengganti' : `⏰ ${buka}-${tutup} (${lok.jumlahShift} Shift)`}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 }}>
+                <View style={{ alignItems: 'center' }}>
+                  <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{jamOpenDepan}</Text>
+                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: openColorDepan }} />
+                  <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Open</Text>
+                </View>
+                <View style={{ alignItems: 'center' }}>
+                  <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{jamCloseDepan}</Text>
+                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: closeColorDepan }} />
+                  <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Close</Text>
+                </View>
+              </View>
             </TouchableOpacity>
           );
         })}
