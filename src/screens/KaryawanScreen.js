@@ -678,15 +678,11 @@ export default function KaryawanScreen({
           <Text style={styles.secTitle}>Riwayat Absen Anda</Text>
           {(riwayatAbsen || []).filter((r) => String(r.karyawanId) === String(karyawan.id)).slice(0, 8).map((item) => {
             const jamBersih = formatJamBersih(item.jamServer || item.jam, '00:00');
-            const adalahHariIni = normalisasiTanggalStr(item.tanggal) === tglHariIni;
-            const sedangAjukanReset = item.statusReset === 'AJUKAN_RESET';
             return (
               <View key={item.id} style={styles.logItem}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.logJenis}>{item.jenis} • {item.lokasiNama || item.namaLokasi}</Text>
                   <Text style={styles.logTgl}>{formatTanggalTampil(item.tanggal)} • Jam {jamBersih}</Text>
-                  {adalahHariIni && !sedangAjukanReset && onAjukanResetAbsen && <TouchableOpacity style={styles.btnMintaReset} onPress={() => konfirmasiAjukanReset(item)}><Text style={styles.btnMintaResetText}>🙋 Salah Tekan / Ajukan Reset Kunci Absen</Text></TouchableOpacity>}
-                  {sedangAjukanReset && <Text style={styles.textMenungguReset}>⏳ Menunggu persetujuan reset dari Admin</Text>}
                 </View>
                 <View style={[styles.badge, { backgroundColor: (Number(item.telatMenit) || 0) > 0 ? '#fef3c7' : '#dcfce7' }]}><Text style={[styles.badgeText, { color: (Number(item.telatMenit) || 0) > 0 ? '#b45309' : '#15803d' }]}>{item.statusTelat || 'OK'}</Text></View>
               </View>
