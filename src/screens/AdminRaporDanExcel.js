@@ -62,10 +62,10 @@ export function PanelRaporAdmin({
       return { karyawan: k, rapor: r, namaLokasi: lok?.nama || k.lokasiId || '-' };
     })
     .sort((a, b) => {
-      if (b.totalPoin !== a.totalPoin) return b.totalPoin - a.totalPoin;
-      if (a.totalTelatMenit !== b.totalTelatMenit) return a.totalTelatMenit - b.totalTelatMenit;
-      if (b.hariHadir !== a.hariHadir) return b.hariHadir - a.hariHadir;
-      return (a.rataMenitDatangPagi ?? 9999) - (b.rataMenitDatangPagi ?? 9999);
+      if (b.rapor.totalPoin !== a.rapor.totalPoin) return b.rapor.totalPoin - a.rapor.totalPoin;
+      if (a.rapor.totalTelatMenit !== b.rapor.totalTelatMenit) return a.rapor.totalTelatMenit - b.rapor.totalTelatMenit;
+      if (b.rapor.hariHadir !== a.rapor.hariHadir) return b.rapor.hariHadir - a.rapor.hariHadir;
+      return (a.rapor.rataMenitDatangPagi ?? 9999) - (b.rapor.rataMenitDatangPagi ?? 9999);
     });
 
   return (
