@@ -453,7 +453,14 @@ export default function KaryawanScreen({
         {Array.of(
           ['ABSEN', '📸 Absen'],
           ['LIBUR', '📅 Libur'],
-
+          [
+            'PERBAIKAN',
+            `🛠️ Perbaikan${
+              (daftarPerbaikan || []).filter((p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU').length > 0
+                ? ` (${(daftarPerbaikan || []).filter((p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU').length})`
+                : ''
+            }`,
+          ],
           ['RAPOR', '🏆 Rapor']
         ).map(([kode, lbl]) => (
           <TouchableOpacity key={kode} style={[styles.subTabBtn, tabAktif === kode && styles.subTabBtnAktif]} onPress={() => setTabAktif(kode)}>
