@@ -937,32 +937,34 @@ export default function App() {
                     ['S1', s1Depan],
                     ['S2', s2Depan],
                   ].map(([lblS, dS]) => (
-                    <View key={lblS} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#8c6239', width: 16 }}>{lblS}</Text>
-                      <View style={{ alignItems: 'center' }}>
-                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 1 }}>{dS.jamOpen}</Text>
-                        <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: dS.openColor }} />
+                    <View key={lblS} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <View style={{ width: 34, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{dS.jamOpen}</Text>
+                        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: dS.openColor }} />
                       </View>
-                      <View style={{ alignItems: 'center' }}>
-                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 1 }}>{dS.jamClose}</Text>
-                        <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: dS.closeColor }} />
+                      <View style={{ width: 34, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{dS.jamClose}</Text>
+                        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: dS.closeColor }} />
                       </View>
+                      <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#8c6239', marginLeft: 2 }}>{lblS}</Text>
                     </View>
                   ))}
                 </View>
               ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
-                  {isLemburDepan && <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#8c6239' }}>S1+L</Text>}
-                  <View style={{ alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                  <View style={{ width: 34, alignItems: 'center' }}>
                     <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{s1Depan.jamOpen}</Text>
                     <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: s1Depan.openColor }} />
                     <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Open</Text>
                   </View>
-                  <View style={{ alignItems: 'center' }}>
+                  <View style={{ width: 34, alignItems: 'center' }}>
                     <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{s1Depan.jamClose}</Text>
                     <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: s1Depan.closeColor }} />
                     <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#64748b', marginTop: 2 }}>Close</Text>
                   </View>
+                  {isLemburDepan && (
+                    <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#8c6239', marginLeft: 2 }}>S1+L</Text>
+                  )}
                 </View>
               )}
             </TouchableOpacity>
