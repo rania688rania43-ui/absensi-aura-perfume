@@ -80,7 +80,8 @@ export function PanelCabangAdmin({
       ? logOperasional
       : logOperasional.filter((r) => Number(r.shift || 1) === Number(shiftNum));
 
-    const logBuka = logShift.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
+    const semuaMasukShift = logShift.filter((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
+    const logBuka = semuaMasukShift.at(0);
     const logClosing = logShift.find((r) => r.jenis === 'CLOSING TOKO' || r.jenis === 'PULANG KANTOR');
 
     const jamJadwalBuka =
@@ -112,6 +113,9 @@ export function PanelCabangAdmin({
       openLabel = isHariIni ? 'Belum Buka' : 'Tidak Hadir';
     } else if (isKantorLok) {
       openLabel = 'Opsional / Standby';
+    }
+    if (isKantorLok && semuaMasukShift.length > 0) {
+      openLabel = `${semuaMasukShift.length} Staf Hadir di Pusat`;
     }
 
     let closeWarna = '#95a5a6';
@@ -155,7 +159,10 @@ export function PanelCabangAdmin({
     );
     const s1 = hitungLampuPerShift(lok, logOperasional, 1, isModeLemburShift);
     const s2 = isDuaShift && !isModeLemburShift ? hitungLampuPerShift(lok, logOperasional, 2, false) : null;
-    return { isDuaShift, isModeLemburShift, s1, s2, logRenovasiList };
+    const listMasukKantor = isKantorLok
+      ? logOperasional.filter((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR')
+      : [];
+    return { isDuaShift, isModeLemburShift, s1, s2, logRenovasiList, listMasukKantor };
   };
 
   const jalankanPilihanPopup = (jenisSesi, shiftNum, kodeStatus, karyawanTerpilih = null) => {
@@ -368,6 +375,61 @@ export function PanelCabangAdmin({
               {renderKartuSesi('CLOSING SHIFT 1', '🔒', 'CLOSING', 1, st.s1.closeWarna, st.s1.closeLabel, st.s1.logClosing)}
               {renderKartuSesi('BUKA SHIFT 2', '🔓', 'BUKA', 2, st.s2.openWarna, st.s2.openLabel, st.s2.logBuka)}
               {renderKartuSesi('CLOSING SHIFT 2', '🔒', 'CLOSING', 2, st.s2.closeWarna, st.s2.closeLabel, st.s2.logClosing)}
+            </View>
+          ) : String(lok.tipe || '').toUpperCase() === 'KANTOR' ? (
+            <View>
+              {renderKartuSesi('MASUK KANTOR PUSAT', '🏢', 'BUKA', 1, st.s1.openWarna, st.s1.openLabel, st.s1.logBuka)}
+              {st.listMasukKantor && st.listMasukKantor.length > 1 && (
+                <View style={styles.card}>
+                  <Text style={[styles.title, { marginBottom: 8 }]}>
+                    👥 Seluruh Staf Hadir di Pusat ({st.listMasukKantor.length} Orang)
+                  </Text>
+                  {st.listMasukKantor.map((rKtr, idxK) => (
+                    <View
+                      key={rKtr.id || idxK}
+                      style={{
+                        paddingTop: idxK > 0 ? 10 : 0,
+                        marginTop: idxK > 0 ? 10 : 0,
+                        borderTopWidth: idxK > 0 ? 1 : 0,
+                        borderColor: '#eee',
+                      }}
+                    >
+                      <View style={styles.rowBetween}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.bold}>👤 {rKtr.karyawan || rKtr.karyawanNama || 'Karyawan'}</Text>
+                          <Text style={styles.sub}>
+                            ⏰ Jam: {formatJamBersih(rKtr.jamServer || rKtr.jam, '-')} • Auto-Closing
+                          </Text>
+                        </View>
+                        {onAturStatusCabangAdmin && (
+                          <TouchableOpacity
+                            style={{ backgroundColor: '#fee2e2', borderWidth: 1, borderColor: '#dc2626', paddingVertical: 5, paddingHorizontal: 9, borderRadius: 6 }}
+                            onPress={() => {
+                              onAturStatusCabangAdmin({
+                                lok,
+                                tanggal: tglDipilih,
+                                jenisSesi: 'BUKA',
+                                shift: 1,
+                                kodeStatus: 'BATAL',
+                                logEksisting: rKtr,
+                              });
+                              tutupDetailCabang();
+                            }}
+                          >
+                            <Text style={{ color: '#dc2626', fontWeight: 'bold', fontSize: 11 }}>🗑️ Hapus</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                      {(rKtr.fotoTokoUri || rKtr.fotoUri) ? (
+                        <TouchableOpacity onPress={() => setFotoModal(rKtr)}>
+                          <Image source={{ uri: rKtr.fotoTokoUri || rKtr.fotoUri }} style={styles.thumbFoto} />
+                          <Text style={styles.lihatFotoLink}>🔍 Ketuk foto untuk memperbesar</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+              )}
             </View>
           ) : (
             <View>
