@@ -486,12 +486,14 @@ export function PanelCabangAdmin({
                         { kode: 'NORMAL', label: '✅ Buka Normal', warna: '#27ae60' },
                         { kode: 'TELAT', label: '🟠 Buka Telat', warna: '#f39c12' },
                         { kode: 'TIDAK_HADIR', label: '🔴 Tidak Hadir', warna: '#c0392b' },
+                        { kode: 'TOKO_LIBUR', label: '🔵 Toko Libur / Tutup', warna: '#2980b9' },
                         { kode: 'BATAL', label: '❌ Batalkan Status (Kembali ke Daftar)', warna: '#475569' },
                       ]
                     : [
                         { kode: 'NORMAL', label: '✅ Closing Normal', warna: '#27ae60' },
                         { kode: 'TUTUP_CEPAT', label: '🟠 Tutup Cepat', warna: '#f39c12' },
                         { kode: 'TIDAK_CLOSING', label: '🔴 Tidak Closing', warna: '#c0392b' },
+                        { kode: 'TOKO_LIBUR', label: '🔵 Toko Libur / Tutup', warna: '#2980b9' },
                         { kode: 'BATAL', label: '❌ Batalkan Status (Kembali ke Daftar)', warna: '#475569' },
                       ]
                   ).map((opsi) => (
@@ -679,8 +681,9 @@ export function PanelCabangAdmin({
 
         <View style={styles.legendRow}>
           <Text style={styles.legendText}>🟢 Normal</Text>
-          <Text style={styles.legendText}>🟠 Telat/Cepat</Text>
-          <Text style={styles.legendText}>🔴 Tidak Hadir</Text>
+          <Text style={styles.legendText}>🟠 Telat</Text>
+          <Text style={styles.legendText}>🔴 Alpa</Text>
+          <Text style={styles.legendText}>🔵 Libur</Text>
           <Text style={styles.legendText}>⚪ Jadwal</Text>
         </View>
       </View>
@@ -713,18 +716,22 @@ export function PanelCabangAdmin({
                   <View style={styles.barisShiftRow}>
                     <Text style={styles.shiftSideLabel}>S1</Text>
                     <View style={styles.lampuCol}>
+                      <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{st.s1.jamBukaAktual}</Text>
                       <View style={[styles.dot, { backgroundColor: st.s1.openWarna }]} />
                     </View>
                     <View style={styles.lampuCol}>
+                      <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{st.s1.jamClosingAktual}</Text>
                       <View style={[styles.dot, { backgroundColor: st.s1.closeWarna }]} />
                     </View>
                   </View>
                   <View style={styles.barisShiftRow}>
                     <Text style={styles.shiftSideLabel}>S2</Text>
                     <View style={styles.lampuCol}>
+                      <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{st.s2.jamBukaAktual}</Text>
                       <View style={[styles.dot, { backgroundColor: st.s2.openWarna }]} />
                     </View>
                     <View style={styles.lampuCol}>
+                      <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{st.s2.jamClosingAktual}</Text>
                       <View style={[styles.dot, { backgroundColor: st.s2.closeWarna }]} />
                     </View>
                   </View>
@@ -733,10 +740,12 @@ export function PanelCabangAdmin({
                   <View style={styles.barisShiftRow}>
                     <Text style={styles.shiftSideLabel}>{st.isModeLemburShift ? 'S1+L' : ''}</Text>
                   <View style={styles.lampuCol}>
+                    <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{st.s1.jamBukaAktual}</Text>
                     <View style={[styles.dot, { backgroundColor: st.s1.openWarna }]} />
                     <Text style={styles.lampuLabel}>Open</Text>
                   </View>
                   <View style={styles.lampuCol}>
+                    <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#475569', marginBottom: 2 }}>{st.s1.jamClosingAktual}</Text>
                     <View style={[styles.dot, { backgroundColor: st.s1.closeWarna }]} />
                     <Text style={styles.lampuLabel}>Close</Text>
                   </View>
