@@ -301,12 +301,14 @@ export default function AdminScreen({
                             Pelapor: {p.pelaporNama} • {formatTanggalTampil(p.tanggalLapor)}
                           </Text>
                           <View style={styles.notifBtnRow}>
-                            <TouchableOpacity
-                              style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
-                              onPress={() => onSimpanPerbaikan && onSimpanPerbaikan({ ...p, status: 'MENUNGGU' })}
-                            >
-                              <Text style={styles.notifAksiText}>✅ ACC Terbitkan</Text>
-                            </TouchableOpacity>
+                            {pengaturanTerbuka && (
+                              <TouchableOpacity
+                                style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
+                                onPress={() => onSimpanPerbaikan && onSimpanPerbaikan({ ...p, status: 'MENUNGGU' })}
+                              >
+                                <Text style={styles.notifAksiText}>✅ ACC Terbitkan</Text>
+                              </TouchableOpacity>
+                            )}
                             <TouchableOpacity
                               style={[styles.notifAksiBtn, { backgroundColor: '#8c6239' }]}
                               onPress={() => {
@@ -314,7 +316,9 @@ export default function AdminScreen({
                                 setTab('PERBAIKAN');
                               }}
                             >
-                              <Text style={styles.notifAksiText}>🔗 Lihat / Gabung Tugas</Text>
+                              <Text style={styles.notifAksiText}>
+                                {pengaturanTerbuka ? '🔗 Lihat / Gabung Tugas' : '👁️ Lihat di Perbaikan'}
+                              </Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -363,12 +367,13 @@ export default function AdminScreen({
               {tab === 'PERBAIKAN' && (
                 <PanelPerbaikanToko
                   modeAdmin={true}
+                  bolehKelolaAdmin={pengaturanTerbuka}
                   daftarLokasi={daftarLokasi}
                   daftarPerbaikan={daftarPerbaikan}
                   waktuSekarang={waktuSekarang}
                   onTambahPerbaikan={onSimpanPerbaikan}
-                  onUpdatePerbaikan={onSimpanPerbaikan}
-                  onHapusPerbaikan={onHapusPerbaikan}
+                  onUpdatePerbaikan={pengaturanTerbuka ? onSimpanPerbaikan : null}
+                  onHapusPerbaikan={pengaturanTerbuka ? onHapusPerbaikan : null}
                 />
               )}
               {tab === 'RAPOR' && (
