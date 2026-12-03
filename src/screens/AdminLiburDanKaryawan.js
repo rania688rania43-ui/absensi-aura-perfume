@@ -161,17 +161,30 @@ export function PanelLiburAdmin({
         </View>
 
         {onTambahLiburAdmin && (
-          <TouchableOpacity
-            style={styles.btnAturPerOrang}
-            onPress={() => {
-              setKryTerpilih(null);
-              setTglBanyakList([]);
-              setCariKryTeks('');
-              setModalAturPerOrang(true);
-            }}
-          >
-            <Text style={styles.btnAturPerOrangText}>📅 + Atur Jadwal Libur per Karyawan</Text>
-          </TouchableOpacity>
+          <View style={{ gap: 6, marginTop: 8 }}>
+            <TouchableOpacity
+              style={[styles.btnAturPerOrang, { marginTop: 0 }]}
+              onPress={() => {
+                setKryTerpilih(null);
+                setTglBanyakList([]);
+                setCariKryTeks('');
+                setModalAturPerOrang(true);
+              }}
+            >
+              <Text style={styles.btnAturPerOrangText}>📅 + Atur Jadwal Libur per Karyawan</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.btnAturPerOrang, { marginTop: 0, backgroundColor: '#2980b9' }]}
+              onPress={() => {
+                setKryTerpilih({ id: 'SEMUA_TOKO', nama: 'Libur Bersama Semua Toko (Lebaran / Nasional)', lokasiId: 'SEMUA' });
+                setTglBanyakList([]);
+                setModalAturPerOrang(true);
+              }}
+            >
+              <Text style={styles.btnAturPerOrangText}>🏖️ + Libur Bersama Semua Toko (Lebaran)</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         )}
       </View>
       </View>
