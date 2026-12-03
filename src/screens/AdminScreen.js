@@ -47,10 +47,10 @@ export default function AdminScreen({
   const resetMenungguList = (riwayatAbsen || []).filter(
     (r) => r.statusReset === 'AJUKAN_RESET'
   );
-  const perbaikanMenungguCount = (daftarPerbaikan || []).filter(
-    (p) => String(p.status || 'MENUNGGU').toUpperCase() === 'MENUNGGU'
-  ).length;
-  const totalNotif = liburMenungguList.length + resetMenungguList.length + perbaikanMenungguCount;
+  const perbaikanAccList = (daftarPerbaikan || []).filter(
+    (p) => String(p.status || '').toUpperCase() === 'MENUNGGU_ACC'
+  );
+  const totalNotif = liburMenungguList.length + resetMenungguList.length + perbaikanAccList.length;
 
   useEffect(() => {
     const tanganiBack = () => {
@@ -289,6 +289,39 @@ export default function AdminScreen({
                     </View>
                   )}
 
+                  {perbaikanAccList.length > 0 && (
+                    <View style={styles.notifSection}>
+                      <Text style={styles.notifSecTitle}>🛠️ Pengajuan Perbaikan Toko ({perbaikanAccList.length})</Text>
+                      {perbaikanAccList.map((p) => (
+                        <View key={p.id} style={[styles.notifCard, { borderColor: '#7c3aed' }]}>
+                          <Text style={styles.notifCardTitle}>
+                            🏪 {p.lokasiNama} • {p.judul}
+                          </Text>
+                          <Text style={styles.notifCardSub}>
+                            Pelapor: {p.pelaporNama} • {formatTanggalTampil(p.tanggalLapor)}
+                          </Text>
+                          <View style={styles.notifBtnRow}>
+                            <TouchableOpacity
+                              style={[styles.notifAksiBtn, { backgroundColor: '#27ae60' }]}
+                              onPress={() => onSimpanPerbaikan && onSimpanPerbaikan({ ...p, status: 'MENUNGGU' })}
+                            >
+                              <Text style={styles.notifAksiText}>✅ ACC Terbitkan</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[styles.notifAksiBtn, { backgroundColor: '#8c6239' }]}
+                              onPress={() => {
+                                setModeNotifikasi(false);
+                                setTab('PERBAIKAN');
+                              }}
+                            >
+                              <Text style={styles.notifAksiText}>🔗 Lihat / Gabung Tugas</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
                   {liburMenungguList.length > 0 && (
                     <View style={styles.notifSection}>
                       <Text style={styles.notifSecTitle}>📅 Pengajuan & Pembatalan Jadwal Libur ({liburMenungguList.length})</Text>
@@ -334,6 +367,7 @@ export default function AdminScreen({
                   daftarPerbaikan={daftarPerbaikan}
                   waktuSekarang={waktuSekarang}
                   onTambahPerbaikan={onSimpanPerbaikan}
+                  onUpdatePerbaikan={onSimpanPerbaikan}
                   onHapusPerbaikan={onHapusPerbaikan}
                 />
               )}
