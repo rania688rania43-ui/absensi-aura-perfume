@@ -255,6 +255,15 @@ export function hitungRaporKaryawan(
     0
   );
 
+  const logDatangReguler = absenMasukBulan.filter((a) => !isLogRenovasi(a) && a.jenis !== 'MASUK KANTOR');
+  const rataMenitDatangPagi =
+    logDatangReguler.length > 0
+      ? Math.round(
+          logDatangReguler.reduce((acc, a) => acc + keMenit(formatJamBersih(a.jamServer || a.jam, '10:00')), 0) /
+            logDatangReguler.length
+        )
+      : 9999;
+
   const kaliLemburShift = absenMasukBulan.filter((a) => isLogLemburShift(a)).length;
   const poinLembur = kaliLemburShift * bobot.bonusLembur;
 
@@ -382,6 +391,7 @@ export function hitungRaporKaryawan(
     kaliTidakClosing,
     totalTelatMenit,
     totalMenitTelat: totalTelatMenit,
+    rataMenitDatangPagi,
     bobot,
     poinOntime,
     poinTelat,
