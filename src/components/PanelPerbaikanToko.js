@@ -31,6 +31,7 @@ export default function PanelPerbaikanToko({
   const [deskripsiRusak, setDeskripsiRusak] = useState('');
   const [urgensi, setUrgensi] = useState('BIASA');
   const [lokasiPilihanId, setLokasiPilihanId] = useState(lokasiAktif?.id || '');
+  const [modalPilihToko, setModalPilihToko] = useState(false);
   const [fotoSebelumUri, setFotoSebelumUri] = useState('');
   const [kameraTerbuka, setKameraTerbuka] = useState(false);
   const [fotoDetailModal, setFotoDetailModal] = useState(null);
@@ -105,38 +106,7 @@ export default function PanelPerbaikanToko({
     Alert.alert('Kerjaan Diambil 🔧', `Tiket "${item.judul}" (${item.lokasiNama}) sedang Anda kerjakan.`);
   };
 
-  const mulaiSelesaikanTiket = async (item) => {
-    const lokToko = daftarLokasi.find(
-      (l) => String(l.id) === String(item.lokasiId) || String(l.nama) === String(item.lokasiNama)
-    );
-    const latToko = Number(lokToko?.latitude ?? 0);
-    const lngToko = Number(lokToko?.longitude ?? 0);
-    if (latToko !== 0 || lngToko !== 0) {
-      setSedangCekLokasi(true);
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') {
-          setSedangCekLokasi(false);
-          Alert.alert('Izin GPS Ditolak', 'Aktifkan izin GPS untuk menyelesaikan perbaikan di toko.');
-          return;
-        }
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-        const jarak = hitungJarakMeter(pos.coords.latitude, pos.coords.longitude, latToko, lngToko);
-        const batas = Number(lokToko?.radiusMeter) || 50;
-        setSedangCekLokasi(false);
-        if (jarak > batas) {
-          Alert.alert(
-            'Harus di Lokasi Toko',
-            `Anda berada ${jarak}m dari ${item.lokasiNama} (maks ${batas}m). Mendekatlah ke toko untuk foto hasil perbaikan.`
-          );
-          return;
-        }
-      } catch (e) {
-        setSedangCekLokasi(false);
-        Alert.alert('GPS Tidak Terbaca', 'Pastikan GPS aktif lalu coba lagi.');
-        return;
-      }
-    }
+  const mulaiSelesaikanTiket = (item) => {
     setCatatanHasil('');
     setFotoSesudahUri('');
     setTiketSelesaiModal(item);
@@ -155,15 +125,15 @@ export default function PanelPerbaikanToko({
     onUpdatePerbaikan({
       ...tiketSelesaiModal,
       status: 'SELESAI',
-      teknisiId: String(karyawanAktif?.id || ''),
-      teknisiNama: karyawanAktif?.nama || 'Tim Lapangan',
+      teknisiId: modeAdmin ? 'ADMIN' : String(karyawanAktif?.id || ''),
+      teknisiNama: modeAdmin ? 'Admin / Vendor' : (karyawanAktif?.nama || 'Tim Lapangan'),
       tanggalSelesai: formatTanggalBaku(waktuSekarang),
       jamSelesai: waktuSekarang.toTimeString().slice(0, 5),
       catatanSelesai: catatanHasil.trim(),
       fotoSesudahUri,
     });
     setTiketSelesaiModal(null);
-    Alert.alert('Perbaikan Selesai ✅', 'Foto sesudah & catatan terkirim! Poin perbaikan otomatis ditambahkan.');
+    Alert.alert('Perbaikan Selesai ✅', 'Foto sesudah & catatan terkirim! Status tugas diperbarui menjadi Selesai.');
   };
 
   const bukaModalPengajuan = () => {
@@ -171,7 +141,8 @@ export default function PanelPerbaikanToko({
     setDeskripsiRusak('');
     setUrgensi('BIASA');
     setFotoSebelumUri('');
-    const defaultLok = lokasiAktif?.id || (daftarLokasi.at(0)?.id || '');
+    const daftarToko = (daftarLokasi || []).filter((l) => String(l.tipe || '').toUpperCase() !== 'KANTOR');
+    const defaultLok = lokasiAktif?.id || (daftarToko.at(0)?.id || (daftarLokasi.at(0)?.id || ''));
     setLokasiPilihanId(defaultLok);
     setModalForm(true);
   };
@@ -197,11 +168,11 @@ export default function PanelPerbaikanToko({
       lokasiId: lokObj.id,
       lokasiNama: lokObj.nama,
       pelaporId: modeAdmin ? 'ADMIN' : String(karyawanAktif?.id || ''),
-      pelaporNama: modeAdmin ? 'Admin Pusat' : String(karyawanAktif?.nama || 'Karyawan'),
+      pelaporNama: modeAdmin ? 'Staf Admin' : String(karyawanAktif?.nama || 'Karyawan'),
       judul: judulRusak.trim(),
       deskripsi: deskripsiRusak.trim(),
       urgensi,
-      status: modeAdmin ? 'MENUNGGU' : 'MENUNGGU_ACC',
+      status: 'MENUNGGU_ACC',
       fotoSebelumUri,
       teknisiId: '',
       teknisiNama: '',
@@ -215,12 +186,9 @@ export default function PanelPerbaikanToko({
     setModalForm(false);
     Alert.alert(
       'Pengajuan Terkirim ✅',
-      modeAdmin
-        ? 'Tugas perbaikan langsung diterbitkan untuk tim lapangan.'
-        : 'Laporan terkirim ke Admin untuk diperiksa & disetujui terlebih dahulu.'
+      'Laporan terkirim ke Notifikasi Admin untuk diperiksa, digabung (jika perlu), dan diterbitkan Surat Perintahnya.'
     );
   };
-
   const accSatuanAdmin = (item) => {
     if (!onUpdatePerbaikan) return;
     onUpdatePerbaikan({ ...item, status: 'MENUNGGU' });
@@ -259,7 +227,7 @@ export default function PanelPerbaikanToko({
       judul: judulGabung,
       deskripsi: descGabung,
       urgensi: adaUrgent ? 'URGENT' : 'BIASA',
-      status: 'MENUNGGU',
+      status: 'MENUNGGU_ACC',
       pelaporNama: `Gabungan (${dipilihList.length} Laporan)`,
     };
 
@@ -268,9 +236,11 @@ export default function PanelPerbaikanToko({
       dipilihList.forEach((lama) => onHapusPerbaikan(lama.id));
     }
     setIdDipilihGabung([]);
-    Alert.alert('Berhasil Digabung ✅', `${dipilihList.length} laporan digabungkan menjadi 1 tugas kunjungan.`);
+    Alert.alert(
+      'Berhasil Digabung ✅',
+      `${dipilihList.length} laporan digabungkan. Ketuk "✅ Setujui Surat Perintah" untuk menerbitkannya.`
+    );
   };
-
   const konfirmasiHapus = (item) => {
     Alert.alert(
       'Hapus Laporan Perbaikan?',
@@ -390,7 +360,7 @@ export default function PanelPerbaikanToko({
               ? `🔧 DIKERJAKAN (${item.teknisiNama || 'Tim'})`
               : stUpper === 'MENUNGGU_ACC'
               ? '⏳ MENUNGGU ACC ADMIN'
-              : '📌 SIAP DIKERJAKAN';
+              : '📋 SURAT PERINTAH TERBIT';
           return (
             <View
               key={item.id}
@@ -484,12 +454,18 @@ export default function PanelPerbaikanToko({
                 {!modeAdmin && (stUpper === 'MENUNGGU' || stUpper === 'DIKERJAKAN') && (
                   <TouchableOpacity
                     style={styles.btnKerjakan}
-                    disabled={sedangCekLokasi}
                     onPress={() => mulaiSelesaikanTiket(item)}
                   >
-                    <Text style={styles.btnKerjakanText}>
-                      {sedangCekLokasi ? '⏳ Cek Lokasi...' : '✅ Selesaikan Perbaikan (Foto Sesudah)'}
-                    </Text>
+                    <Text style={styles.btnKerjakanText}>✅ Selesaikan Perbaikan (Foto Sesudah)</Text>
+                  </TouchableOpacity>
+                )}
+
+                {modeAdmin && bolehKelolaAdmin && (stUpper === 'MENUNGGU' || stUpper === 'DIKERJAKAN') && (
+                  <TouchableOpacity
+                    style={styles.btnKerjakan}
+                    onPress={() => mulaiSelesaikanTiket(item)}
+                  >
+                    <Text style={styles.btnKerjakanText}>✅ Selesaikan (Admin / Vendor)</Text>
                   </TouchableOpacity>
                 )}
 
@@ -497,6 +473,7 @@ export default function PanelPerbaikanToko({
                   <TouchableOpacity style={styles.btnHapus} onPress={() => konfirmasiHapus(item)}>
                     <Text style={styles.btnHapusText}>🗑️ Hapus</Text>
                   </TouchableOpacity>
+                )}
                 )}
               </View>
             </View>
@@ -512,22 +489,24 @@ export default function PanelPerbaikanToko({
               {modeAdmin && (
                 <View style={{ marginBottom: 10 }}>
                   <Text style={styles.label}>PILIH CABANG TOKO:</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
-                    {daftarLokasi
-                      .filter((l) => String(l.tipe || '').toUpperCase() !== 'KANTOR')
-                      .map((l) => {
-                        const aktif = String(l.id) === String(lokasiPilihanId);
-                        return (
-                          <TouchableOpacity
-                            key={l.id}
-                            style={[styles.chipLok, aktif && styles.chipLokAktif]}
-                            onPress={() => setLokasiPilihanId(l.id)}
-                          >
-                            <Text style={[styles.chipLokText, aktif && { color: '#fff' }]}>{l.nama}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                  </ScrollView>
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: '#cbd5e1',
+                      borderRadius: 8,
+                      padding: 11,
+                      backgroundColor: '#faf8f5',
+                    }}
+                    onPress={() => setModalPilihToko(true)}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2c2520' }}>
+                      🏪 {daftarLokasi.find((l) => String(l.id) === String(lokasiPilihanId))?.nama || 'Pilih Cabang Toko'}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#8c6239', fontWeight: 'bold' }}>Pilih ▼</Text>
+                  </TouchableOpacity>
                 </View>
               )}
 
@@ -727,6 +706,50 @@ export default function PanelPerbaikanToko({
               onPress={() => setFotoDetailModal(null)}
             >
               <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#2c2520' }}>Tutup Foto</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={modalPilihToko} transparent animationType="fade" onRequestClose={() => setModalPilihToko(false)}>
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>🏪 Pilih Cabang Toko</Text>
+            <ScrollView style={{ maxHeight: 340 }}>
+              {[...(daftarLokasi || [])]
+                .filter((l) => String(l.tipe || '').toUpperCase() !== 'KANTOR')
+                .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { numeric: true }))
+                .map((l) => {
+                  const aktif = String(l.id) === String(lokasiPilihanId);
+                  return (
+                    <TouchableOpacity
+                      key={l.id}
+                      style={{
+                        paddingVertical: 12,
+                        paddingHorizontal: 14,
+                        borderRadius: 9,
+                        marginBottom: 7,
+                        backgroundColor: aktif ? '#8c6239' : '#faf8f5',
+                        borderWidth: 1,
+                        borderColor: aktif ? '#8c6239' : '#e2d8ce',
+                      }}
+                      onPress={() => {
+                        setLokasiPilihanId(l.id);
+                        setModalPilihToko(false);
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: 'bold', color: aktif ? '#fff' : '#2c2520' }}>
+                        {aktif ? '✅ ' : '🏪 '}{l.nama}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+            </ScrollView>
+            <TouchableOpacity
+              style={{ backgroundColor: '#e9dfd4', padding: 11, borderRadius: 8, marginTop: 8 }}
+              onPress={() => setModalPilihToko(false)}
+            >
+              <Text style={{ textAlign: 'center', fontWeight: 'bold', color: '#2c2520' }}>Tutup</Text>
             </TouchableOpacity>
           </View>
         </View>
