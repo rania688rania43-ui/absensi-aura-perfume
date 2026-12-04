@@ -175,7 +175,19 @@ export default function KaryawanScreen({
   const jumlahFotoKebersihan = DAFTAR_AREA_BERSIH.filter((a) => Boolean(fotoKebersihan[a.key])).length;
   const kebersihanLengkap = !wajibFotoKebersihan || jumlahFotoKebersihan === 2;
   const bukaKameraArea = async (areaObj, berurutan = false) => {
-    if (Platform.OS !== 'web' && !izinKamera?.granted) {
+    if (Platform.OS === 'web') {
+      try {
+        const res = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
+        if (res.canceled || !res.assets || res.assets.length === 0) return;
+        const uri = res.assets.at(0)?.uri || '';
+        if (!uri) return;
+        setFotoKebersihan((prev) => ({ ...prev, [areaObj.key]: uri }));
+      } catch (e) {
+        if (typeof window !== 'undefined') window.alert('Gagal membuka kamera HP. Pastikan memori HP tidak penuh.');
+      }
+      return;
+    }
+    if (!izinKamera?.granted) {
       const res = await mintaIzinKamera();
       if (!res?.granted) {
         Alert.alert('Izin Kamera Ditolak', 'Aktifkan izin kamera untuk mengambil foto kebersihan toko.');
