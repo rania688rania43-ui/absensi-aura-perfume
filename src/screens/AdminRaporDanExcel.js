@@ -51,7 +51,18 @@ export function PanelRaporAdmin({
 
   const prefixBulan = `${tahun}-${String(bulanIdx + 1).padStart(2, '0')}`;
   const labelBulan = `${NAMA_BULAN_ID[bulanIdx]} ${tahun}`;
-  const listKry = (daftarKaryawan || []).filter((k) => k.status !== 'RESIGN');
+  const listKry = (daftarKaryawan || []).filter((k) => {
+    if (k.status === 'RESIGN') return false;
+    const roleStr = String(k.role || '').toUpperCase();
+    if (roleStr.includes('GUDANG') || roleStr.includes('KANTOR') || roleStr.includes('ADMIN')) return false;
+    const lokUtama = (daftarLokasi || []).find(
+      (l) => String(l.id) === String(k.lokasiId) || String(l.nama) === String(k.lokasiId)
+    );
+    const tipeLok = String(lokUtama?.tipe || '').toUpperCase();
+    const namaLokStr = String(lokUtama?.nama || k.lokasiId || '').toUpperCase();
+    if (tipeLok === 'KANTOR' || namaLokStr.includes('KANTOR') || namaLokStr.includes('GUDANG')) return false;
+    return true;
+  });
 
   const peringkatList = listKry
     .map((k) => {
