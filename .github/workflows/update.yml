@@ -34,8 +34,15 @@ jobs:
           npx eas-cli@latest update --channel preview --message "${{ github.event.head_commit.message }}" --non-interactive
           npx eas-cli@latest update --channel production --message "${{ github.event.head_commit.message }}" --non-interactive
 
-      - name: Build Aplikasi Versi Web
-        run: npx expo export -p web
+      - name: Build Aplikasi Versi Web & Anti-Cache
+        run: |
+          npx expo export -p web
+          python3 -c '
+          p = "dist/index.html"
+          html = open(p, encoding="utf-8").read()
+          tag = """<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" /><meta http-equiv="Pragma" content="no-cache" /><meta http-equiv="Expires" content="0" /><script>(function(){var v="${{ github.run_id }}";try{if(localStorage.getItem("AURA_WEB_BUILD")!==v){localStorage.setItem("AURA_WEB_BUILD",v);if("caches"in window){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}if(location.search.indexOf("v="+v)===-1){location.replace(location.pathname+"?v="+v);}}}catch(e){}})();</script>"""
+          open(p, "w", encoding="utf-8").write(html.replace("<head>", "<head>" + tag, 1))
+          '
 
       - name: Deploy ke GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
