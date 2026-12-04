@@ -158,8 +158,11 @@ export default function App() {
     }, 15000);
 
     const subAppState = AppState.addEventListener('change', (stateBerikut) => {
-      if (stateBerikut === 'active' && !sedangMenulisCloud.current && !adminAktifRef.current) {
-        segarkanDataDariCloud(true);
+      if (stateBerikut === 'active') {
+        cekUpdateOtomatis();
+        if (!sedangMenulisCloud.current && !adminAktifRef.current) {
+          segarkanDataDariCloud(true);
+        }
       }
     });
 
@@ -188,8 +191,10 @@ export default function App() {
     try {
       const cek = await Updates.checkForUpdateAsync();
       if (cek.isAvailable) {
-        await Updates.fetchUpdateAsync();
-        await Updates.reloadAsync();
+        const hasil = await Updates.fetchUpdateAsync();
+        if (hasil?.isNew) {
+          await Updates.reloadAsync();
+        }
       }
     } catch (e) {}
   };
