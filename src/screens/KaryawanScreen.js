@@ -334,7 +334,9 @@ export default function KaryawanScreen({
       fotoWajahUri,
     };
     setDataSiapFoto(null);
-    if (simpanAbsen) simpanAbsen(payload);
+    if (simpanAbsen) {
+      Promise.resolve(simpanAbsen(payload)).catch(() => {});
+    }
 
     if (onSimpanPerbaikan && (payload.modeRenovasi || tiketPerbaikanAktif)) {
       const tiketCocok =
@@ -359,10 +361,12 @@ export default function KaryawanScreen({
       }
     }
 
-    Alert.alert(
-      'Absen Berhasil ✅',
-      'Catatan & foto tersimpan di HP dan sedang dikirim ke Google di latar belakang.'
-    );
+    setTimeout(() => {
+      Alert.alert(
+        'Absen Berhasil ✅',
+        'Catatan & foto tersimpan di HP dan sedang dikirim ke Google di latar belakang.'
+      );
+    }, 150);
   };
 
   const konfirmasiAjukanReset = (item) => {
