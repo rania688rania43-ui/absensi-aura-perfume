@@ -46,6 +46,7 @@ export default function AdminScreen({
   const [detailCabangAktif, setDetailCabangAktif] = useState(false);
   const [pengaturanTerbuka, setPengaturanTerbuka] = useState(isUtama);
   const [modalPinPengaturan, setModalPinPengaturan] = useState(false);
+  const [aksiHapusSensitif, setAksiHapusSensitif] = useState(null); // { judul, subjudul, onKonfirmasi }
   const liburMenungguList = (daftarLibur || []).filter(
     (l) => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS'
   );
@@ -112,10 +113,11 @@ export default function AdminScreen({
   };
 
   const handleHapusLokasi = (idLok, namaLok) => {
-    Alert.alert('Hapus Cabang', `Yakin ingin menghapus ${namaLok}?`, [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Hapus', style: 'destructive', onPress: () => onUpdateLokasi(daftarLokasi.filter((l) => l.id !== idLok)) }
-    ]);
+    setAksiHapusSensitif({
+      judul: '🔐 HAPUS CABANG TOKO',
+      subjudul: `Masukkan PIN Admin Utama untuk menghapus ${namaLok}`,
+      onKonfirmasi: () => onUpdateLokasi(daftarLokasi.filter((l) => l.id !== idLok)),
+    });
   };
 
   const handleTambahKaryawan = () => {
@@ -135,10 +137,11 @@ export default function AdminScreen({
   };
 
   const handleHapusKaryawan = (idKry, namaKry) => {
-    Alert.alert('Hapus Karyawan', `Hapus data ${namaKry}?`, [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Hapus', style: 'destructive', onPress: () => onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry)) }
-    ]);
+    setAksiHapusSensitif({
+      judul: '🔐 HAPUS DATA KARYAWAN',
+      subjudul: `Masukkan PIN Admin Utama untuk menghapus ${namaKry}`,
+      onKonfirmasi: () => onUpdateKaryawan(daftarKaryawan.filter((k) => k.id !== idKry)),
+    });
   };
 
   const sembunyikanHeaderUtama = !modeNotifikasi && tab === 'CABANG' && detailCabangAktif;
@@ -495,6 +498,24 @@ export default function AdminScreen({
           setPengaturanTerbuka(true);
           setTab('PENGATURAN');
           setDetailCabangAktif(false);
+          return true;
+        }}
+      />
+
+      <PinPadModal
+        visible={!!aksiHapusSensitif}
+        judul={aksiHapusSensitif?.judul || '🔐 KONFIRMASI HAPUS'}
+        subjudul={aksiHapusSensitif?.subjudul || 'Masukkan 4 angka PIN Admin Utama'}
+        isAdminMode={true}
+        onClose={() => setAksiHapusSensitif(null)}
+        onSubmitPin={(pinMasuk) => {
+          if (String(pinMasuk).trim() !== String(pinPengaturan)) {
+            Alert.alert('PIN Salah', 'Hanya PIN Admin Utama yang dapat menghapus cabang atau karyawan.');
+            return false;
+          }
+          const jalankan = aksiHapusSensitif?.onKonfirmasi;
+          setAksiHapusSensitif(null);
+          if (jalankan) jalankan();
           return true;
         }}
       />
