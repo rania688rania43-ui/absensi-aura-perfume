@@ -652,22 +652,42 @@ export default function App() {
     return true;
   };
 
+  const [roleAdminAktif, setRoleAdminAktif] = useState('STAF');
+
   const verifikasiPinAdmin = (pinMasuk) => {
-    if (String(pinMasuk).trim() !== String(pinAdmin)) {
-      Alert.alert('PIN Salah', 'PIN Admin tidak sesuai.');
-      return false;
+    const pinClean = String(pinMasuk).trim();
+    if (pinClean === String(pinPengaturan)) {
+      setRoleAdminAktif('UTAMA');
+      const sesiUtama = { tipe: 'ADMIN_UTAMA', nama: 'Admin Utama' };
+      setSesiPerangkat(sesiUtama);
+      AsyncStorage.setItem('AURA_V3_SESI_PERANGKAT', JSON.stringify(sesiUtama));
+      setModalAdmin(false);
+      setLayarAdminAktif(true);
+      return true;
     }
-    setModalAdmin(false);
-    setLayarAdminAktif(true);
-    return true;
+    if (pinClean === String(pinAdmin)) {
+      setRoleAdminAktif('STAF');
+      setModalAdmin(false);
+      setLayarAdminAktif(true);
+      return true;
+    }
+    Alert.alert('PIN Salah', 'Masukkan PIN Admin Staf atau PIN Admin Utama.');
+    return false;
   };
 
   const verifikasiAktivasiPerangkat = (pinMasuk) => {
     const pinClean = String(pinMasuk).trim();
-    if (pinClean === String(pinPengaturan) || pinClean === String(pinAdmin)) {
-      const sesiAdm = { tipe: 'ADMIN', nama: 'Admin Pusat' };
-      setSesiPerangkat(sesiAdm);
-      AsyncStorage.setItem('AURA_V3_SESI_PERANGKAT', JSON.stringify(sesiAdm));
+    if (pinClean === String(pinPengaturan)) {
+      const sesiUtama = { tipe: 'ADMIN_UTAMA', nama: 'Admin Utama' };
+      setSesiPerangkat(sesiUtama);
+      AsyncStorage.setItem('AURA_V3_SESI_PERANGKAT', JSON.stringify(sesiUtama));
+      setModalAktivasiPin(false);
+      return true;
+    }
+    if (pinClean === String(pinAdmin)) {
+      const sesiStaf = { tipe: 'ADMIN_STAF', nama: 'Admin Staf' };
+      setSesiPerangkat(sesiStaf);
+      AsyncStorage.setItem('AURA_V3_SESI_PERANGKAT', JSON.stringify(sesiStaf));
       setModalAktivasiPin(false);
       return true;
     }
@@ -767,6 +787,12 @@ export default function App() {
   if (layarAdminAktif) {
     return (
       <AdminScreen
+        roleAdmin={roleAdminAktif}
+        onResetSesiPerangkat={async () => {
+          await AsyncStorage.removeItem('AURA_V3_SESI_PERANGKAT');
+          setSesiPerangkat(null);
+          setLayarAdminAktif(false);
+        }}
         daftarLokasi={daftarLokasi}
         daftarKaryawan={daftarKaryawan}
         riwayatAbsen={riwayatAbsen}
@@ -1037,7 +1063,7 @@ export default function App() {
           {profilPopup && (() => {
             const stafAktif = profilPopup.stafList.at(profilPopup.idxAktif) || profilPopup.stafList.at(0);
             const bolehUbahFoto =
-              sesiPerangkat?.tipe === 'ADMIN' ||
+              sesiPerangkat?.tipe === 'ADMIN_UTAMA' ||
               (sesiPerangkat?.tipe === 'KARYAWAN' &&
                 profilPopup.stafList.some((s) => String(s.id) === String(sesiPerangkat.karyawanId)));
             return (
