@@ -257,19 +257,35 @@ export default function KaryawanScreen({
     }
     setSedangCekGps(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Izin GPS Ditolak', 'Aktifkan izin lokasi untuk melakukan absensi.');
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      if (pos.mocked) {
-        Alert.alert('Lokasi Palsu Terdeteksi', 'Matikan aplikasi lokasi palsu terlebih dahulu.');
-        return;
+      let latUser = 0;
+      let lngUser = 0;
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.geolocation) {
+        const posWeb = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 12000,
+            maximumAge: 10000,
+          });
+        });
+        latUser = posWeb.coords.latitude;
+        lngUser = posWeb.coords.longitude;
+      } else {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Izin GPS Ditolak', 'Aktifkan izin lokasi untuk melakukan absensi.');
+          return;
+        }
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        if (pos.mocked) {
+          Alert.alert('Lokasi Palsu Terdeteksi', 'Matikan aplikasi lokasi palsu terlebih dahulu.');
+          return;
+        }
+        latUser = pos.coords.latitude;
+        lngUser = pos.coords.longitude;
       }
       const latCabang = Number(lokasiAktif.latitude ?? lokasiAktif.lat ?? 0);
       const lngCabang = Number(lokasiAktif.longitude ?? lokasiAktif.lon ?? 0);
-      const jarak = hitungJarakMeter(pos.coords.latitude, pos.coords.longitude, latCabang, lngCabang);
+      const jarak = hitungJarakMeter(latUser, lngUser, latCabang, lngCabang);
       const batasRadius = Number(lokasiAktif.radiusMeter) || 50;
       if (jarak > batasRadius) {
         Alert.alert(
