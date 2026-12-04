@@ -19,12 +19,18 @@ export default function KameraAbsen({ infoAbsen, onSelesai, onBatal }) {
     );
   }
 
+
   if (!permission.granted) {
     return (
       <View style={styles.center}>
-        <Text style={styles.permText}>Aplikasi membutuhkan izin kamera untuk bukti absen toko & selfie.</Text>
+        <Text style={styles.permText}>
+          {tahap === 1 ? 'TAHAP 1/2: Ambil Foto Kondisi Toko' : 'TAHAP 2/2: Ambil Foto Selfie Wajah'}
+        </Text>
         <TouchableOpacity style={styles.btnIzin} onPress={requestPermission}>
-          <Text style={styles.btnIzinText}>Izinkan Kamera</Text>
+          <Text style={styles.btnIzinText}>📷 Izinkan Kamera Langsung</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.btnIzin, { backgroundColor: '#16a34a', marginTop: 10 }]} onPress={ambilDariKameraHpCadangan}>
+          <Text style={styles.btnIzinText}>📁 Buka Kamera Bawaan HP</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnBatalTeks} onPress={onBatal}>
           <Text style={styles.batalLink}>Batal</Text>
@@ -156,17 +162,25 @@ export default function KameraAbsen({ infoAbsen, onSelesai, onBatal }) {
             ? 'Arahkan kamera belakang ke area depan / display toko'
             : 'Arahkan kamera depan ke wajah Anda dengan jelas'}
         </Text>
-        <TouchableOpacity
-          style={[styles.shutterBtn, sedangJepret && { opacity: 0.5 }]}
-          onPress={ambilFoto}
-          disabled={sedangJepret}
-        >
-          {sedangJepret ? (
-            <ActivityIndicator color="#1e3a8a" />
-          ) : (
-            <View style={styles.shutterInner} />
-          )}
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <TouchableOpacity
+            style={{ backgroundColor: '#2563eb', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12 }}
+            onPress={ambilDariKameraHpCadangan}
+          >
+            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12 }}>📁 Kamera HP</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.shutterBtn, sedangJepret && { opacity: 0.5 }]}
+            onPress={ambilFoto}
+            disabled={sedangJepret}
+          >
+            {sedangJepret ? (
+              <ActivityIndicator color="#1e3a8a" />
+            ) : (
+              <View style={styles.shutterInner} />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
