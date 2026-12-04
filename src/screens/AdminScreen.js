@@ -11,6 +11,8 @@ import PinPadModal from '../components/PinPadModal';
 import { formatTanggalTampil, DEFAULT_BOBOT_POIN } from '../utils/absenHelper';
 
 export default function AdminScreen({
+  roleAdmin = 'STAF',
+  onResetSesiPerangkat,
   daftarLokasi,
   daftarKaryawan,
   riwayatAbsen,
@@ -35,13 +37,14 @@ export default function AdminScreen({
   onSimpanSemuaAdmin,
   onTutupAdmin
 }) {
+  const isUtama = roleAdmin === 'UTAMA';
   const [tab, setTab] = useState('CABANG');
   const [subPengaturan, setSubPengaturan] = useState('LOKASI');
   const [modeNotifikasi, setModeNotifikasi] = useState(false);
   const [sedangSimpan, setSedangSimpan] = useState(false);
   const [bannerSimpan, setBannerSimpan] = useState(null);
   const [detailCabangAktif, setDetailCabangAktif] = useState(false);
-  const [pengaturanTerbuka, setPengaturanTerbuka] = useState(false);
+  const [pengaturanTerbuka, setPengaturanTerbuka] = useState(isUtama);
   const [modalPinPengaturan, setModalPinPengaturan] = useState(false);
   const liburMenungguList = (daftarLibur || []).filter(
     (l) => l.status === 'MENUNGGU' || l.status === 'AJUKAN HAPUS'
@@ -147,7 +150,7 @@ export default function AdminScreen({
         <View style={styles.topBar}>
           <View style={{ flex: 1 }}>
             <Text style={styles.topTitle}>
-              {modeNotifikasi ? '🔔 PUSAT NOTIFIKASI' : '⚙️ PANEL ADMIN'}
+              {modeNotifikasi ? '🔔 PUSAT NOTIFIKASI' : isUtama ? '👑 ADMIN UTAMA' : '👤 ADMIN STAF'}
             </Text>
             <Text style={styles.topSub}>Aura Perfume Management</Text>
           </View>
@@ -450,6 +453,25 @@ export default function AdminScreen({
                       daftarLokasi={daftarLokasi}
                       daftarLibur={daftarLibur}
                     />
+                  )}
+                  {onResetSesiPerangkat && (
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#fff1f2', borderWidth: 1, borderColor: '#fecdd3', padding: 12, borderRadius: 10, marginTop: 14, alignItems: 'center' }}
+                      onPress={() =>
+                        Alert.alert(
+                          'Ganti Akun di HP Ini?',
+                          'HP ini akan kembali ke layar Aktivasi Awal untuk mendaftarkan akun/PIN lain.',
+                          [
+                            { text: 'Batal', style: 'cancel' },
+                            { text: 'Ya, Keluarkan', style: 'destructive', onPress: onResetSesiPerangkat },
+                          ]
+                        )
+                      }
+                    >
+                      <Text style={{ color: '#be123c', fontWeight: 'bold', fontSize: 12 }}>
+                        🔄 Keluar / Ganti Akun di HP Ini
+                      </Text>
+                    </TouchableOpacity>
                   )}
                 </View>
               )}
