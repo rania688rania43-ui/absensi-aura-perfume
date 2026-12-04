@@ -675,7 +675,7 @@ export default function App() {
     return false;
   };
 
-  const verifikasiAktivasiPerangkat = (pinMasuk) => {
+  const verifikasiAktivasiPerangkat = async (pinMasuk) => {
     const pinClean = String(pinMasuk).trim();
     if (pinClean === String(pinPengaturan)) {
       const sesiUtama = { tipe: 'ADMIN_UTAMA', nama: 'Admin Utama' };
@@ -691,7 +691,15 @@ export default function App() {
       setModalAktivasiPin(false);
       return true;
     }
-    const cocok = daftarKaryawan.find((k) => String(k.pin) === pinClean);
+    let listKryCek = daftarKaryawan;
+    try {
+      const cloudFresh = await tarikDataDariSheets();
+      if (cloudFresh && Array.isArray(cloudFresh.karyawan) && cloudFresh.karyawan.length > 0) {
+        listKryCek = cloudFresh.karyawan;
+        await terapkanDataCloud(cloudFresh);
+      }
+    } catch (e) {}
+    const cocok = listKryCek.find((k) => String(k.pin) === pinClean);
     if (!cocok) {
       Alert.alert('PIN Tidak Dikenal', 'Masukkan 4 angka PIN pribadi Anda yang terdaftar di Admin.');
       return false;
