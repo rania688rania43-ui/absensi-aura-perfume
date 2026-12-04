@@ -878,8 +878,20 @@ export default function App() {
         <TouchableOpacity style={styles.btnSyncHeader} onPress={() => segarkanDataDariCloud(false)} disabled={sedangSyncData}>
           <Text style={styles.btnUpdateHeaderText}>{sedangSyncData ? '⏳' : '🔄 Data'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.btnAdminHeader} onPress={() => setModalAdmin(true)}>
-          <Text style={styles.btnAdminHeaderText}>⚙️ Admin</Text>
+        <TouchableOpacity
+          style={styles.btnAdminHeader}
+          onPress={() => {
+            if (sesiPerangkat?.tipe === 'ADMIN_UTAMA') {
+              setRoleAdminAktif('UTAMA');
+              setLayarAdminAktif(true);
+            } else {
+              setModalAdmin(true);
+            }
+          }}
+        >
+          <Text style={styles.btnAdminHeaderText}>
+            {sesiPerangkat?.tipe === 'ADMIN_UTAMA' ? '👑 Admin' : '⚙️ Admin'}
+          </Text>
         </TouchableOpacity>
       </View>
 
