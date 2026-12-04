@@ -518,12 +518,24 @@ export function PanelKaryawanAdmin({
                         alignItems: 'center',
                       },
                     ]}
-                    onPress={() =>
-                      setDraftKry({
-                        ...draftKry,
-                        status: String(draftKry.status || '').toUpperCase() === 'RESIGN' ? 'AKTIF' : 'RESIGN',
-                      })
-                    }
+                    onPress={() => {
+                      const sedangResign = String(draftKry.status || '').toUpperCase() === 'RESIGN';
+                      const statusTujuan = sedangResign ? 'AKTIF' : 'RESIGN';
+                      Alert.alert(
+                        sedangResign ? 'Aktifkan Kembali Karyawan?' : 'Nonaktifkan Karyawan (RESIGN)?',
+                        sedangResign
+                          ? `Yakin ingin mengaktifkan kembali akun ${draftKry.nama || 'karyawan ini'}?`
+                          : `Yakin mengubah status ${draftKry.nama || 'karyawan ini'} menjadi RESIGN? Aplikasi di HP-nya akan otomatis ter-logout dan diblokir.`,
+                        [
+                          { text: 'Batal', style: 'cancel' },
+                          {
+                            text: `Ya, Jadikan ${statusTujuan}`,
+                            style: sedangResign ? 'default' : 'destructive',
+                            onPress: () => setDraftKry({ ...draftKry, status: statusTujuan }),
+                          },
+                        ]
+                      );
+                    }}
                   >
                     <Text style={styles.chipText}>
                       {String(draftKry.status || '').toUpperCase() === 'RESIGN' ? '🚫 Status: RESIGN' : '✅ Status: AKTIF'}
