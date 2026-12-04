@@ -55,6 +55,7 @@ export function PanelRaporAdmin({
     if (k.status === 'RESIGN') return false;
     const roleStr = String(k.role || '').toUpperCase();
     if (roleStr.includes('GUDANG') || roleStr.includes('KANTOR') || roleStr.includes('ADMIN')) return false;
+    if (roleStr === 'PENGGANTI') return true;
     const lokUtama = (daftarLokasi || []).find(
       (l) => String(l.id) === String(k.lokasiId) || String(l.nama) === String(k.lokasiId)
     );
