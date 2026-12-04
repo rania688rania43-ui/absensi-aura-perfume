@@ -543,6 +543,29 @@ export function PanelKaryawanAdmin({
                   </TouchableOpacity>
                 </View>
 
+                <TouchableOpacity
+                  style={[
+                    styles.chipBtn,
+                    {
+                      backgroundColor: String(draftKry.role || '').toUpperCase() === 'GUDANG' ? '#64748b' : '#2563eb',
+                      alignItems: 'center',
+                      marginBottom: 6,
+                    },
+                  ]}
+                  onPress={() =>
+                    setDraftKry({
+                      ...draftKry,
+                      role: String(draftKry.role || '').toUpperCase() === 'GUDANG' ? 'PENGGANTI' : 'GUDANG',
+                    })
+                  }
+                >
+                  <Text style={styles.chipText}>
+                    {String(draftKry.role || '').toUpperCase() === 'GUDANG'
+                      ? '🏢 Staf Kantor (Tidak Masuk Rapor)'
+                      : '🏆 Karyawan / Pengganti (Masuk Rapor)'}
+                  </Text>
+                </TouchableOpacity>
+
                 <Text style={styles.label}>CABANG UTAMA:</Text>
                 <ScrollView style={{ maxHeight: 160, marginTop: 4 }}>
                   {(daftarLokasi || []).map((l) => {
