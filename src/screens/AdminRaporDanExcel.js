@@ -52,15 +52,15 @@ export function PanelRaporAdmin({
   const prefixBulan = `${tahun}-${String(bulanIdx + 1).padStart(2, '0')}`;
   const labelBulan = `${NAMA_BULAN_ID[bulanIdx]} ${tahun}`;
   const listKry = (daftarKaryawan || []).filter((k) => {
-    if (k.status === 'RESIGN') return false;
-    const roleStr = String(k.role || '').toUpperCase();
+    if (String(k.status || '').trim().toUpperCase() === 'RESIGN') return false;
+    const roleStr = String(k.role || '').trim().toUpperCase();
+    if (roleStr.includes('PENGGANTI')) return true;
     if (roleStr.includes('GUDANG') || roleStr.includes('KANTOR') || roleStr.includes('ADMIN')) return false;
-    if (roleStr === 'PENGGANTI') return true;
     const lokUtama = (daftarLokasi || []).find(
       (l) => String(l.id) === String(k.lokasiId) || String(l.nama) === String(k.lokasiId)
     );
-    const tipeLok = String(lokUtama?.tipe || '').toUpperCase();
-    const namaLokStr = String(lokUtama?.nama || k.lokasiId || '').toUpperCase();
+    const tipeLok = String(lokUtama?.tipe || '').trim().toUpperCase();
+    const namaLokStr = String(lokUtama?.nama || k.lokasiId || '').trim().toUpperCase();
     if (tipeLok === 'KANTOR' || namaLokStr.includes('KANTOR') || namaLokStr.includes('GUDANG')) return false;
     return true;
   });
