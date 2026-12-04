@@ -1054,10 +1054,20 @@ export default function App() {
           const stafTokoIni = (daftarKaryawan || []).filter(
             (k) => k.status !== 'RESIGN' && (String(k.lokasiId) === String(lok.id) || String(k.lokasiId) === String(lok.nama))
           );
-          const logMasukHariIni = logHariIniLok.find((r) => r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR');
-          const kryTampilDepan =
-            (logMasukHariIni && stafTokoIni.find((k) => String(k.id) === String(logMasukHariIni.karyawanId))) ||
-            stafTokoIni.at(0) || null;
+          const logMasukHariIni = logHariIniLok.find(
+            (r) =>
+              (r.jenis === 'BUKA TOKO' || r.jenis === 'MASUK KANTOR') &&
+              !String(r.statusTelat || '').toUpperCase().includes('TIDAK HADIR') &&
+              !String(r.statusTelat || '').toUpperCase().includes('TOKO LIBUR')
+          );
+          const kryMasukAktual = logMasukHariIni
+            ? (daftarKaryawan || []).find((k) => String(k.id) === String(logMasukHariIni.karyawanId) && k.status !== 'RESIGN')
+            : null;
+          const isPenggantiHariIni =
+            !isKantor &&
+            Boolean(kryMasukAktual) &&
+            !stafTokoIni.some((s) => String(s.id) === String(kryMasukAktual.id));
+          const kryTampilDepan = kryMasukAktual || stafTokoIni.at(0) || null;
           const inisialDepan = isKantor ? '🏢' : '👤';
 
           const krySesiIni =
@@ -1093,6 +1103,11 @@ export default function App() {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ flex: 1, paddingRight: 4 }}>
                   <Text style={styles.tokoTitle} numberOfLines={1}>{lok.nama}</Text>
+                  {isPenggantiHariIni && (
+                    <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#ea580c', marginTop: 1 }}>
+                      🔄 Pengganti
+                    </Text>
+                  )}
                   {isDuaShiftDepan && !isLemburDepan ? (
                     <View style={{ gap: 5, marginTop: 5 }}>
                       {[['S1', s1Depan], ['S2', s2Depan]].map(([lblS, dS]) => (
@@ -1128,14 +1143,19 @@ export default function App() {
 
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#e9dfd4', borderWidth: 1.5, borderColor: '#8c6239', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#e9dfd4', borderWidth: isPenggantiHariIni ? 2 : 1.5, borderColor: isPenggantiHariIni ? '#ea580c' : '#8c6239', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
                   onPress={() => {
-                    if (stafTokoIni.length === 0) {
+                    const daftarPopup = isPenggantiHariIni && kryMasukAktual
+                      ? [{ ...kryMasukAktual, _isPengganti: true }, ...stafTokoIni]
+                      : stafTokoIni;
+                    if (daftarPopup.length === 0) {
                       Alert.alert('Belum Ada Staf', `Belum ada karyawan terdaftar di ${lok.nama}.`);
                       return;
                     }
-                    const idxAwal = kryTampilDepan ? Math.max(0, stafTokoIni.findIndex((s) => String(s.id) === String(kryTampilDepan.id))) : 0;
-                    setProfilPopup({ lok, stafList: stafTokoIni, idxAktif: idxAwal });
+                    const idxAwal = !isPenggantiHariIni && kryTampilDepan
+                      ? Math.max(0, daftarPopup.findIndex((s) => String(s.id) === String(kryTampilDepan.id)))
+                      : 0;
+                    setProfilPopup({ lok, stafList: daftarPopup, idxAktif: idxAwal });
                   }}
                 >
                   {kryTampilDepan?.fotoProfil ? (
@@ -1175,9 +1195,20 @@ export default function App() {
                     </View>
                   )}
 
-                  <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.48)', paddingVertical: 10, paddingHorizontal: 14 }}>
-                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: 'bold' }}>{stafAktif?.nama || 'Karyawan'}</Text>
-                    <Text style={{ color: '#f5d08a', fontSize: 11, fontWeight: '600' }}>🏪 {profilPopup.lok?.nama}</Text>
+                  <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.52)', paddingVertical: 10, paddingHorizontal: 14 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                      <Text style={{ color: '#fff', fontSize: 15, fontWeight: 'bold', flex: 1 }} numberOfLines={1}>
+                        {stafAktif?.nama || 'Karyawan'}
+                      </Text>
+                      {stafAktif?._isPengganti && (
+                        <View style={{ backgroundColor: '#ea580c', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
+                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>🔄 PENGGANTI</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={{ color: '#f5d08a', fontSize: 11, fontWeight: '600' }}>
+                      {stafAktif?._isPengganti ? `🔄 Pengganti Jaga di ${profilPopup.lok?.nama}` : `🏪 ${profilPopup.lok?.nama}`}
+                    </Text>
                   </View>
 
                   {bolehUbahFoto && stafAktif && (
@@ -1219,11 +1250,13 @@ export default function App() {
                       const aktifTab = idxS === profilPopup.idxAktif;
                       return (
                         <TouchableOpacity
-                          key={s.id}
-                          style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, backgroundColor: aktifTab ? '#8c6239' : 'rgba(255,255,255,0.2)' }}
+                          key={`${s.id}-${idxS}`}
+                          style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, backgroundColor: aktifTab ? (s._isPengganti ? '#ea580c' : '#8c6239') : 'rgba(255,255,255,0.2)' }}
                           onPress={() => setProfilPopup({ ...profilPopup, idxAktif: idxS })}
                         >
-                          <Text style={{ color: '#fff', fontSize: 12, fontWeight: 'bold' }}>{s.nama}</Text>
+                          <Text style={{ color: '#fff', fontSize: 12, fontWeight: 'bold' }}>
+                            {s._isPengganti ? `🔄 ${s.nama} (Pengganti)` : s.nama}
+                          </Text>
                         </TouchableOpacity>
                       );
                     })}
