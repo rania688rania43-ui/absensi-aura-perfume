@@ -1,8 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Image, ScrollView } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as DocumentPicker from 'expo-document-picker';
 import { formatTanggalTampil } from '../utils/absenHelper';
-
 export default function KameraAbsen({ infoAbsen, onSelesai, onBatal }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [tahap, setTahap] = useState(1); // 1: Foto Toko, 2: Selfie, 3: Pratinjau Konfirmasi
@@ -48,9 +48,27 @@ export default function KameraAbsen({ infoAbsen, onSelesai, onBatal }) {
         setTahap(3);
       }
     } catch (e) {
-      Alert.alert('Gagal Memotret', 'Silakan ulangi pengambilan foto.');
+      Alert.alert('Gagal Memotret', 'Silakan ulangi pengambilan foto atau gunakan tombol Kamera HP.');
     } finally {
       setSedangJepret(false);
+    }
+  };
+
+  const ambilDariKameraHpCadangan = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
+      if (res.canceled || !res.assets || res.assets.length === 0) return;
+      const uriDipilih = res.assets.at(0)?.uri;
+      if (!uriDipilih) return;
+      if (tahap === 1) {
+        setFotoTokoUri(uriDipilih);
+        setTahap(2);
+      } else {
+        setFotoWajahUri(uriDipilih);
+        setTahap(3);
+      }
+    } catch (e) {
+      Alert.alert('Gagal Memilih Foto', 'Silakan coba lagi.');
     }
   };
 
