@@ -950,9 +950,7 @@ export default function App() {
           const kryTampilDepan =
             (logMasukHariIni && stafTokoIni.find((k) => String(k.id) === String(logMasukHariIni.karyawanId))) ||
             stafTokoIni.at(0) || null;
-          const inisialDepan = kryTampilDepan
-            ? String(kryTampilDepan.nama || 'A').trim().slice(0, 1).toUpperCase()
-            : isKantor ? '🏢' : '👤';
+          const inisialDepan = isKantor ? '🏢' : '👤';
 
           return (
             <TouchableOpacity
