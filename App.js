@@ -103,6 +103,45 @@ export default function App() {
     setKameraSelfieProfilKry(kryTarget);
   };
 
+  const hapusFotoProfilKaryawan = (kryTarget) => {
+    if (!kryTarget || sedangUploadProfil) return;
+    Alert.alert(
+      'Hapus Foto Profil?',
+      `Yakin ingin menghapus foto profil ${kryTarget.nama}?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            setSedangUploadProfil(true);
+            try {
+              const listBaru = daftarKaryawan.map((k) =>
+                String(k.id) === String(kryTarget.id) ? { ...k, fotoProfil: '' } : k
+              );
+              setDaftarKaryawan(listBaru);
+              await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(listBaru));
+              setProfilPopup((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      stafList: prev.stafList.map((s) =>
+                        String(s.id) === String(kryTarget.id) ? { ...s, fotoProfil: '' } : s
+                      ),
+                    }
+                  : null
+              );
+              await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, listBaru, riwayatAbsen, daftarLibur));
+              Alert.alert('Foto Dihapus ✅', `Foto profil ${kryTarget.nama} telah dihapus.`);
+            } finally {
+              setSedangUploadProfil(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   useEffect(() => {
     adminAktifRef.current = layarAdminAktif;
   }, [layarAdminAktif]);
@@ -1137,10 +1176,19 @@ export default function App() {
                   </View>
 
                   {bolehUbahFoto && stafAktif && (
-                    <View style={{ position: 'absolute', bottom: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                    <View style={{ position: 'absolute', bottom: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'flex-end', gap: 6 }}>
+                      {Boolean(stafAktif.fotoProfil) && (
+                        <TouchableOpacity
+                          disabled={sedangUploadProfil}
+                          style={{ backgroundColor: 'rgba(220, 38, 38, 0.92)', paddingVertical: 8, paddingHorizontal: 11, borderRadius: 20 }}
+                          onPress={() => hapusFotoProfilKaryawan(stafAktif)}
+                        >
+                          <Text style={{ color: '#fff', fontSize: 11, fontWeight: 'bold' }}>🗑️ Hapus</Text>
+                        </TouchableOpacity>
+                      )}
                       <TouchableOpacity
                         disabled={sedangUploadProfil}
-                        style={{ backgroundColor: 'rgba(37, 99, 235, 0.92)', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20 }}
+                        style={{ backgroundColor: 'rgba(37, 99, 235, 0.92)', paddingVertical: 8, paddingHorizontal: 11, borderRadius: 20 }}
                         onPress={() => bukaKameraSelfieProfil(stafAktif)}
                       >
                         <Text style={{ color: '#fff', fontSize: 11, fontWeight: 'bold' }}>
@@ -1149,7 +1197,7 @@ export default function App() {
                       </TouchableOpacity>
                       <TouchableOpacity
                         disabled={sedangUploadProfil}
-                        style={{ backgroundColor: 'rgba(22, 163, 74, 0.92)', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20 }}
+                        style={{ backgroundColor: 'rgba(22, 163, 74, 0.92)', paddingVertical: 8, paddingHorizontal: 11, borderRadius: 20 }}
                         onPress={() => pilihGaleriProfil(stafAktif)}
                       >
                         <Text style={{ color: '#fff', fontSize: 11, fontWeight: 'bold' }}>
