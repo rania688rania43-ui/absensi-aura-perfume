@@ -884,13 +884,20 @@ export default function App() {
             if (sesiPerangkat?.tipe === 'ADMIN_UTAMA') {
               setRoleAdminAktif('UTAMA');
               setLayarAdminAktif(true);
+            } else if (sesiPerangkat?.tipe === 'ADMIN_STAF') {
+              setRoleAdminAktif('STAF');
+              setLayarAdminAktif(true);
             } else {
               setModalAdmin(true);
             }
           }}
         >
           <Text style={styles.btnAdminHeaderText}>
-            {sesiPerangkat?.tipe === 'ADMIN_UTAMA' ? '👑 Admin' : '⚙️ Admin'}
+            {sesiPerangkat?.tipe === 'ADMIN_UTAMA'
+              ? '👑 Admin'
+              : sesiPerangkat?.tipe === 'ADMIN_STAF'
+              ? '👤 Admin'
+              : '⚙️ Admin'}
           </Text>
         </TouchableOpacity>
       </View>
