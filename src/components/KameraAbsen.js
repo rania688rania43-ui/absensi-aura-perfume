@@ -37,7 +37,7 @@ export default function KameraAbsen({ infoAbsen, onSelesai, onBatal }) {
     if (!cameraRef.current || sedangJepret) return;
     setSedangJepret(true);
     try {
-      const hasil = await cameraRef.current.takePictureAsync({ quality: 0.5, skipProcessing: true });
+      const hasil = await cameraRef.current.takePictureAsync({ quality: 0.5 });
       if (!hasil || !hasil.uri) throw new Error('Foto kosong');
 
       if (tahap === 1) {
