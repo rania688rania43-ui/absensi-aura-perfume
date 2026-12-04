@@ -149,20 +149,27 @@ export async function kirimLogAbsenDenganAntrean(logBaru) {
         ? (logBerjalan.fotoTokoUri || logBerjalan.fotoUri || '')
         : (logBerjalan[namaField] || '');
       if (uriVal && !String(uriVal).startsWith('http')) {
-        const urlDrive = await kompresDanUploadFoto(uriVal, namaFile);
-        if (urlDrive) {
-          logBerjalan[namaField] = urlDrive;
-          if (namaField === 'fotoTokoUri') logBerjalan.fotoUri = urlDrive;
-          adaFotoDiupdate = true;
+        try {
+          const urlDrive = await kompresDanUploadFoto(uriVal, namaFile);
+          if (urlDrive) {
+            logBerjalan[namaField] = urlDrive;
+            if (namaField === 'fotoTokoUri') logBerjalan.fotoUri = urlDrive;
+            adaFotoDiupdate = true;
+          }
+        } catch (errFoto) {
+          if (String(errFoto?.message || '').includes('Gagal baca gambar web')) {
+            logBerjalan[namaField] = '';
+            if (namaField === 'fotoTokoUri') logBerjalan.fotoUri = '';
+          } else {
+            throw errFoto;
+          }
         }
       }
     }
 
     const { _catatanTerkirim, ...logBersihFinal } = logBerjalan;
     logBersihFinal.statusSync = 'TERKIRIM';
-    if (adaFotoDiupdate) {
-      await postKeSheets({ action: 'UPDATE_LOG_SINGLE', data: logBersihFinal });
-    }
+    await postKeSheets({ action: 'UPDATE_LOG_SINGLE', data: logBersihFinal });
     return { sukses: true, log: logBersihFinal };
   } catch (e) {
     const logTertunda = { ...logBerjalan, statusSync: 'MENUNGGU_SINYAL' };
