@@ -203,7 +203,7 @@ export default function AdminScreen({
 
       {!modeNotifikasi && !sembunyikanHeaderUtama && (
         <View style={styles.tabBar}>
-          {Array.of(
+          {[
             { id: 'CABANG', label: '🏪 Cabang', jmlMerah: 0 },
             { id: 'LIBUR', label: `📅 Libur${liburMenungguList.length > 0 ? ` (${liburMenungguList.length})` : ''}`, jmlMerah: 0 },
             {
@@ -212,8 +212,8 @@ export default function AdminScreen({
               jmlMerah: (daftarPerbaikan || []).filter((p) => String(p.status || '').toUpperCase() !== 'SELESAI').length,
             },
             { id: 'RAPOR', label: '🏆 Rapor', jmlMerah: 0 },
-            { id: 'PENGATURAN', label: '⚙️ Pengaturan', jmlMerah: 0 }
-          ).map((t) => (
+            ...(isUtama ? [{ id: 'PENGATURAN', label: '⚙️ Pengaturan', jmlMerah: 0 }] : []),
+          ].map((t) => (
             <TouchableOpacity
               key={t.id}
               style={[styles.tabBtn, tab === t.id && styles.tabBtnAktif]}
