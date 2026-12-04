@@ -990,13 +990,26 @@ export default function App() {
             stafTokoIni.at(0) || null;
           const inisialDepan = isKantor ? '🏢' : '👤';
 
+          const krySesiIni =
+            sesiPerangkat?.tipe === 'KARYAWAN'
+              ? daftarKaryawan.find((k) => String(k.id) === String(sesiPerangkat.karyawanId) && k.status !== 'RESIGN')
+              : null;
+          const isCabangSendiri =
+            Boolean(krySesiIni) &&
+            (String(krySesiIni.lokasiId) === String(lok.id) || String(krySesiIni.lokasiId) === String(lok.nama));
+
           return (
             <TouchableOpacity
               key={lok.id}
               style={[styles.tokoBox, isKantor && { backgroundColor: '#f3e5d8', borderColor: '#8c6239' }]}
               onPress={() => {
-                if (Number(lok.jumlahShift) === 2) setLokasiPilihShift(lok);
-                else { setShiftTerpilihAwal(1); setLokasiDipilih(lok); }
+                if (Number(lok.jumlahShift) === 2) {
+                  setLokasiPilihShift(lok);
+                } else {
+                  setShiftTerpilihAwal(1);
+                  setLokasiDipilih(lok);
+                  if (isCabangSendiri && krySesiIni) setKaryawanAbsen(krySesiIni);
+                }
               }}
             >
               {prbAktifLok.length > 0 && (
@@ -1141,21 +1154,48 @@ export default function App() {
                 <Text style={styles.shiftModalSub}>Pilih Shift Kerja Anda Hari Ini:</Text>
                 <TouchableOpacity
                   style={styles.shiftOptionBtn}
-                  onPress={() => { const t = lokasiPilihShift; setLokasiPilihShift(null); setShiftTerpilihAwal(1); setLokasiDipilih(t); }}
+                  onPress={() => {
+                    const t = lokasiPilihShift;
+                    const kryAuto = sesiPerangkat?.tipe === 'KARYAWAN'
+                      ? daftarKaryawan.find((k) => String(k.id) === String(sesiPerangkat.karyawanId) && k.status !== 'RESIGN' && (String(k.lokasiId) === String(t.id) || String(k.lokasiId) === String(t.nama)))
+                      : null;
+                    setLokasiPilihShift(null);
+                    setShiftTerpilihAwal(1);
+                    setLokasiDipilih(t);
+                    if (kryAuto) setKaryawanAbsen(kryAuto);
+                  }}
                 >
                   <Text style={styles.shiftOptionTitle}>☀️ SHIFT 1</Text>
                   <Text style={styles.shiftOptionDesc}>Jadwal {formatJamBersih(lokasiPilihShift.jamBuka1, '08:00')} - {formatJamBersih(lokasiPilihShift.jamTutup1, '20:00')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.shiftOptionBtn}
-                  onPress={() => { const t = lokasiPilihShift; setLokasiPilihShift(null); setShiftTerpilihAwal(2); setLokasiDipilih(t); }}
+                  onPress={() => {
+                    const t = lokasiPilihShift;
+                    const kryAuto = sesiPerangkat?.tipe === 'KARYAWAN'
+                      ? daftarKaryawan.find((k) => String(k.id) === String(sesiPerangkat.karyawanId) && k.status !== 'RESIGN' && (String(k.lokasiId) === String(t.id) || String(k.lokasiId) === String(t.nama)))
+                      : null;
+                    setLokasiPilihShift(null);
+                    setShiftTerpilihAwal(2);
+                    setLokasiDipilih(t);
+                    if (kryAuto) setKaryawanAbsen(kryAuto);
+                  }}
                 >
                   <Text style={styles.shiftOptionTitle}>🌙 SHIFT 2</Text>
                   <Text style={styles.shiftOptionDesc}>Jadwal {formatJamBersih(lokasiPilihShift.jamBuka2, '10:00')} - {formatJamBersih(lokasiPilihShift.jamTutup2, '22:00')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.shiftOptionBtn, { backgroundColor: '#fef3c7', borderColor: '#d97706' }]}
-                  onPress={() => { const t = lokasiPilihShift; setLokasiPilihShift(null); setShiftTerpilihAwal('1_LEMBUR'); setLokasiDipilih(t); }}
+                  onPress={() => {
+                    const t = lokasiPilihShift;
+                    const kryAuto = sesiPerangkat?.tipe === 'KARYAWAN'
+                      ? daftarKaryawan.find((k) => String(k.id) === String(sesiPerangkat.karyawanId) && k.status !== 'RESIGN' && (String(k.lokasiId) === String(t.id) || String(k.lokasiId) === String(t.nama)))
+                      : null;
+                    setLokasiPilihShift(null);
+                    setShiftTerpilihAwal('1_LEMBUR');
+                    setLokasiDipilih(t);
+                    if (kryAuto) setKaryawanAbsen(kryAuto);
+                  }}
                 >
                   <Text style={[styles.shiftOptionTitle, { color: '#92400e' }]}>🔥 SHIFT 1 + LEMBUR</Text>
                   <Text style={[styles.shiftOptionDesc, { color: '#b45309' }]}>Masuk {formatJamBersih(lokasiPilihShift.jamBuka1, '08:00')} • Closing {formatJamBersih(lokasiPilihShift.jamTutup2, '22:00')} (+{bobotPoin?.bonusLembur ?? 20} Poin)</Text>
