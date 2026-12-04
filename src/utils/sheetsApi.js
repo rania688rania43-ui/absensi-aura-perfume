@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import * as ImageManipulator from 'expo-image-manipulator';
 
 const DEFAULT_URL_SHEETS = 'https://' + 'script.google' + '.com/macros/s/AKfycbyfj46Enz2MkB7HxxiPO3xf-HiLfuRfTF7BZx46a-kNZDqESWkI3hAk7WS64qdTafFj/exec';
@@ -21,7 +22,7 @@ export async function simpanUrlSheets(urlBaru) {
 
 export async function postKeSheets(payload) {
   const urlAktif = await ambilUrlSheets();
-  if (payload && payload.action !== 'UPLOAD_FOTO') {
+  if (payload && payload.action !== 'UPLOAD_FOTO' && payload.action !== 'SYNC_KARYAWAN') {
     const resGet = await fetch(
       `${urlAktif}?payload=${encodeURIComponent(JSON.stringify(payload))}&t=${Date.now()}`,
       { method: 'GET', redirect: 'follow' }
@@ -47,18 +48,48 @@ export async function postKeSheets(payload) {
   }
 }
 
+function kompresFotoWebCanvas(uriLokal) {
+  return new Promise((resolve, reject) => {
+    try {
+      const img = new window.Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const maxW = 600;
+        const skala = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * skala);
+        canvas.height = Math.round(img.height * skala);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.45);
+        resolve(dataUrl.replace(/^data:image\/\w+;base64,/, ''));
+      };
+      img.onerror = () => reject(new Error('Gagal baca gambar web'));
+      img.src = uriLokal;
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
 export async function kompresDanUploadFoto(uriLokal, namaFile) {
   if (!uriLokal) return '';
   if (String(uriLokal).startsWith('http')) return uriLokal;
-  const hasilKompres = await ImageManipulator.manipulateAsync(
-    uriLokal,
-    [{ resize: { width: 600 } }],
-    { compress: 0.4, format: ImageManipulator.SaveFormat.JPEG, base64: true }
-  );
-  if (!hasilKompres.base64) return '';
+  let base64Siap = '';
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    base64Siap = await kompresFotoWebCanvas(uriLokal);
+  } else {
+    const hasilKompres = await ImageManipulator.manipulateAsync(
+      uriLokal,
+      [{ resize: { width: 600 } }],
+      { compress: 0.4, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+    );
+    base64Siap = hasilKompres?.base64 || '';
+  }
+  if (!base64Siap) return '';
   const res = await postKeSheets({
     action: 'UPLOAD_FOTO',
-    base64: hasilKompres.base64,
+    base64: base64Siap,
     namaFile: namaFile || `absen_${Date.now()}.jpg`,
   });
   if (res && res.ok && res.url) return res.url;
