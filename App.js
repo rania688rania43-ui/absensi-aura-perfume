@@ -6,6 +6,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import * as DocumentPicker from 'expo-document-picker';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { DEFAULT_LOKASI, DEFAULT_KARYAWAN, PIN_ADMIN_DEFAULT } from './src/data/mockData';
 import KaryawanScreen from './src/screens/KaryawanScreen';
 import AdminScreen from './src/screens/AdminScreen';
@@ -48,48 +49,58 @@ export default function App() {
   const [karyawanAbsen, setKaryawanAbsen] = useState(null);
   const [modalAdmin, setModalAdmin] = useState(false);
   const [layarAdminAktif, setLayarAdminAktif] = useState(false);
-  const [profilPopup, setProfilPopup] = useState(null); // { lok, stafList, idxAktif }
+  const [profilPopup, setProfilPopup] = useState(null);
   const [sedangUploadProfil, setSedangUploadProfil] = useState(false);
+  const [kameraSelfieProfilKry, setKameraSelfieProfilKry] = useState(null);
+  const [izinKameraProfil, mintaIzinKameraProfil] = useCameraPermissions();
+  const kameraProfilRef = useRef(null);
   const sedangMenulisCloud = useRef(false);
   const adminAktifRef = useRef(false);
 
-  const gantiFotoProfilKaryawan = async (kryTarget) => {
-    if (!kryTarget || sedangUploadProfil) return;
+  const simpanUriProfilKeCloud = async (kryTarget, uriLokal) => {
+    if (!kryTarget || !uriLokal || sedangUploadProfil) return;
+    setSedangUploadProfil(true);
     try {
-      const res = await DocumentPicker.getDocumentAsync({
-        type: 'image/*',
-        copyToCacheDirectory: true,
-      });
-      if (res.canceled || !res.assets || res.assets.length === 0) return;
-      const uriDipilih = res.assets.at(0)?.uri;
-      if (!uriDipilih) return;
-
-      setSedangUploadProfil(true);
-      const urlDrive = await kompresDanUploadFoto(uriDipilih, `profil_${kryTarget.id}_${Date.now()}.jpg`);
+      const urlDrive = await kompresDanUploadFoto(uriLokal, `profil_${kryTarget.id}_${Date.now()}.jpg`);
       if (!urlDrive) throw new Error('Gagal upload');
-
       const listBaru = daftarKaryawan.map((k) =>
         String(k.id) === String(kryTarget.id) ? { ...k, fotoProfil: urlDrive } : k
       );
       setDaftarKaryawan(listBaru);
       await AsyncStorage.setItem('AURA_V3_KARYAWAN', JSON.stringify(listBaru));
       setProfilPopup((prev) =>
-        prev
-          ? {
-              ...prev,
-              stafList: prev.stafList.map((s) =>
-                String(s.id) === String(kryTarget.id) ? { ...s, fotoProfil: urlDrive } : s
-              ),
-            }
-          : null
+        prev ? { ...prev, stafList: prev.stafList.map((s) => (String(s.id) === String(kryTarget.id) ? { ...s, fotoProfil: urlDrive } : s)) } : null
       );
       await kirimDenganKunci(() => kirimSemuaKeSheets(daftarLokasi, listBaru, riwayatAbsen, daftarLibur));
       Alert.alert('Foto Profil Diperbarui ✅', `Foto profil ${kryTarget.nama} berhasil disimpan.`);
     } catch (e) {
-      Alert.alert('Gagal Ganti Foto', 'Periksa koneksi internet lalu coba lagi.');
+      Alert.alert('Gagal Ganti Foto', 'Pastikan koneksi internet aktif atau coba gunakan tombol Selfie.');
     } finally {
       setSedangUploadProfil(false);
     }
+  };
+
+  const pilihGaleriProfil = async (kryTarget) => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
+      if (res.canceled || !res.assets || res.assets.length === 0) return;
+      const uriDipilih = res.assets.at(0)?.uri;
+      if (!uriDipilih) return;
+      await simpanUriProfilKeCloud(kryTarget, uriDipilih);
+    } catch (e) {
+      Alert.alert('Gagal Membuka Galeri', 'Coba gunakan tombol Selfie.');
+    }
+  };
+
+  const bukaKameraSelfieProfil = async (kryTarget) => {
+    if (!izinKameraProfil?.granted) {
+      const izin = await mintaIzinKameraProfil();
+      if (!izin?.granted) {
+        Alert.alert('Izin Kamera Ditolak', 'Aktifkan izin kamera untuk mengambil foto selfie profil.');
+        return;
+      }
+    }
+    setKameraSelfieProfilKry(kryTarget);
   };
 
   useEffect(() => {
@@ -1126,15 +1137,26 @@ export default function App() {
                   </View>
 
                   {bolehUbahFoto && stafAktif && (
-                    <TouchableOpacity
-                      disabled={sedangUploadProfil}
-                      style={{ position: 'absolute', bottom: 12, right: 12, backgroundColor: 'rgba(22, 163, 74, 0.92)', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20 }}
-                      onPress={() => gantiFotoProfilKaryawan(stafAktif)}
-                    >
-                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: 'bold' }}>
-                        {sedangUploadProfil ? '⏳ Mengupload...' : '📷 Ubah Foto Profil'}
-                      </Text>
-                    </TouchableOpacity>
+                    <View style={{ position: 'absolute', bottom: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                      <TouchableOpacity
+                        disabled={sedangUploadProfil}
+                        style={{ backgroundColor: 'rgba(37, 99, 235, 0.92)', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20 }}
+                        onPress={() => bukaKameraSelfieProfil(stafAktif)}
+                      >
+                        <Text style={{ color: '#fff', fontSize: 11, fontWeight: 'bold' }}>
+                          {sedangUploadProfil ? '⏳...' : '🤳 Selfie'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        disabled={sedangUploadProfil}
+                        style={{ backgroundColor: 'rgba(22, 163, 74, 0.92)', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20 }}
+                        onPress={() => pilihGaleriProfil(stafAktif)}
+                      >
+                        <Text style={{ color: '#fff', fontSize: 11, fontWeight: 'bold' }}>
+                          {sedangUploadProfil ? '⏳ Mengupload...' : '🖼️ Galeri'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
 
@@ -1158,6 +1180,38 @@ export default function App() {
             );
           })()}
         </TouchableOpacity>
+      </Modal>
+
+      <Modal visible={!!kameraSelfieProfilKry} animationType="slide" onRequestClose={() => setKameraSelfieProfilKry(null)}>
+        <View style={{ flex: 1, backgroundColor: '#000' }}>
+          <CameraView ref={kameraProfilRef} style={{ flex: 1 }} facing="front" />
+          <View style={{ position: 'absolute', top: 44, left: 16, right: 16, backgroundColor: 'rgba(0,0,0,0.68)', padding: 12, borderRadius: 12 }}>
+            <Text style={{ color: '#f5d08a', fontWeight: 'bold', fontSize: 14, textAlign: 'center' }}>
+              🤳 Selfie Foto Profil: {kameraSelfieProfilKry?.nama}
+            </Text>
+          </View>
+          <View style={{ position: 'absolute', bottom: 32, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <TouchableOpacity onPress={() => setKameraSelfieProfilKry(null)} style={{ backgroundColor: '#dc2626', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10 }}>
+              <Text style={{ color: '#fff', fontWeight: 'bold' }}>✕ Batal</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{ backgroundColor: '#16a34a', paddingVertical: 14, paddingHorizontal: 26, borderRadius: 30, borderWidth: 3, borderColor: '#fff' }}
+              onPress={async () => {
+                if (!kameraProfilRef.current || !kameraSelfieProfilKry) return;
+                try {
+                  const foto = await kameraProfilRef.current.takePictureAsync({ quality: 0.5 });
+                  const target = kameraSelfieProfilKry;
+                  setKameraSelfieProfilKry(null);
+                  if (foto?.uri) await simpanUriProfilKeCloud(target, foto.uri);
+                } catch (e) {
+                  Alert.alert('Gagal Memotret', 'Silakan coba lagi.');
+                }
+              }}
+            >
+              <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 14 }}>📸 POTRET</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </Modal>
 
       <Modal visible={!!lokasiPilihShift} transparent animationType="fade" onRequestClose={() => setLokasiPilihShift(null)}>
