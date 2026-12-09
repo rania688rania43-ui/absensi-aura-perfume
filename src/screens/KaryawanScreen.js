@@ -5,7 +5,6 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as DocumentPicker from 'expo-document-picker';
 import {
   hitungJarakMeter,
   evaluasiWaktuAbsen,
@@ -175,48 +174,14 @@ export default function KaryawanScreen({
   const jumlahFotoKebersihan = DAFTAR_AREA_BERSIH.filter((a) => Boolean(fotoKebersihan[a.key])).length;
   const kebersihanLengkap = !wajibFotoKebersihan || jumlahFotoKebersihan === 2;
   const bukaKameraArea = async (areaObj, berurutan = false) => {
-    if (Platform.OS === 'web') {
-      try {
-        const res = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
-        if (res.canceled || !res.assets || res.assets.length === 0) return;
-        const uri = res.assets.at(0)?.uri || '';
-        if (!uri) return;
-        setFotoKebersihan((prev) => ({ ...prev, [areaObj.key]: uri }));
-      } catch (e) {
-        if (typeof window !== 'undefined') window.alert('Gagal membuka kamera HP. Pastikan memori HP tidak penuh.');
-      }
-      return;
-    }
     if (!izinKamera?.granted) {
       const res = await mintaIzinKamera();
       if (!res?.granted) {
-        Alert.alert('Izin Kamera Ditolak', 'Aktifkan izin kamera untuk mengambil foto kebersihan toko.');
+        Alert.alert('Izin Kamera Ditolak', 'Aktifkan izin kamera langsung untuk mengambil foto kebersihan toko.');
         return;
       }
     }
     setAreaKameraAktif({ ...areaObj, berurutan });
-  };
-
-  const ambilFotoKebersihanDariKameraHp = async () => {
-    if (!areaKameraAktif) return;
-    try {
-      const res = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
-      if (res.canceled || !res.assets || res.assets.length === 0) return;
-      const uri = res.assets.at(0)?.uri || '';
-      if (!uri) return;
-      const mapBaru = { ...fotoKebersihan, [areaKameraAktif.key]: uri };
-      setFotoKebersihan(mapBaru);
-      if (areaKameraAktif.berurutan) {
-        const berikut = DAFTAR_AREA_BERSIH.find((a) => !mapBaru[a.key]);
-        if (berikut) {
-          setAreaKameraAktif({ ...berikut, berurutan: true });
-          return;
-        }
-      }
-      setAreaKameraAktif(null);
-    } catch (e) {
-      Alert.alert('Gagal Memilih Foto', 'Silakan coba lagi.');
-    }
   };
 
   const ambilSatuFotoKebersihan = (keyArea) => {
@@ -439,18 +404,15 @@ export default function KaryawanScreen({
             {areaKameraAktif.ikon} Foto Kebersihan: {areaKameraAktif.label}
           </Text>
           <Text style={{ color: '#fff', fontSize: 11, textAlign: 'center', marginTop: 3 }}>
-            Arahkan kamera lalu ketuk POTRET (atau Kamera HP jika layar hitam)
+            Arahkan kamera ke area yang sudah dibersihkan lalu ketuk tombol potret
           </Text>
         </View>
-        <View style={{ position: 'absolute', bottom: 32, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <TouchableOpacity onPress={() => setAreaKameraAktif(null)} style={{ backgroundColor: '#dc2626', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10 }}>
-            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12 }}>✕ Batal</Text>
+        <View style={{ position: 'absolute', bottom: 32, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <TouchableOpacity onPress={() => setAreaKameraAktif(null)} style={{ backgroundColor: '#dc2626', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10 }}>
+            <Text style={{ color: '#fff', fontWeight: 'bold' }}>✕ Batal</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={ambilFotoKebersihanDariKameraHp} style={{ backgroundColor: '#2563eb', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10 }}>
-            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12 }}>📁 Kamera HP</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={jepretFotoKebersihanSekarang} style={{ backgroundColor: '#16a34a', paddingVertical: 14, paddingHorizontal: 22, borderRadius: 30, borderWidth: 3, borderColor: '#fff' }}>
-            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 13 }}>📸 POTRET</Text>
+          <TouchableOpacity onPress={jepretFotoKebersihanSekarang} style={{ backgroundColor: '#16a34a', paddingVertical: 14, paddingHorizontal: 26, borderRadius: 30, borderWidth: 3, borderColor: '#fff' }}>
+            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 14 }}>📸 POTRET</Text>
           </TouchableOpacity>
         </View>
       </View>
