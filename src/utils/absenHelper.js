@@ -79,7 +79,6 @@ export function hitungJarakMeter(lat1, lon1, lat2, lon2) {
     Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
   return Math.round(R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))));
 }
-
 export function keMenit(jamStr) {
   const bersih = formatJamBersih(jamStr, '00:00');
   const bagian = bersih.split(':');
@@ -87,6 +86,7 @@ export function keMenit(jamStr) {
   const menit = Number(bagian.at(1)) || 0;
   return jam * 60 + menit;
 }
+
 export function evaluasiWaktuAbsen(jenis, jamSekarang, jamBuka, jamTutup, toleransiMenit = 0) {
   const mSkrg = keMenit(jamSekarang);
   const mBuka = keMenit(jamBuka);
@@ -157,7 +157,6 @@ export function hitungRaporKaryawan(
     tidakClosing: Number(bobotPoin?.tidakClosing ?? -30),
     alpha: Number(bobotPoin?.alpha ?? DEFAULT_BOBOT_POIN.alpha),
   };
-
   const isPengganti =
     String(karyawan.role || '').toUpperCase() === 'PENGGANTI' ||
     String(karyawan.lokasiId || '').toUpperCase().includes('PUSAT') ||
@@ -235,7 +234,6 @@ export function hitungRaporKaryawan(
   const setTglAdaPerbaikan = new Set(
     perbaikanSelesaiBulan.map((p) => normalisasiTanggalStr(p.tanggalSelesai || p.tanggalLapor))
   );
-
   const logStandbyPusatList = absenMasukBulan.filter((a) => !isLogRenovasi(a) && a.jenis === 'MASUK KANTOR');
   const kaliKantorJadiLapangan = logStandbyPusatList.filter((a) =>
     setTglAdaPerbaikan.has(normalisasiTanggalStr(a.tanggal))
@@ -244,23 +242,33 @@ export function hitungRaporKaryawan(
   const poinStandbyPusat = kaliStandbyPusat * bobot.standbyPusat;
   const poinDinasTotalGabung = poinDinasLapangan + kaliKantorJadiLapangan * bobot.dinasLapangan;
 
+  const bersihkanMenitTelat = (itemLog) => {
+    if (!itemLog || itemLog.dikoreksiAdmin) return 0;
+    const st = String(itemLog.statusTelat || '').toUpperCase();
+    if (st.includes('TEPAT WAKTU') || st.includes('DATANG AWAL') || st.includes('BUKA NORMAL')) return 0;
+    let m = Number(itemLog.telatMenit) || 0;
+    if (m >= 1440) m = m % 1440;
+    if (m < 0) return 0;
+    return Math.min(240, m);
+  };
+
   const mapTelatPerHari = new Map();
   absenMasukBulan.forEach((a) => {
-    if (isLogRenovasi(a) || a.jenis === 'MASUK KANTOR' || a.dikoreksiAdmin) return;
-    const menit = Number(a.telatMenit) || 0;
+    if (isLogRenovasi(a) || a.jenis === 'MASUK KANTOR') return;
+    const menit = bersihkanMenitTelat(a);
     if (menit <= 0) return;
     const tglKey = `${normalisasiTanggalStr(a.tanggal)}_${Number(a.shift || 1)}`;
     const lama = mapTelatPerHari.get(tglKey);
-    if (!lama || menit > (Number(lama.telatMenit) || 0)) {
+    if (!lama || menit > bersihkanMenitTelat(lama)) {
       mapTelatPerHari.set(tglKey, a);
     }
   });
   const logTelatList = Array.from(mapTelatPerHari.values());
   const kaliTelat = logTelatList.length;
   const jumlahOntime = Math.max(0, hariMasuk - kaliTelat - kaliDinasLapangan - kaliBantuanToko - kaliStandbyPusat);
-  const totalTelatMenit = logTelatList.reduce((acc, a) => acc + (Number(a.telatMenit) || 0), 0);
+  const totalTelatMenit = logTelatList.reduce((acc, a) => acc + bersihkanMenitTelat(a), 0);
   const poinTelat = logTelatList.reduce(
-    (acc, a) => acc + (bobot.telatDasar - (Number(a.telatMenit) || 0) * bobot.potonganPerMenit),
+    (acc, a) => acc + Math.max(0, bobot.telatDasar - bersihkanMenitTelat(a) * bobot.potonganPerMenit),
     0
   );
 
@@ -308,7 +316,6 @@ export function hitungRaporKaryawan(
       setTglTidakClosing.add(tglMasuk);
     }
   });
-
   const dataGrafikHarian = [];
   for (let h = 1; h <= totalHariBulan; h += 1) {
     const tglStr = `${prefixBaku}-${String(h).padStart(2, '0')}`;
@@ -318,7 +325,7 @@ export function hitungRaporKaryawan(
     if (masukHari) {
       const jamOpenStr = formatJamBersih(masukHari.jamServer || masukHari.jam, '10:00');
       const mOpen = keMenit(jamOpenStr);
-      const tlt = isLogRenovasi(masukHari) || masukHari.dikoreksiAdmin ? 0 : Number(masukHari.telatMenit) || 0;
+      const tlt = isLogRenovasi(masukHari) ? 0 : bersihkanMenitTelat(masukHari);
       const prbHariIni = perbaikanSelesaiBulan.filter(
         (p) => normalisasiTanggalStr(p.tanggalSelesai || p.tanggalLapor) === tglStr
       ).length;
@@ -331,7 +338,7 @@ export function hitungRaporKaryawan(
           ? bobot.dinasLapangan
           : bobot.standbyPusat
         : tlt > 0
-        ? bobot.telatDasar - tlt * bobot.potonganPerMenit
+        ? Math.max(0, bobot.telatDasar - tlt * bobot.potonganPerMenit)
         : bobot.ontime;
       if (isLogLemburShift(masukHari)) poinHari += bobot.bonusLembur;
       if (prbHariIni > 0) poinHari += prbHariIni * bobot.bonusPerbaikan;
